@@ -1,7 +1,7 @@
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { execSync } from "child_process";
+import { execFileSync } from "child_process";
 import type { LocalTool } from "../core/results.js";
 import { textResult, errorResult } from "../core/results.js";
 
@@ -115,7 +115,7 @@ export function createSkillsTools(): LocalTool[] {
         const dest = path.join(targetRoot, dirName);
         try {
           if (fs.existsSync(dest)) return errorResult(`Skill already exists: ${dest}`);
-          execSync(`git clone --depth 1 ${JSON.stringify(url)} ${JSON.stringify(dest)}`, { stdio: "pipe" });
+          execFileSync("git", ["clone", "--depth", "1", url, dest], { stdio: "pipe" });
           return textResult(`Fetched skill into ${dest}`);
         } catch (e) {
           return errorResult(`Failed to fetch skill: ${String(e)}`);
