@@ -146,10 +146,16 @@ bun run start                 # or: bun run src/index.ts
 bun run start -- --config ./arive.config.json --verbose
 ```
 
-Directly from GitHub, with no clone:
+Directly from GitHub, with no clone (default branch):
 
 ```bash
-bun x --silent github:sixtysixx/ARIVE
+bun add github:sixtysixx/ARIVE
+```
+
+Beta branch:
+
+```bash
+bun add github:sixtysixx/ARIVE#beta
 ```
 
 Bun downloads the repository into its package cache and runs the `arive` bin, installing production dependencies on first launch. The command reads `arive.config.json` and writes state relative to the **current working directory**, so each project keeps its own configuration and memory.
@@ -222,7 +228,7 @@ Claude Desktop / any `mcpServers` client, launched from GitHub:
   "mcpServers": {
     "arive": {
       "command": "bun",
-      "args": ["x", "--silent", "github:sixtysixx/ARIVE"],
+      "args": ["run", "arive"],
       "env": { "ARIVE_LOG": "info" }
     }
   }
@@ -263,7 +269,7 @@ The image bundles git and ripgrep. Downstream servers are fetched at runtime wit
 
 ```bash
 bun test
-bun x tsc --noEmit
+bun run tsc
 ```
 
 Coverage includes reversible compression and eviction, disk-retention pruning and failed-spill reporting, error passthrough, config merging, validation, env conflicts and config-relative path anchoring, namespace routing and collisions, `configured`/`usable` health, staged discovery with a hung downstream, reconnect cooldown, terminal client close, request cancellation, memory drawer identity across halls, LIKE escaping, search truncation reporting, `runCommand` outcomes, nested-argument guard coverage and unevaluated blocks, chunking and line-range round-trips, incremental and pruned RAG indexing, embedding width and ranking-bound reporting, the forget/index guard, hybrid BM25/vector fusion with a failing and a fake HTTP embedding provider, the debug composite in degraded and DAP-enabled modes (including termination), a real subprocess MCP handshake against a fixture server, and an end-to-end stdio boot that lists tools, announces late discovery, routes a namespaced call, compresses an oversized search payload, and retrieves it losslessly.
@@ -299,3 +305,7 @@ tests/                     # unit suites, fixtures, and a stdio end-to-end test
 ## License
 
 MIT
+
+## Credits
+
+See [CREDITS.md](./CREDITS.md).
