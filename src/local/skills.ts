@@ -54,6 +54,10 @@ function discover(): SkillMeta[] {
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+export function listSkillSummaries(): { name: string; description: string }[] {
+  return discover().map((s) => ({ name: s.name, description: s.description }));
+}
+
 export function createSkillsTools(): LocalTool[] {
   return [
     {

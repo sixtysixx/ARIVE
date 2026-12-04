@@ -149,16 +149,16 @@ bun run start -- --config ./arive.config.json --verbose
 Directly from GitHub, with no clone (default branch):
 
 ```bash
-bun add github:sixtysixx/ARIVE
+bun add -g github:sixtysixx/ARIVE
 ```
 
 Beta branch:
 
 ```bash
-bun add github:sixtysixx/ARIVE#beta
+bun add -g github:sixtysixx/ARIVE#beta
 ```
 
-Bun downloads the repository into its package cache and runs the `arive` bin, installing production dependencies on first launch. The command reads `arive.config.json` and writes state relative to the **current working directory**, so each project keeps its own configuration and memory.
+Bun downloads the repository into its package cache and runs the `arive` bin, installing production dependencies on first launch. `-g` installs it globally (`~/.bun/install/global`) instead of into the current project's `package.json`; without it the package is a per-project dependency. The command reads `arive.config.json` and writes state relative to the **current working directory**, so each project keeps its own configuration and memory.
 
 Requirements: Bun ≥ 1.1 and ripgrep (`rg`) on `PATH`. `git` is only needed if a downstream server is installed from a GitHub URL.
 
@@ -221,7 +221,14 @@ Tune the retrieval index — every field is optional, and the default provider i
 
 ## Client configuration
 
-Claude Desktop / any `mcpServers` client, launched from GitHub:
+Install first:
+
+```bash
+bun add -g github:sixtysixx/ARIVE          # stable, global
+bun add -g github:sixtysixx/ARIVE#beta     # beta, global
+```
+
+Then configure your MCP client:
 
 ```json
 {
@@ -234,8 +241,6 @@ Claude Desktop / any `mcpServers` client, launched from GitHub:
   }
 }
 ```
-
-Using `bun` with the `x` subcommand (rather than `bunx` directly) keeps the same configuration working on Windows, where the `bunx` shim is a `.cmd` file that MCP clients may not resolve.
 
 For a local checkout instead, point at the entry file:
 

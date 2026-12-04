@@ -68,7 +68,10 @@ function guardSection(hooks: HooksConfig): string {
 }
 
 /** Renders the MCP `instructions` string the gateway advertises. */
-export function buildInstructions(hooks: HooksConfig): string {
+export function buildInstructions(
+  hooks: HooksConfig,
+  skills: readonly { name: string; description: string }[] = [],
+): string {
   const namespaces = NAMESPACES.map(
     (prefix) => `${prefix}_* (${NAMESPACE_INFO[prefix].summary})`,
   ).join(", ");
@@ -81,6 +84,17 @@ export function buildInstructions(hooks: HooksConfig): string {
     "Route by job: search_query/search_files to locate code, rag_index+rag_query to retrieve from a corpus, mem_remember/mem_recall for durable decisions, fable_method before non-trivial work, fable_plan to produce a plan artifact, fable_judge before reporting any work as done, lh_start_run for long unattended runs (poll lh_run_status, steer with lh_inject_feedback, stop with lh_stop_run), and arive_capabilities for the live job-to-tool map.",
     "Downstream tools are discovered after startup; the gateway emits notifications/tools/list_changed when the tool list changes.",
   ];
+  if (skills.length > 0) {
+    const list = skills
+      .map((s) => {
+        const desc = s.description.replace(/\s+/g, " ").trim().slice(0, 120);
+        return desc ? `${s.name}: ${desc}` : s.name;
+      })
+      .join("; ");
+    sentences.push(
+      `Skills installed (call skills_read with a name to load its full instructions, skills_search to find one): ${list}.`,
+    );
+  }
 
   const guards = guardSection(hooks);
   if (guards) sentences.push(guards);
