@@ -88,7 +88,8 @@ export function createSkillsTools(): LocalTool[] {
       description: "Search skill files for a query string.",
       inputSchema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
       handler: async (args) => {
-        const q = String((args as { query?: unknown }).query ?? "").toLowerCase();
+        const q = String((args as { query?: unknown }).query ?? "").trim().toLowerCase();
+        if (q === "") return errorResult("query must not be empty");
         const hits: string[] = [];
         for (const s of discover()) {
           let raw = "";
@@ -98,24 +99,33 @@ export function createSkillsTools(): LocalTool[] {
         return textResult(hits.length ? hits.join("\n") : "No matches.");
       },
     },
-  {
+    {
       name: "skills_fetch",
       description: "Fetch/install a skill from a git URL into the local skills directory.",
       inputSchema: { type: "object", properties: { url: { type: "string" }, name: { type: "string" } }, required: ["url"] },
       handler: async (args) => {
         const url = String((args as { url?: unknown }).url ?? "");
         const name = String((args as { name?: unknown }).name ?? "").trim();
+        const u = url.trim();
+        if (!u) return errorResult("url is required");
+        const lower = u.toLowerCase();
+        if (lower.startsWith("file://") || lower.startsWith("file:")) return errorResult("file:// URLs are not allowed");
+        if (u.startsWith("/") || u.startsWith("./") || u.startsWith("../") || /^[A-Za-z]:[\\/]/.test(u)) return errorResult("local paths are not allowed; provide a remote git URL");
         const targetRoot = path.join(os.homedir(), ".config", "omp", "skills");
         try { fs.mkdirSync(targetRoot, { recursive: true }); } catch {}
         let dirName = name;
         if (!dirName) {
-          const m = url.match(/\/([^/]+?)(?:\.git)?$/);
+          const m = u.match(/\/([^/]+?)(?:\.git)?$/);
           dirName = m ? m[1] : "skill";
         }
         const dest = path.join(targetRoot, dirName);
+        if (name !== "" && (/[\\/]/.test(name) || name.includes(".."))) return errorResult(`invalid skill name: ${name}`);
+        const resolvedRoot = path.resolve(targetRoot);
+        const resolvedDest = path.resolve(dest);
+        if (!resolvedDest.startsWith(resolvedRoot + path.sep)) return errorResult(`skill name escapes target directory: ${name}`);
         try {
           if (fs.existsSync(dest)) return errorResult(`Skill already exists: ${dest}`);
-          execFileSync("git", ["clone", "--depth", "1", url, dest], { stdio: "pipe" });
+          execFileSync("git", ["clone", "--depth", "1", "--", u, dest], { stdio: "pipe" });
           return textResult(`Fetched skill into ${dest}`);
         } catch (e) {
           return errorResult(`Failed to fetch skill: ${String(e)}`);
