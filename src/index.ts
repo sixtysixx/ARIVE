@@ -21,6 +21,7 @@ import {
 } from "./core/results.js";
 import { createLocalTools } from "./local/index.js";
 import { createCapabilityTool } from "./local/capabilities.js";
+import { listSkillSummaries } from "./local/skills.js";
 import { MemoryStore } from "./local/memory.js";
 import { RagStore } from "./local/rag/store.js";
 import { createPipelineTools } from "./pipelines/index.js";
@@ -74,7 +75,7 @@ async function main(): Promise<void> {
 
   // The same routing text is advertised at handshake and served by
   // arive_capabilities, so a reconnecting client cannot see two versions.
-  const instructions = buildInstructions(config.hooks);
+  const instructions = buildInstructions(config.hooks, listSkillSummaries());
 
   // The server exists before the registry so discovery can announce late
   // arrivals through notifications/tools/list_changed.
