@@ -26,7 +26,7 @@ describe("skills hardening", () => {
   it("skills_fetch rejects file:// url", async () => {
     const res = await fetchTool.handler({ url: "file:///etc/passwd" });
     expect(res.isError).toBe(true);
-    expect(getErrorText(res)).toContain("file:// URLs are not allowed");
+    expect(getErrorText(res)).toContain("URL scheme not allowed");
   });
 
   it("skills_fetch rejects local path url", async () => {

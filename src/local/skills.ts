@@ -109,8 +109,9 @@ export function createSkillsTools(): LocalTool[] {
         const u = url.trim();
         if (!u) return errorResult("url is required");
         const lower = u.toLowerCase();
-        if (lower.startsWith("file://") || lower.startsWith("file:")) return errorResult("file:// URLs are not allowed");
         if (u.startsWith("/") || u.startsWith("./") || u.startsWith("../") || /^[A-Za-z]:[\\/]/.test(u)) return errorResult("local paths are not allowed; provide a remote git URL");
+        const allowed = /^(https?|git|ssh):\/\//.test(lower) || /^git@[^:]+:.+/.test(lower);
+        if (!allowed) return errorResult("URL scheme not allowed; use http://, https://, git://, ssh://, or git@host:path");
         const targetRoot = path.join(os.homedir(), ".config", "omp", "skills");
         try { fs.mkdirSync(targetRoot, { recursive: true }); } catch {}
         let dirName = name;
