@@ -91,6 +91,20 @@ describe("namespace catalogue", () => {
     expect(buildInstructions(config.hooks)).not.toContain("Guard rules");
   });
 
+  test("instructions list installed skills when provided", () => {
+    const instructions = buildInstructions(defaultConfig().hooks, [
+      { name: "antislop", description: "UI anti-slop rules" },
+      { name: "agents-md-creator", description: "" },
+    ]);
+    expect(instructions).toContain("skills_read");
+    expect(instructions).toContain("antislop: UI anti-slop rules");
+    expect(instructions).toContain("agents-md-creator");
+  });
+
+  test("instructions omit the skills sentence when none are installed", () => {
+    expect(buildInstructions(defaultConfig().hooks)).not.toContain("Skills installed");
+  });
+
   test("compression policy follows the catalogue and the route", async () => {
     const registry = new ToolRegistry(
       [fakeClient("lsp", false)],

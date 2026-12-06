@@ -146,13 +146,19 @@ bun run start                 # or: bun run src/index.ts
 bun run start -- --config ./arive.config.json --verbose
 ```
 
-Directly from GitHub, with no clone:
+Directly from GitHub, with no clone (default branch):
 
 ```bash
-bun x --silent github:sixtysixx/ARIVE
+bun add -g github:sixtysixx/ARIVE
 ```
 
-Bun downloads the repository into its package cache and runs the `arive` bin, installing production dependencies on first launch. The command reads `arive.config.json` and writes state relative to the **current working directory**, so each project keeps its own configuration and memory.
+Beta branch:
+
+```bash
+bun add -g github:sixtysixx/ARIVE#beta
+```
+
+Bun downloads the repository into its package cache and runs the `arive` bin, installing production dependencies on first launch. `-g` installs it globally (`~/.bun/install/global`) instead of into the current project's `package.json`; without it the package is a per-project dependency. The command reads `arive.config.json` and writes state relative to the **current working directory**, so each project keeps its own configuration and memory.
 
 Requirements: Bun ≥ 1.1 and ripgrep (`rg`) on `PATH`. `git` is only needed if a downstream server is installed from a GitHub URL.
 
@@ -215,21 +221,26 @@ Tune the retrieval index — every field is optional, and the default provider i
 
 ## Client configuration
 
-Claude Desktop / any `mcpServers` client, launched from GitHub:
+Install first:
+
+```bash
+bun add -g github:sixtysixx/ARIVE          # stable, global
+bun add -g github:sixtysixx/ARIVE#beta     # beta, global
+```
+
+Then configure your MCP client:
 
 ```json
 {
   "mcpServers": {
     "arive": {
       "command": "bun",
-      "args": ["x", "--silent", "github:sixtysixx/ARIVE"],
+      "args": ["run", "arive"],
       "env": { "ARIVE_LOG": "info" }
     }
   }
 }
 ```
-
-Using `bun` with the `x` subcommand (rather than `bunx` directly) keeps the same configuration working on Windows, where the `bunx` shim is a `.cmd` file that MCP clients may not resolve.
 
 For a local checkout instead, point at the entry file:
 
@@ -263,7 +274,7 @@ The image bundles git and ripgrep. Downstream servers are fetched at runtime wit
 
 ```bash
 bun test
-bun x tsc --noEmit
+bun run tsc
 ```
 
 Coverage includes reversible compression and eviction, disk-retention pruning and failed-spill reporting, error passthrough, config merging, validation, env conflicts and config-relative path anchoring, namespace routing and collisions, `configured`/`usable` health, staged discovery with a hung downstream, reconnect cooldown, terminal client close, request cancellation, memory drawer identity across halls, LIKE escaping, search truncation reporting, `runCommand` outcomes, nested-argument guard coverage and unevaluated blocks, chunking and line-range round-trips, incremental and pruned RAG indexing, embedding width and ranking-bound reporting, the forget/index guard, hybrid BM25/vector fusion with a failing and a fake HTTP embedding provider, the debug composite in degraded and DAP-enabled modes (including termination), a real subprocess MCP handshake against a fixture server, and an end-to-end stdio boot that lists tools, announces late discovery, routes a namespaced call, compresses an oversized search payload, and retrieves it losslessly.
@@ -299,3 +310,7 @@ tests/                     # unit suites, fixtures, and a stdio end-to-end test
 ## License
 
 MIT
+
+## Credits
+
+See [CREDITS.md](./CREDITS.md).
