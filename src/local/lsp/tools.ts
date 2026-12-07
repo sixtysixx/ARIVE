@@ -778,10 +778,10 @@ export function createLspTools(): LocalTool[] {
               // (fresh=false always → 5s poll per file otherwise).
               if (lang === "typescript" && compilerMap !== null) {
                 const cdiags = compilerMap.get(looseKey(f));
-                if (cdiags) {
+                if (cdiags?.length) {
                   results.push({ file: f, diagnostics: cdiags, source: "tsc --noEmit" });
-                  continue;
                 }
+                continue;
               }
               const { items, fresh } = await diagnosticsForFile(session, f);
               if (fresh && items.length) results.push({ file: f, diagnostics: items });

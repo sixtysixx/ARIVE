@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { namespaceOfTool } from "../core/catalog.js";
 import {
   optionalString,
@@ -9,6 +11,76 @@ import type { NamespaceHealth } from "../core/registry.js";
 export interface CapabilityEntry {
   tool: string;
   useWhen: string;
+}
+
+export interface AgentsMdStatus {
+  exists: boolean;
+  path: string;
+  note: string;
+  bootstrap?: string;
+}
+
+const BOOTSTRAP_MARKER = "MUST write AGENTS.md to project root";
+
+/**
+ * Bootstrap instructions for generating a repository's AGENTS.md when one has
+ * not been created yet. Once AGENTS.md exists, it becomes the source of truth
+ * alongside README.md and this prompt is no longer emitted.
+ */
+export const AGENTS_MD_BOOTSTRAP = `Use parallel task research agents: core src, tests, configs/build, scripts/docs; synthesize findings into one AGENTS.md
+
+<structure>
+- Project Overview: purpose
+- Architecture & Data Flow: high-level structure, key modules, data flow
+- Key Directories: main source directories, purposes
+- Development Commands: build, test, lint, run
+- Code Conventions & Common Patterns: formatting, naming, error handling, async patterns, dependency injection, state management
+- Important Files: entry points, config files, key modules
+- Runtime/Tooling Preferences: required runtime (e.g., Bun vs Node), package manager, tooling constraints
+- Testing & QA: test frameworks, running tests, coverage expectations
+</structure>
+
+<directives>
+- MUST title document "Repository Guidelines"
+- MUST use Markdown headings
+- MUST concise and practical
+- MUST focus on AI-assistant-relevant codebase help
+- SHOULD include helpful examples: commands, paths, naming patterns
+- SHOULD include relevant file paths
+- MUST explicitly call out architecture and code patterns
+- SHOULD omit code-structure-obvious information
+</directives>
+
+<output>
+After analysis: MUST write AGENTS.md to project root. Once written, AGENTS.md is the source of truth alongside README.md — do not regenerate it from scratch.
+</output>`;
+
+export function resolveAgentsMdStatus(workspaceRoot: string): AgentsMdStatus {
+  const agentsPath = path.join(workspaceRoot, "AGENTS.md");
+  let exists = false;
+  let isBootstrapStub = false;
+  try {
+    const content = fs.readFileSync(agentsPath, "utf8");
+    exists = content.trim().length > 0;
+    isBootstrapStub = content.includes(BOOTSTRAP_MARKER);
+  } catch {
+    exists = false;
+  }
+
+  if (exists && !isBootstrapStub) {
+    return {
+      exists: true,
+      path: "AGENTS.md",
+      note: "AGENTS.md exists and is the source of truth alongside README.md. Do not regenerate it; read it and keep it updated as the codebase evolves.",
+    };
+  }
+
+  return {
+    exists: false,
+    path: "AGENTS.md",
+    note: "No generated AGENTS.md found. Follow the bootstrap instructions once to create AGENTS.md; thereafter it is the source of truth alongside README.md.",
+    bootstrap: AGENTS_MD_BOOTSTRAP,
+  };
 }
 
 /**
@@ -35,6 +107,7 @@ export const ARIVE_CAPABILITIES: CapabilityEntry[] = [
 export function createCapabilityTool(deps: {
   instructions: string;
   summary: () => Record<string, NamespaceHealth>;
+  workspaceRoot?: string;
 }): LocalTool {
   return {
     name: "arive_capabilities",
@@ -65,8 +138,13 @@ export function createCapabilityTool(deps: {
         return { ...entry, available };
       });
 
+      const agentsMd = resolveAgentsMdStatus(
+        deps.workspaceRoot ?? process.cwd(),
+      );
+
       return textResult({
         instructions: deps.instructions,
+        agentsMd,
         capabilities: entries,
         namespaces: summary,
       });

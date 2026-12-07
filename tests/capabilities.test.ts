@@ -1,10 +1,15 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, test } from "bun:test";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { NamespaceHealth } from "../src/core/registry.js";
 import { NAMESPACES } from "../src/core/config.js";
 import {
+  AGENTS_MD_BOOTSTRAP,
   ARIVE_CAPABILITIES,
   createCapabilityTool,
+  type AgentsMdStatus,
 } from "../src/local/capabilities.js";
 
 const INSTRUCTIONS = "ARIVE gateway. Route by job.";
@@ -23,6 +28,7 @@ function summary(overrides: Partial<Record<string, boolean>>) {
 
 interface Payload {
   instructions: string;
+  agentsMd: AgentsMdStatus;
   capabilities: Array<{ tool: string; useWhen: string; available: boolean }>;
   namespaces: Record<string, NamespaceHealth>;
 }
@@ -30,10 +36,12 @@ interface Payload {
 function call(
   args: Record<string, unknown>,
   overrides: Partial<Record<string, boolean>> = {},
+  workspaceRoot?: string,
 ): Payload {
   const tool = createCapabilityTool({
     instructions: INSTRUCTIONS,
     summary: () => summary(overrides),
+    workspaceRoot,
   });
   const result = tool.handler(args) as CallToolResult;
   return JSON.parse((result.content[0] as { text: string }).text) as Payload;
@@ -78,5 +86,32 @@ describe("arive_capabilities", () => {
       summary: () => summary({}),
     });
     expect(tool.compressible).toBe(false);
+  });
+
+  test("includes AGENTS.md bootstrap instructions when no AGENTS.md exists", () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "arive-cap-"));
+    try {
+      const payload = call({}, {}, tmpDir);
+      expect(payload.agentsMd.exists).toBe(false);
+      expect(payload.agentsMd.bootstrap).toBe(AGENTS_MD_BOOTSTRAP);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  test("omits bootstrap once a generated AGENTS.md exists", () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "arive-cap-"));
+    try {
+      fs.writeFileSync(
+        path.join(tmpDir, "AGENTS.md"),
+        "# Repository Guidelines\n\n## Project Overview\nExample repo.\n",
+      );
+      const payload = call({}, {}, tmpDir);
+      expect(payload.agentsMd.exists).toBe(true);
+      expect(payload.agentsMd.bootstrap).toBeUndefined();
+      expect(payload.agentsMd.note).toContain("README.md");
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });
