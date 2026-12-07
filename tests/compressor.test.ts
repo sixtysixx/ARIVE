@@ -254,7 +254,7 @@ describe("ContextCompressor envelope", () => {
     expect(envelope.hint).toContain("memory only");
   });
 
-  test("a ref with storeDir is marked durable", async () => {
+  test("a ref with storeDir is durable only after the write settles", async () => {
     const storeDir = fs.mkdtempSync(path.join(os.tmpdir(), "arive-store-"));
     try {
       const compressor = new ContextCompressor({
@@ -264,11 +264,17 @@ describe("ContextCompressor envelope", () => {
         previewChars: 40,
         storeDir,
       });
-      const result = compressor.compressText("x".repeat(5000), "lsp", true);
-      const envelope = envelopeOf(result.text);
-      expect(envelope.durable).toBe(true);
-      expect(envelope.hint).toContain("on disk");
+      const text = "x".repeat(5000);
+      // The write is queued, not done: the envelope must not claim disk retention yet.
+      const pendingEnvelope = envelopeOf(compressor.compressText(text, "lsp", true).text);
+      expect(pendingEnvelope.durable).toBe(false);
+      expect(pendingEnvelope.hint).toContain("not yet durable");
+
       await compressor.flush();
+      // Cache-hit path, no new write: the settled ref claims disk retention now.
+      const settledEnvelope = envelopeOf(compressor.compressText(text, "lsp", true).text);
+      expect(settledEnvelope.durable).toBe(true);
+      expect(settledEnvelope.hint).toContain("on disk");
     } finally {
       fs.rmSync(storeDir, { recursive: true, force: true });
     }

@@ -314,3 +314,7 @@ MIT
 ## Credits
 
 See [CREDITS.md](./CREDITS.md).
+
+## Acknowledgements
+
+Symbol-level tooling inspired by [Serena](https://github.com/oraios/serena) — see [CREDITS.md](./CREDITS.md).

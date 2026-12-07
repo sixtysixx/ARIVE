@@ -3,6 +3,7 @@ import { NAMESPACE_INFO, namespaceOfTool } from "./catalog.js";
 import { NAMESPACES, type Namespace } from "./config.js";
 import type { DownstreamClient } from "./mcp-client.js";
 import { errorResult, type JsonObject, type LocalTool } from "./results.js";
+import { annotationsFor } from "../local/annotations.js";
 import { errorMessage, log } from "./log.js";
 
 interface Route {
@@ -89,6 +90,11 @@ export class ToolRegistry {
   }
 
   /** Returns every tool with strict namespace prefixes applied. */
+  /** Serves the current route table without touching any downstream. */
+  staticListTools(): Tool[] {
+    return this.buildToolList();
+  }
+
   async listTools(): Promise<Tool[]> {
     if (!this.discovered && !this.discovering) {
       const pending = this.refresh().catch((error: unknown) => {
@@ -121,8 +127,8 @@ export class ToolRegistry {
 
     if (!route) {
       return errorResult(
-        `Unknown tool "${name}". Use the exact namespaced name returned by tools/list (for example think_sequentialthinking or context_compress).`,
-        { namespaces: this.namespaceSummary() },
+        `Unknown tool "${name}". Did you mean one of: ${[...this.routes.keys()].slice(0,5).join(", ")}? Use the exact namespaced name from tools/list (e.g. think_sequentialthinking).`,
+        { namespaces: this.namespaceSummary(), hint: "Call arive_capabilities for the live job-to-tool map." },
       );
     }
 
@@ -137,7 +143,12 @@ export class ToolRegistry {
     }
 
     try {
-      return await route.client.callTool(route.remoteName, args);
+      const hint = route.remoteTool?.annotations?.idempotentHint;
+      return await route.client.callTool(route.remoteName, args, {
+        // Unknown tools retry: the transport error is usually a stale child, not
+        // a duplicate-write risk. Only an explicit `false` suppresses it.
+        idempotent: hint !== false,
+      });
     } catch (error) {
       return errorResult(errorMessage(error), {
         tool: name,
@@ -280,7 +291,12 @@ export class ToolRegistry {
       }
     });
 
-    this.discovered = true;
+    const enabledCount = enabled.length;
+    const successes = results.filter((r) => r.status === "fulfilled").length;
+    // Discovery is only "done" when the enabled set actually settled: a run
+    // where every downstream failed must not mark the table authoritative, or
+    // tools/list would serve locals forever while the clients stay dead.
+    this.discovered = enabledCount === 0 || successes > 0;
     if (this.signature() !== before) this.emitChanged();
   }
 
@@ -304,6 +320,7 @@ export class ToolRegistry {
           description: route.local.description,
           inputSchema: route.local
             .inputSchema as unknown as Tool["inputSchema"],
+          annotations: route.local.annotations ?? annotationsFor(name) ?? { readOnlyHint: false },
         });
         continue;
       }
@@ -316,6 +333,7 @@ export class ToolRegistry {
           route.remoteTool.title ??
           route.remoteTool.name
         }`,
+        ...(route.remoteTool.annotations ? { annotations: route.remoteTool.annotations } : {}),
       });
     }
     return tools.sort((a, b) => a.name.localeCompare(b.name));

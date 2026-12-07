@@ -1,4 +1,4 @@
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 
 export type JsonObject = Record<string, unknown>;
 
@@ -16,6 +16,8 @@ export interface LocalTool {
   handler: (args: JsonObject) => Promise<CallToolResult> | CallToolResult;
   /** Set false to keep this tool's payload out of a `ctx:` envelope. */
   compressible?: boolean;
+  /** MCP tool annotations (hints). */
+  annotations?: ToolAnnotations;
 }
 
 export function textResult(value: unknown): CallToolResult {

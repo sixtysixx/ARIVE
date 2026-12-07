@@ -141,13 +141,21 @@ export class DownstreamClient {
     }
   }
 
-  async callTool(tool: string, args: JsonObject): Promise<CallToolResult> {
+  async callTool(
+    tool: string,
+    args: JsonObject,
+    options?: { idempotent?: boolean },
+  ): Promise<CallToolResult> {
     // An explicit call is user intent, so it bypasses the reconnect cooldown.
     await this.connect(false);
     try {
       return await this.invoke(tool, args);
     } catch (error) {
       if (!RECONNECT_PATTERN.test(errorMessage(error))) throw error;
+      // A response lost after the server ran is indistinguishable from one that
+      // never arrived: retrying a non-idempotent tool would run it twice. The
+      // registry passes the remote tool's declared hint; unknown tools retry.
+      if (options?.idempotent === false) throw error;
       log("warn", `${this.namespace}: transport error, reconnecting once`, {
         error: errorMessage(error),
       });

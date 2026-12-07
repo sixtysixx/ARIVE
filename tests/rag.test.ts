@@ -331,6 +331,16 @@ describe("index lifecycle", () => {
     expect(result).toHaveProperty("results");
     expect(Array.isArray(result.results)).toBe(true);
   });
+
+  test("refuses to serve a half-reindexed corpus while an index is running", async () => {
+    const internals = store as unknown as { indexing: boolean };
+    internals.indexing = true;
+    try {
+      await expect(store.query({ query: "CompressPayload" })).rejects.toThrow(/already running/);
+    } finally {
+      internals.indexing = false;
+    }
+  });
 });
 
 describe("vector search", () => {

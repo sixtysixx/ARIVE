@@ -596,6 +596,8 @@ export class RagStore {
   }
 
   async query(args: QueryArgs): Promise<JsonObject> {
+    // Same guard as index(): a half-reindexed corpus must never be served as if complete.
+    if (this.indexing) throw new Error("A rag_index call is already running; retry once it finishes.");
     const query = args.query.trim();
     if (!query) throw new Error("rag query must not be empty");
     if (query.length > 2000) throw new Error("rag query exceeds 2000 characters");

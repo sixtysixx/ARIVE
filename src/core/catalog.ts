@@ -76,12 +76,16 @@ export function buildInstructions(
     (prefix) => `${prefix}_* (${NAMESPACE_INFO[prefix].summary})`,
   ).join(", ");
 
+  const toolSelection =
+    "These tools are a semantic layer, not a replacement for your file tools. Prefer them whenever your intent is about a symbol - \"rename this function\", \"what calls this\", \"what's in this file\". Fall back to ordinary file tools when your intent is about text or position - \"change line 12\", \"add a header\", \"fix this string literal\". The signal is in your own phrasing: if you can name the thing, use a symbol tool; if you can only point at it, use a file tool. Before editing any symbol that is referenced elsewhere, call find_referencing_symbols first. This is not optional - it is the difference between a change that works and a change that compiles but breaks callers.";
+
   const sentences = [
     `ARIVE gateway. Every tool is namespaced: ${namespaces}.`,
     "Oversized outputs are replaced by an envelope containing a ctx: reference; call context_retrieve with that ref to recover the original losslessly.",
     "Use arive_reasoned_debug for reflection plus debugger inspection.",
     "Call arive_status to see which namespaces are live before relying on a downstream tool.",
     "Route by job: search_query/search_files to locate code, rag_index+rag_query to retrieve from a corpus, mem_remember/mem_recall for durable decisions, fable_method before non-trivial work, fable_plan to produce a plan artifact, fable_judge before reporting any work as done, lh_start_run for long unattended runs (poll lh_run_status, steer with lh_inject_feedback, stop with lh_stop_run), and arive_capabilities for the live job-to-tool map.",
+    toolSelection,
     "Downstream tools are discovered after startup; the gateway emits notifications/tools/list_changed when the tool list changes.",
   ];
   if (skills.length > 0) {

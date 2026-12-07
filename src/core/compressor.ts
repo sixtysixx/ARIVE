@@ -46,6 +46,8 @@ export class ContextCompressor {
   private lastDiskPrune = 0;
   private pendingWrites: Promise<void> = Promise.resolve();
   private readonly writeFailures = new Map<string, string>();
+  /** Refs whose disk write is still in flight; a ref cannot claim durability yet. */
+  private readonly pendingDiskRefs = new Set<string>();
   private readonly config: CompressionConfig;
 
   constructor(config: CompressionConfig) {
@@ -159,17 +161,22 @@ export class ContextCompressor {
         : text;
 
     // Durability is a property of the write, not of the config: say which one
-    // this ref actually lives in so the reader knows whether it can wait.
+    // this ref actually lives in so the reader knows whether it can wait. A
+    // queued-but-unwritten ref must not claim disk retention yet.
     const requested = this.config.storeDir !== undefined;
     const failure = this.writeFailures.get(ref);
-    const durable = requested && failure === undefined;
+    const pending = this.pendingDiskRefs.has(ref);
+    const durable = requested && failure === undefined && !pending;
     const memoryHint = `Original retained in memory only (LRU, ${this.config.maxEntries} entries) and may be evicted; call context_retrieve with {"ref":"${ref}"} soon.`;
+    const pendingHint = `Disk write queued for this payload; not yet durable — call context_retrieve with {"ref":"${ref}"} soon. ${memoryHint}`;
     const hint =
       failure !== undefined
         ? `Disk retention failed for this payload (${failure}); ${memoryHint}`
-        : durable
-          ? `Original retained losslessly on disk. Call context_retrieve with {"ref":"${ref}"} to recover it.`
-          : memoryHint;
+        : pending
+          ? pendingHint
+          : durable
+            ? `Original retained losslessly on disk. Call context_retrieve with {"ref":"${ref}"} to recover it.`
+            : memoryHint;
     const envelope = {
       _arive_compressed: true,
       ref,
@@ -240,13 +247,16 @@ export class ContextCompressor {
     // The write is a cache spill, not part of the answer: the request path
     // returns immediately, and writes stay in submission order. The trailing
     // catch keeps one failure from poisoning the queue for every later ref.
+    this.pendingDiskRefs.add(ref);
     this.pendingWrites = this.pendingWrites
       .then(() => fs.promises.writeFile(file, text, "utf8"))
       .then(() => {
+        this.pendingDiskRefs.delete(ref);
         this.writeFailures.delete(ref);
         return this.pruneDisk();
       })
       .catch((error: unknown) => {
+        this.pendingDiskRefs.delete(ref);
         this.writeFailures.set(ref, errorMessage(error));
         log(
           "warn",

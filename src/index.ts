@@ -4,6 +4,11 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
+  ListResourcesRequestSchema,
+  ReadResourceRequestSchema,
+  ListResourceTemplatesRequestSchema,
+  ListPromptsRequestSchema,
+  GetPromptRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { ContextCompressor } from "./core/compressor.js";
@@ -21,6 +26,8 @@ import {
 } from "./core/results.js";
 import { createLocalTools } from "./local/index.js";
 import { createCapabilityTool } from "./local/capabilities.js";
+import { buildResources } from "./local/resources.js";
+import { PROMPTS } from "./local/prompts.js";
 import { listSkillSummaries } from "./local/skills.js";
 import { MemoryStore } from "./local/memory.js";
 import { RagStore } from "./local/rag/store.js";
@@ -53,6 +60,18 @@ function readArgs(argv: string[]): {
 const parsed = readArgs(process.argv.slice(2));
 if (parsed.verbose) process.env.ARIVE_LOG = "debug";
 
+
+
+function matchTemplate(template: string, uri: string): Record<string, string> | null {
+  const re = new RegExp("^" + template.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\{([^}]+)\}/g, "([^/]+)") + "$");
+  const m = uri.match(re);
+  if (!m) return null;
+  const keys = [...template.matchAll(/\{([^}]+)\}/g)].map((x) => x[1]);
+  const out: Record<string, string> = {};
+  keys.forEach((k, i) => { out[k] = m[i + 1]; });
+  return out;
+}
+
 async function main(): Promise<void> {
   if (parsed.error) throw new Error(parsed.error);
   const config = loadConfig(parsed.configPath);
@@ -82,7 +101,7 @@ async function main(): Promise<void> {
   const server = new Server(
     { name: config.server.name, version: config.server.version },
     {
-      capabilities: { tools: { listChanged: true } },
+      capabilities: { tools: { listChanged: true }, resources: {}, prompts: {} },
       instructions,
     },
   );
@@ -138,9 +157,42 @@ async function main(): Promise<void> {
   );
 
   server.setRequestHandler(ListToolsRequestSchema, async () => {
-    const tools = await registry.listTools();
+    // Mid-drain discovery would spawn downstreams that are being torn down:
+    // serve the cached route table instead.
+    const tools = shuttingDown ? registry.staticListTools() : await registry.listTools();
     log("debug", `tools/list -> ${tools.length} tools`);
     return { tools };
+  });
+
+  const { resources, templates } = buildResources(instructions, () => JSON.stringify({
+    namespaces: registry.namespaceSummary(),
+    discovery: registry.discoveryState,
+  }));
+  server.setRequestHandler(ListResourcesRequestSchema, async () => ({
+    resources: resources.map((r) => ({ uri: r.uri, name: r.name, description: r.description, mimeType: r.mimeType })),
+  }));
+  server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => ({
+    resourceTemplates: templates.map((t) => ({ uriTemplate: t.uriTemplate, name: t.name, description: t.description, mimeType: t.mimeType })),
+  }));
+  server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
+    const r = resources.find((x) => x.uri === request.params.uri);
+    if (r) return { contents: [{ uri: r.uri, mimeType: r.mimeType, text: r.read() }] };
+    // try templates
+    for (const t of templates) {
+      const m = matchTemplate(t.uriTemplate, request.params.uri);
+      if (m) return { contents: [{ uri: request.params.uri, mimeType: t.mimeType, text: t.read(m) }] };
+    }
+    throw new Error(`Unknown resource ${request.params.uri}`);
+  });
+
+  server.setRequestHandler(ListPromptsRequestSchema, async () => ({
+    prompts: PROMPTS.map((p) => ({ name: p.name, description: p.description, arguments: p.arguments })),
+  }));
+  server.setRequestHandler(GetPromptRequestSchema, async (request) => {
+    const p = PROMPTS.find((x) => x.name === request.params.name);
+    if (!p) throw new Error(`Unknown prompt ${request.params.name}`);
+    const args = (request.params.arguments ?? {}) as Record<string, string>;
+    return { messages: p.render(args) as any };
   });
 
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
@@ -160,6 +212,9 @@ async function main(): Promise<void> {
       return hooks.annotate(name, applyCompression(name, result), outcome);
     } catch (error) {
       log("error", `tool ${name} failed`, { error: errorMessage(error) });
+      // An abandoned call must not surface a raw SQLite/store error from stores
+      // that were closed beneath it during shutdown.
+      if (shuttingDown) return errorResult("gateway is shutting down", { tool: name });
       return errorResult(errorMessage(error), { tool: name });
     } finally {
       inFlight -= 1;
