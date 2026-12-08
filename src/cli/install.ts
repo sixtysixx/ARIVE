@@ -2171,7 +2171,7 @@ export async function runUpdate(options: UpdateOptions = {}): Promise<string> {
   const pkgSpec = target
     ? `github:sixtysixx/ARIVE#${target}`
     : "github:sixtysixx/ARIVE";
-  const cmd = ["bun", "add", "-g", pkgSpec];
+  const cmd = ["bun", "add", "-g", "--no-cache", pkgSpec];
 
   if (options.dryRun) {
     return [

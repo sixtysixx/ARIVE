@@ -56,9 +56,17 @@ type CliAction =
   | { kind: "doctor" }
   | { kind: "update"; dryRun: boolean; branch?: string }
   | { kind: "help" };
-
 function readArgs(argv: string[]): CliAction {
   const first = argv[0];
+  if (
+    first === "--help" ||
+    first === "-h" ||
+    first === "help" ||
+    argv.includes("--help") ||
+    argv.includes("-h")
+  ) {
+    return { kind: "help" };
+  }
   if (first === "install") {
     let dryRun = false;
     let withRules = false;

@@ -555,10 +555,10 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
   test("runUpdate supports dry-run, branch selection, and error propagation", async () => {
     const dry = await runUpdate({ dryRun: true, channel: "beta" });
     expect(dry).toContain("dry-run");
-    expect(dry).toContain("bun add -g github:sixtysixx/ARIVE#beta");
+    expect(dry).toContain("bun add -g --no-cache github:sixtysixx/ARIVE#beta");
 
     const dryMaster = await runUpdate({ dryRun: true, channel: "master" });
-    expect(dryMaster).toContain("bun add -g github:sixtysixx/ARIVE#master");
+    expect(dryMaster).toContain("bun add -g --no-cache github:sixtysixx/ARIVE#master");
     const calls: string[][] = [];
     const ok = await runUpdate({
       runner: async (cmd) => {
@@ -566,7 +566,7 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
         return { exitCode: 0, stdout: "installed arive-mcp@3.3.0", stderr: "" };
       },
     });
-    expect(calls).toEqual([["bun", "add", "-g", "github:sixtysixx/ARIVE"]]);
+    expect(calls).toEqual([["bun", "add", "-g", "--no-cache", "github:sixtysixx/ARIVE"]]);
     expect(ok).toContain("arive update");
     expect(ok).toContain("installed arive-mcp@3.3.0");
 
