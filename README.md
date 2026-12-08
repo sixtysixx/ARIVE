@@ -225,8 +225,10 @@ Tune the retrieval index — every field is optional, and the default provider i
 Install first:
 
 ```bash
-bun add -g github:sixtysixx/ARIVE          # stable, global
-bun add -g github:sixtysixx/ARIVE#beta     # beta, global
+# master
+bun add -g github:sixtysixx/ARIVE --no-cache
+# beta
+bun add -g github:sixtysixx/ARIVE#beta --no-cache
 ```
 
 Then configure your MCP client:
