@@ -24,7 +24,6 @@ afterAll(async () => {
   await client.close();
 });
 
-
 describe("retry gating on declared idempotency", () => {
   function stubbedClient(): DownstreamClient & { invokes: number } {
     const client = new DownstreamClient(config) as any;
@@ -40,7 +39,9 @@ describe("retry gating on declared idempotency", () => {
 
   test("does not retry a non-idempotent tool after a lost response", async () => {
     const client = stubbedClient();
-    await expect(client.callTool("die", {}, { idempotent: false })).rejects.toThrow();
+    await expect(
+      client.callTool("die", {}, { idempotent: false }),
+    ).rejects.toThrow();
     expect((client as any).invokes).toBe(1);
   });
 
@@ -88,7 +89,10 @@ describe("downstream multiplexing", () => {
   }, 20_000);
 
   test("reports a tools/list failure while still connected", async () => {
-    const late = new DownstreamClient({ ...config, env: { FAKE_LIST_FAIL: "1" } });
+    const late = new DownstreamClient({
+      ...config,
+      env: { FAKE_LIST_FAIL: "1" },
+    });
     await expect(late.listTools()).rejects.toThrow(/list failed/);
 
     const status = late.status();
@@ -139,7 +143,9 @@ describe("downstream multiplexing", () => {
           );
         }
       }
-      expect(results.some((result) => result.status === "fulfilled")).toBe(true);
+      expect(results.some((result) => result.status === "fulfilled")).toBe(
+        true,
+      );
       expect(repairs).toBe(1);
 
       const later = await crashy.callTool("echo", { text: "c" });

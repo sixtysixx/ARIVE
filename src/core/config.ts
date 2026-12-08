@@ -282,9 +282,8 @@ function isNamespace(value: unknown): value is Namespace {
 
 const HOOK_SCOPES: readonly HookScope[] = ["args", "text", "both"];
 const HOOK_ACTIONS: readonly HookAction[] = ["block", "warn"];
-const AST_STRICTNESS: readonly NonNullable<
-  AstConditionConfig["strictness"]
->[] = ["cst", "smart", "ast", "relaxed", "signature", "template"];
+const AST_STRICTNESS: readonly NonNullable<AstConditionConfig["strictness"]>[] =
+  ["cst", "smart", "ast", "relaxed", "signature", "template"];
 const GUARD_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const MAX_DOC_TEXT_CHARS = 8_000;
 
@@ -293,7 +292,11 @@ function nonEmptyString(value: unknown): string | undefined {
 }
 
 /** Compiles an author-supplied pattern, naming the field that is wrong. */
-function compileHookPattern(source: unknown, field: string, index: number): RegExp {
+function compileHookPattern(
+  source: unknown,
+  field: string,
+  index: number,
+): RegExp {
   if (typeof source !== "string" || source.trim() === "") {
     throw new Error(
       `Invalid hooks.guards[${index}]: ${field} must be a non-empty string`,
@@ -308,10 +311,7 @@ function compileHookPattern(source: unknown, field: string, index: number): RegE
   }
 }
 
-function parseAstCondition(
-  value: unknown,
-  index: number,
-): AstConditionConfig {
+function parseAstCondition(value: unknown, index: number): AstConditionConfig {
   if (!isRecord(value)) {
     throw new Error(
       `Invalid hooks.guards[${index}]: astCondition must be an object`,
@@ -451,9 +451,7 @@ function parseDocHook(value: unknown, index: number): DocHookConfig {
   }
   const title = nonEmptyString(value.title);
   if (value.once !== undefined && typeof value.once !== "boolean") {
-    throw new Error(
-      `Invalid hooks.docs[${index}]: once must be a boolean`,
-    );
+    throw new Error(`Invalid hooks.docs[${index}]: once must be a boolean`);
   }
   return {
     id,
@@ -507,11 +505,9 @@ export function mergeConfig(raw: unknown): AriveConfig {
     if (typeof r.maxFileBytes === "number")
       base.rag.maxFileBytes = r.maxFileBytes;
     if (typeof r.maxFiles === "number") base.rag.maxFiles = r.maxFiles;
-    if (typeof r.defaultTopK === "number")
-      base.rag.defaultTopK = r.defaultTopK;
+    if (typeof r.defaultTopK === "number") base.rag.defaultTopK = r.defaultTopK;
     if (typeof r.maxTopK === "number") base.rag.maxTopK = r.maxTopK;
-    if (typeof r.maxPerFile === "number")
-      base.rag.maxPerFile = r.maxPerFile;
+    if (typeof r.maxPerFile === "number") base.rag.maxPerFile = r.maxPerFile;
     if (typeof r.maxVectorScan === "number")
       base.rag.maxVectorScan = r.maxVectorScan;
 
@@ -683,7 +679,10 @@ function validate(config: AriveConfig): void {
   if (!Number.isInteger(config.memory.maxItems) || config.memory.maxItems < 1) {
     throw new Error("memory.maxItems must be an integer >= 1");
   }
-  if (!Number.isInteger(config.search.maxResults) || config.search.maxResults < 1) {
+  if (
+    !Number.isInteger(config.search.maxResults) ||
+    config.search.maxResults < 1
+  ) {
     throw new Error("search.maxResults must be an integer >= 1");
   }
   if (

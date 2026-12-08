@@ -376,7 +376,9 @@ export class RagStore {
     const pending = this.provider
       ? (
           this.db
-            .prepare("SELECT COUNT(*) AS c FROM rag_chunks WHERE embedding IS NULL")
+            .prepare(
+              "SELECT COUNT(*) AS c FROM rag_chunks WHERE embedding IS NULL",
+            )
             .get() as { c: number }
         ).c
       : 0;
@@ -502,7 +504,11 @@ export class RagStore {
         this.recordEmbeddings(vectors, true);
       } catch (error) {
         if (error instanceof EmbeddingDimensionError) throw error;
-        return { embedded, failed: failed + rows.length, error: errorMessage(error) };
+        return {
+          embedded,
+          failed: failed + rows.length,
+          error: errorMessage(error),
+        };
       }
 
       const write = this.db.transaction(() => {
@@ -540,7 +546,9 @@ export class RagStore {
       const deleteChunks = this.db.prepare(
         "DELETE FROM rag_chunks WHERE path = ?",
       );
-      const deleteFile = this.db.prepare("DELETE FROM rag_files WHERE path = ?");
+      const deleteFile = this.db.prepare(
+        "DELETE FROM rag_files WHERE path = ?",
+      );
       for (const stalePath of stale) {
         deleteFts.run(stalePath);
         deleteChunks.run(stalePath);
@@ -597,10 +605,14 @@ export class RagStore {
 
   async query(args: QueryArgs): Promise<JsonObject> {
     // Same guard as index(): a half-reindexed corpus must never be served as if complete.
-    if (this.indexing) throw new Error("A rag_index call is already running; retry once it finishes.");
+    if (this.indexing)
+      throw new Error(
+        "A rag_index call is already running; retry once it finishes.",
+      );
     const query = args.query.trim();
     if (!query) throw new Error("rag query must not be empty");
-    if (query.length > 2000) throw new Error("rag query exceeds 2000 characters");
+    if (query.length > 2000)
+      throw new Error("rag query exceeds 2000 characters");
 
     const topK = clamp(
       1,
@@ -661,7 +673,11 @@ export class RagStore {
         ` ORDER BY bm25_score ASC LIMIT ?`;
       const rows = this.db
         .prepare(sql)
-        .all(lexicalTerms, ...filterParams, CANDIDATE_LIMIT + 1) as LexicalRow[];
+        .all(
+          lexicalTerms,
+          ...filterParams,
+          CANDIDATE_LIMIT + 1,
+        ) as LexicalRow[];
       // A capped candidate set must announce itself: `truncated: false` may
       // only mean nothing was dropped anywhere in the pipeline.
       if (rows.length > CANDIDATE_LIMIT) rankingTruncated = true;

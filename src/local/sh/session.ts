@@ -13,7 +13,9 @@ interface ManagedSession {
 
 const MAX_BUF_CHARS = 512 * 1024;
 
-function parseWaitFor(spec: string): { kind: "port"; port: number } | { kind: "regex"; re: RegExp } {
+function parseWaitFor(
+  spec: string,
+): { kind: "port"; port: number } | { kind: "regex"; re: RegExp } {
   const portMatch = /^port:(\d+)$/i.exec(spec.trim());
   if (portMatch) {
     const port = Number(portMatch[1]);
@@ -25,7 +27,9 @@ function parseWaitFor(spec: string): { kind: "port"; port: number } | { kind: "r
   try {
     return { kind: "regex", re: new RegExp(spec) };
   } catch (err) {
-    throw new Error(`invalid wait_for regex '${spec}': ${(err as Error).message}`);
+    throw new Error(
+      `invalid wait_for regex '${spec}': ${(err as Error).message}`,
+    );
   }
 }
 
@@ -59,7 +63,9 @@ export class ShSessionManager {
     timeoutMs?: number;
   }): Promise<string> {
     const root = opts.root ? resolveRootDir(opts.root) : undefined;
-    const cwd = opts.cwd ? resolvePathScoped(process.cwd(), opts.cwd, root, "read") : (root ?? process.cwd());
+    const cwd = opts.cwd
+      ? resolvePathScoped(process.cwd(), opts.cwd, root, "read")
+      : (root ?? process.cwd());
     if (!fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) {
       throw new Error(`session cwd is not an existing directory: ${cwd}`);
     }
@@ -72,7 +78,13 @@ export class ShSessionManager {
       env: { ...process.env, FORCE_COLOR: "0" },
     });
     const id = `sh-${this.nextId++}`;
-    const sess: ManagedSession = { id, proc, buf: "", exited: false, exitCode: null };
+    const sess: ManagedSession = {
+      id,
+      proc,
+      buf: "",
+      exited: false,
+      exitCode: null,
+    };
     const append = (chunk: Buffer) => {
       sess.buf += chunk.toString("utf8");
       if (sess.buf.length > MAX_BUF_CHARS) {
@@ -88,7 +100,11 @@ export class ShSessionManager {
     this.sessions.set(id, sess);
 
     if (waitSpec) {
-      await this.waitUntil(sess, waitSpec, Math.min(30_000, opts.timeoutMs ?? 10_000));
+      await this.waitUntil(
+        sess,
+        waitSpec,
+        Math.min(30_000, opts.timeoutMs ?? 10_000),
+      );
     } else {
       await new Promise((r) => setTimeout(r, 80));
     }
@@ -97,11 +113,20 @@ export class ShSessionManager {
     return `session ${id} started (pid ${proc.pid ?? "?"})${out ? `\n${out}` : ""}`;
   }
 
-  async read(id: string, waitMs?: number, waitFor?: string, timeoutMs?: number): Promise<string> {
+  async read(
+    id: string,
+    waitMs?: number,
+    waitFor?: string,
+    timeoutMs?: number,
+  ): Promise<string> {
     const sess = this.sessions.get(id);
     if (!sess) throw new Error(`unknown session '${id}'`);
     if (waitFor) {
-      await this.waitUntil(sess, parseWaitFor(waitFor), Math.min(30_000, timeoutMs ?? 10_000));
+      await this.waitUntil(
+        sess,
+        parseWaitFor(waitFor),
+        Math.min(30_000, timeoutMs ?? 10_000),
+      );
     } else if (!sess.buf && waitMs && waitMs > 0) {
       await new Promise((r) => setTimeout(r, Math.min(10_000, waitMs)));
     }
@@ -110,10 +135,17 @@ export class ShSessionManager {
     return out ? `${out}\n${status}` : status;
   }
 
-  async write(id: string, input: string, waitMs?: number, waitFor?: string, timeoutMs?: number): Promise<string> {
+  async write(
+    id: string,
+    input: string,
+    waitMs?: number,
+    waitFor?: string,
+    timeoutMs?: number,
+  ): Promise<string> {
     const sess = this.sessions.get(id);
     if (!sess) throw new Error(`unknown session '${id}'`);
-    if (sess.exited) throw new Error(`session '${id}' has already exited (${sess.exitCode})`);
+    if (sess.exited)
+      throw new Error(`session '${id}' has already exited (${sess.exitCode})`);
     sess.proc.stdin?.write(input);
     return this.read(id, waitMs ?? 80, waitFor, timeoutMs);
   }
@@ -156,11 +188,15 @@ export class ShSessionManager {
       if (spec.kind === "port" && (await probePort(spec.port))) return;
       if (sess.exited) {
         if (spec.kind === "regex" && spec.re.test(sess.buf)) return;
-        throw new Error(`session ${sess.id} exited (${sess.exitCode}) before wait_for matched`);
+        throw new Error(
+          `session ${sess.id} exited (${sess.exitCode}) before wait_for matched`,
+        );
       }
       await new Promise((r) => setTimeout(r, 50));
     }
-    throw new Error(`timed out after ${timeoutMs}ms waiting for readiness on session ${sess.id}`);
+    throw new Error(
+      `timed out after ${timeoutMs}ms waiting for readiness on session ${sess.id}`,
+    );
   }
 }
 

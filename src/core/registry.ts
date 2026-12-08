@@ -127,8 +127,11 @@ export class ToolRegistry {
 
     if (!route) {
       return errorResult(
-        `Unknown tool "${name}". Did you mean one of: ${[...this.routes.keys()].slice(0,5).join(", ")}? Use the exact namespaced name from tools/list (e.g. think_sequentialthinking).`,
-        { namespaces: this.namespaceSummary(), hint: "Call arive_capabilities for the live job-to-tool map." },
+        `Unknown tool "${name}". Did you mean one of: ${[...this.routes.keys()].slice(0, 5).join(", ")}? Use the exact namespaced name from tools/list (e.g. think_sequentialthinking).`,
+        {
+          namespaces: this.namespaceSummary(),
+          hint: "Call arive_capabilities for the live job-to-tool map.",
+        },
       );
     }
 
@@ -320,7 +323,8 @@ export class ToolRegistry {
           description: route.local.description,
           inputSchema: route.local
             .inputSchema as unknown as Tool["inputSchema"],
-          annotations: route.local.annotations ?? annotationsFor(name) ?? { readOnlyHint: false },
+          annotations: route.local.annotations ??
+            annotationsFor(name) ?? { readOnlyHint: false },
         });
         continue;
       }
@@ -333,7 +337,9 @@ export class ToolRegistry {
           route.remoteTool.title ??
           route.remoteTool.name
         }`,
-        ...(route.remoteTool.annotations ? { annotations: route.remoteTool.annotations } : {}),
+        ...(route.remoteTool.annotations
+          ? { annotations: route.remoteTool.annotations }
+          : {}),
       });
     }
     return tools.sort((a, b) => a.name.localeCompare(b.name));

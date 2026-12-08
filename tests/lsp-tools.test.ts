@@ -19,7 +19,10 @@ function payload(result: CallToolResult): any {
   return JSON.parse(block.text);
 }
 
-async function call(name: string, args: { [k: string]: unknown }): Promise<CallToolResult> {
+async function call(
+  name: string,
+  args: { [k: string]: unknown },
+): Promise<CallToolResult> {
   const tool = toolsByName.get(name) as LocalTool;
   return tool.handler(args);
 }
@@ -38,48 +41,43 @@ beforeAll(() => {
   process.chdir(dir);
   write("go.mod", "module example.com/semtest\n\ngo 1.23\n");
 
-  samplePath = write("sample.go", [
-    "package sample",
-    "",
-    "func Alpha(x int) int {",
-    "\treturn x + 1",
-    "}",
-    "",
-    "type Widget struct{}",
-    "",
-    "func (w Widget) Hug() string {",
-    "\treturn \"hug-body-marker\"",
-    "}",
-    "",
-    "const Label = \"Alpha\"",
-    "",
-    "// Alpha mentioned in a comment",
-    "func CallAlpha() int { return Alpha(1) }",
-    "",
-  ].join("\n"));
+  samplePath = write(
+    "sample.go",
+    [
+      "package sample",
+      "",
+      "func Alpha(x int) int {",
+      "\treturn x + 1",
+      "}",
+      "",
+      "type Widget struct{}",
+      "",
+      "func (w Widget) Hug() string {",
+      '\treturn "hug-body-marker"',
+      "}",
+      "",
+      'const Label = "Alpha"',
+      "",
+      "// Alpha mentioned in a comment",
+      "func CallAlpha() int { return Alpha(1) }",
+      "",
+    ].join("\n"),
+  );
 
-  bPath = write("b.go", [
-    "package sample",
-    "",
-    "func UseB() {",
-    "\tAlpha(2)",
-    "}",
-    "",
-  ].join("\n"));
+  bPath = write(
+    "b.go",
+    ["package sample", "", "func UseB() {", "\tAlpha(2)", "}", ""].join("\n"),
+  );
 
-  cPath = write("c.go", [
-    "package sample",
-    "",
-    "func UseC() {",
-    "\tAlpha(3)",
-    "}",
-    "",
-  ].join("\n"));
+  cPath = write(
+    "c.go",
+    ["package sample", "", "func UseC() {", "\tAlpha(3)", "}", ""].join("\n"),
+  );
 
   const lines: string[] = [];
   lines.push("package sample");
   lines.push("");
-  lines.push("func NearTarget() string { return \"near-old\" }");
+  lines.push('func NearTarget() string { return "near-old" }');
   lines.push("");
   for (let i = 0; i < 140; i++) {
     lines.push(`func Filler${i}() string {`);
@@ -90,7 +88,7 @@ beforeAll(() => {
     lines.push("");
   }
   lines.push("func FarTarget() string {");
-  lines.push("\treturn \"far-old\"");
+  lines.push('\treturn "far-old"');
   lines.push("}");
   lines.push("");
   bigPath = write("big.go", lines.join("\n"));
@@ -107,7 +105,9 @@ describe("semantic code tools (real gopls)", () => {
     const result = await call("get_symbols_overview", { path: bigPath });
     expect(result.isError).toBeUndefined();
     const text = JSON.stringify(payload(result));
-    expect(fs.readFileSync(bigPath, "utf8").split("\n").length).toBeGreaterThan(500);
+    expect(fs.readFileSync(bigPath, "utf8").split("\n").length).toBeGreaterThan(
+      500,
+    );
     expect(text).toContain("FarTarget");
     expect(text).toContain("NearTarget");
     expect(text).not.toContain("filler-body-");
@@ -116,7 +116,11 @@ describe("semantic code tools (real gopls)", () => {
   }, 60000);
 
   test("find_symbol without body is at least 10x smaller than the file and has no body key", async () => {
-    const result = await call("find_symbol", { name_path: "FarTarget", file: bigPath, include_body: false });
+    const result = await call("find_symbol", {
+      name_path: "FarTarget",
+      file: bigPath,
+      include_body: false,
+    });
     expect(result.isError).toBeUndefined();
     const data = payload(result);
     expect(data.matches.length).toBeGreaterThan(0);
@@ -126,7 +130,11 @@ describe("semantic code tools (real gopls)", () => {
   }, 60000);
 
   test("find_symbol with include_body returns only that body", async () => {
-    const result = await call("find_symbol", { name_path: "Widget/Hug", file: samplePath, include_body: true });
+    const result = await call("find_symbol", {
+      name_path: "Widget/Hug",
+      file: samplePath,
+      include_body: true,
+    });
     expect(result.isError).toBeUndefined();
     const data = payload(result);
     expect(data.matches[0].body).toContain("hug-body-marker");
@@ -134,14 +142,18 @@ describe("semantic code tools (real gopls)", () => {
   }, 60000);
 
   test("find_referencing_symbols finds callers in 3 files with file and line", async () => {
-    const result = await call("find_referencing_symbols", { name_path: "Alpha" });
+    const result = await call("find_referencing_symbols", {
+      name_path: "Alpha",
+    });
     expect(result.isError).toBeUndefined();
     const data = payload(result);
     const files = data.references.map((r: any) => r.file);
     expect(files).toContain(bPath);
     expect(files).toContain(cPath);
     expect(files).toContain(samplePath);
-    const bRef = data.references.find((r: any) => r.file === bPath && r.line === 4);
+    const bRef = data.references.find(
+      (r: any) => r.file === bPath && r.line === 4,
+    );
     expect(bRef).toBeDefined();
     expect(bRef.snippet).toContain("Alpha(2)");
   }, 60000);
@@ -160,13 +172,22 @@ describe("semantic code tools (real gopls)", () => {
     });
     expect(after.isError).toBeUndefined();
     const text = fs.readFileSync(samplePath, "utf8");
-    expect(text.indexOf("BeforeAlpha")).toBeLessThan(text.indexOf("func Alpha"));
-    expect(text.indexOf("AfterAlpha")).toBeGreaterThan(text.indexOf("func Alpha"));
-    expect(text.indexOf("AfterAlpha")).toBeLessThan(text.indexOf("type Widget"));
+    expect(text.indexOf("BeforeAlpha")).toBeLessThan(
+      text.indexOf("func Alpha"),
+    );
+    expect(text.indexOf("AfterAlpha")).toBeGreaterThan(
+      text.indexOf("func Alpha"),
+    );
+    expect(text.indexOf("AfterAlpha")).toBeLessThan(
+      text.indexOf("type Widget"),
+    );
   }, 60000);
 
   test("get_diagnostics reports the gopls error for one file", async () => {
-    const dPath = write("diag.go", "package sample\n\nfunc Bad() int { return UndefinedThing }\n");
+    const dPath = write(
+      "diag.go",
+      "package sample\n\nfunc Bad() int { return UndefinedThing }\n",
+    );
     const result = await call("get_diagnostics", { path: dPath });
     expect(result.isError).toBeUndefined();
     const data = payload(result);
@@ -178,13 +199,13 @@ describe("semantic code tools (real gopls)", () => {
     const far = await call("replace_symbol_body", {
       name_path: "FarTarget",
       file: bigPath,
-      body: "func FarTarget() string { return \"far-new\" }",
+      body: 'func FarTarget() string { return "far-new" }',
     });
     expect(far.isError).toBeUndefined();
     const near = await call("replace_symbol_body", {
       name_path: "NearTarget",
       file: bigPath,
-      body: "func NearTarget() string { return \"near-new\" }",
+      body: 'func NearTarget() string { return "near-new" }',
     });
     expect(near.isError).toBeUndefined();
     const text = fs.readFileSync(bigPath, "utf8");
@@ -194,12 +215,16 @@ describe("semantic code tools (real gopls)", () => {
   }, 60000);
 
   test("rename_symbol renames identifiers only, leaving string and comment untouched", async () => {
-    const result = await call("rename_symbol", { name_path: "Alpha", new_name: "Beta2", file: samplePath });
+    const result = await call("rename_symbol", {
+      name_path: "Alpha",
+      new_name: "Beta2",
+      file: samplePath,
+    });
     expect(result.isError).toBeUndefined();
     const aText = fs.readFileSync(samplePath, "utf8");
     const bText = fs.readFileSync(bPath, "utf8");
     expect(aText).toContain("func Beta2");
-    expect(aText).toContain("\"Alpha\"");
+    expect(aText).toContain('"Alpha"');
     expect(aText).toContain("// Alpha mentioned in a comment");
     expect(bText).toContain("Beta2(2)");
   }, 60000);
@@ -211,13 +236,18 @@ describe("semantic code tools (real gopls)", () => {
   });
 
   test("errors are specific: missing symbol and unsupported extension", async () => {
-    const missing = await call("find_symbol", { name_path: "DoesNotExistXYZ", file: samplePath });
+    const missing = await call("find_symbol", {
+      name_path: "DoesNotExistXYZ",
+      file: samplePath,
+    });
     expect(missing.isError).toBe(true);
     expect(JSON.stringify(payload(missing))).toContain("not found");
 
     const xyz = write("thing.xyz", "hello\n");
     const unsupported = await call("get_symbols_overview", { path: xyz });
     expect(unsupported.isError).toBe(true);
-    expect(JSON.stringify(payload(unsupported))).toContain("No LSP server configured");
+    expect(JSON.stringify(payload(unsupported))).toContain(
+      "No LSP server configured",
+    );
   }, 60000);
 });

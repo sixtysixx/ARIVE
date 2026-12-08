@@ -7,6 +7,7 @@
 - **Index** — `rag_index` (line-ranged chunk store), memory drawers
 - **Vectorize** — optional Ollama/OpenAI embeddings, cosine fusion with BM25
 - **Envelope** — oversized output replaced by a `ctx:` ref that recovers losslessly
+
 ```text
                 ┌───────────────────────────────── ARIVE gateway ──────────────────────────────────┐
  MCP client ──▶ │ stdio transport → namespaced router → compression middleware → result            │
@@ -24,19 +25,19 @@
 
 Every exposed tool carries a strict prefix, so a server can never collide with another namespace.
 
-| Prefix      | Backing implementation                                      | Tools                                                   |
-| ----------- | ----------------------------------------------------------- | ------------------------------------------------------- |
-| `think_*`   | `@modelcontextprotocol/server-sequential-thinking`, spawned | dynamic (reasoning steps, backtracking)                 |
-| `lsp_*`     | `agent-lsp`, spawned                                        | dynamic (language-server diagnostics and speculation)   |
-| `dap_*`     | `dap-mcp`, spawned                                          | dynamic (debugger operations)                           |
-| `search_*`  | **in-process** ripgrep adapter                              | `search_query`, `search_files`                          |
-| `sh_*`      | **in-process** fast POSIX shell, DAG batch & web fetch      | `sh_run`, `sh_run_batch`, `sh_session`                  |
-| `mem_*`     | **in-process** SQLite spatial memory                        | `mem_remember`, `mem_recall`, `mem_forget`, `mem_stats` |
-| `context_*` | **in-process** reversible compressor                        | `context_compress`, `context_retrieve`, `context_stats` |
-| `rag_*`     | **in-process** SQLite FTS5 retrieval, optional embeddings   | `rag_index`, `rag_query`, `rag_stats`, `rag_forget`     |
-| `lh_*`      | **LongHorizon-Harness** MCP server, built by `uvx` from the pinned commit | `lh_start_run`, `lh_run_status`, `lh_stop_run`, `lh_resume_run`, `lh_inject_feedback` |
-| `fable_*`   | **in-process** fable-method ruleset + judge                 | `fable_method`, `fable_plan`, `fable_judge`             |
-Several upstream projects in this lineage are libraries or rulesets rather than installable MCP servers. Spawning a command that does not exist would be worse than useless, so those capabilities are implemented locally with the same semantics (reversible compression, ripgrep search, spatial memory, hybrid retrieval, the fable-method ruleset). The four real MCP packages are spawned over stdio and their full tool surface is aggregated.
+| Prefix                                                                                                                                                                                                                                                                                                                                                                                                                                                | Backing implementation                                                    | Tools                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `think_*`                                                                                                                                                                                                                                                                                                                                                                                                                                             | `@modelcontextprotocol/server-sequential-thinking`, spawned               | dynamic (reasoning steps, backtracking)                                               |
+| `lsp_*`                                                                                                                                                                                                                                                                                                                                                                                                                                               | `agent-lsp`, spawned                                                      | dynamic (language-server diagnostics and speculation)                                 |
+| `dap_*`                                                                                                                                                                                                                                                                                                                                                                                                                                               | `dap-mcp`, spawned                                                        | dynamic (debugger operations)                                                         |
+| `search_*`                                                                                                                                                                                                                                                                                                                                                                                                                                            | **in-process** ripgrep adapter                                            | `search_query`, `search_files`                                                        |
+| `sh_*`                                                                                                                                                                                                                                                                                                                                                                                                                                                | **in-process** fast POSIX shell, DAG batch & web fetch                    | `sh_run`, `sh_run_batch`, `sh_session`                                                |
+| `mem_*`                                                                                                                                                                                                                                                                                                                                                                                                                                               | **in-process** SQLite spatial memory                                      | `mem_remember`, `mem_recall`, `mem_forget`, `mem_stats`                               |
+| `context_*`                                                                                                                                                                                                                                                                                                                                                                                                                                           | **in-process** reversible compressor                                      | `context_compress`, `context_retrieve`, `context_stats`                               |
+| `rag_*`                                                                                                                                                                                                                                                                                                                                                                                                                                               | **in-process** SQLite FTS5 retrieval, optional embeddings                 | `rag_index`, `rag_query`, `rag_stats`, `rag_forget`                                   |
+| `lh_*`                                                                                                                                                                                                                                                                                                                                                                                                                                                | **LongHorizon-Harness** MCP server, built by `uvx` from the pinned commit | `lh_start_run`, `lh_run_status`, `lh_stop_run`, `lh_resume_run`, `lh_inject_feedback` |
+| `fable_*`                                                                                                                                                                                                                                                                                                                                                                                                                                             | **in-process** fable-method ruleset + judge                               | `fable_method`, `fable_plan`, `fable_judge`                                           |
+| Several upstream projects in this lineage are libraries or rulesets rather than installable MCP servers. Spawning a command that does not exist would be worse than useless, so those capabilities are implemented locally with the same semantics (reversible compression, ripgrep search, spatial memory, hybrid retrieval, the fable-method ruleset). The four real MCP packages are spawned over stdio and their full tool surface is aggregated. |
 
 Local adapters win name collisions. Everything else from a downstream server is exposed as `<namespace>_<sanitized tool name>`, with routing back to the original tool name preserved.
 
@@ -44,12 +45,12 @@ The `lh` server is the one downstream pinned to a git commit rather than a relea
 
 ## Gateway tools
 
-| Tool                   | What it does                                                                                                                                                                   |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `arive_reasoned_debug` | Runs sequential-thinking steps, sets breakpoints before launching a DAP session, inspects stack and variables, terminates the session, and stores findings in memory. |
+| Tool                   | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `arive_reasoned_debug` | Runs sequential-thinking steps, sets breakpoints before launching a DAP session, inspects stack and variables, terminates the session, and stores findings in memory.                                                                                                                                                                                                                                                                                                    |
 | `arive_status`         | Reports namespace tool counts, whether each namespace is `configured` (enabled in config or backed by routes) and `usable` (a tool can be called now), downstream connection state and reconnect cooldown, discovery state, memory and retrieval paths, compression store usage, and hook counters. A transport that dies invalidates its routes immediately, so a dead namespace reports `tools: 0`, `usable: false`, and the failure rather than its last known count. |
-| `arive_guard`          | Evaluates the configured guard rules against generated text and returns `abort: true` with the matching rule's guidance. Pass `includeRules: true` to receive the rule set. |
-| `arive_capabilities`   | Returns the job-to-tool map, each tool's use-when trigger, live namespace availability, and the same routing text the gateway advertises in `instructions`. |
+| `arive_guard`          | Evaluates the configured guard rules against generated text and returns `abort: true` with the matching rule's guidance. Pass `includeRules: true` to receive the rule set.                                                                                                                                                                                                                                                                                              |
+| `arive_capabilities`   | Returns the job-to-tool map, each tool's use-when trigger, live namespace availability, and the same routing text the gateway advertises in `instructions`.                                                                                                                                                                                                                                                                                                              |
 
 The composite returns a `steps` array with `ok`, `skipped`, or `failed` per step. A missing capability is reported as `skipped` with a reason — it is never silently fabricated. Breakpoints are set before launch, because adapters that configure on launch never bind a breakpoint set afterwards; if the pre-launch call fails, one retry follows a successful launch. When the session does not launch, `dap_continue`, `dap_stack`, and `dap_variables` are recorded as `skipped` rather than omitted. A launched session is always terminated: `dap_terminate` is recorded in a `finally` block, and a failed terminate fails the run, so a leaked debugger cannot look like a clean result.
 
@@ -115,16 +116,16 @@ Rules live in `arive.config.json` under `hooks` and are compiled once at startup
 }
 ```
 
-| Field                | Meaning                                                                                                       |
-| -------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `guards[].scope`     | `args` (default) checks a call's arguments, `text` checks text passed to `arive_guard`, `both` does either.   |
-| `guards[].tool`      | Regular expression tested against the tool name; absent means every tool.                                     |
-| `guards[].condition` | Regular expression tested against `JSON.stringify(arguments)` or the supplied text, truncated to `maxScanChars`. |
+| Field                   | Meaning                                                                                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `guards[].scope`        | `args` (default) checks a call's arguments, `text` checks text passed to `arive_guard`, `both` does either.                                         |
+| `guards[].tool`         | Regular expression tested against the tool name; absent means every tool.                                                                           |
+| `guards[].condition`    | Regular expression tested against `JSON.stringify(arguments)` or the supplied text, truncated to `maxScanChars`.                                    |
 | `guards[].astCondition` | `{ pattern, lang, selector?, strictness? }`, evaluated by `ast-grep`: a structural match on each string leaf of the arguments or the supplied text. |
-| `guards[].action`    | `block` (default) returns guidance instead of running the tool; `warn` appends guidance to the result.        |
-| `guards[].guidance`  | What the caller must do instead. This is the text a blocked call returns.                                     |
-| `docs[].tool`        | Regular expression selecting the tools whose results receive this snippet.                                    |
-| `docs[].once`        | Inject this snippet at most once per gateway process.                                                          |
+| `guards[].action`       | `block` (default) returns guidance instead of running the tool; `warn` appends guidance to the result.                                              |
+| `guards[].guidance`     | What the caller must do instead. This is the text a blocked call returns.                                                                           |
+| `docs[].tool`           | Regular expression selecting the tools whose results receive this snippet.                                                                          |
+| `docs[].once`           | Inject this snippet at most once per gateway process.                                                                                               |
 
 `condition` and `astCondition` are independent: a rule can carry either or both, and either one matching satisfies it.
 
@@ -179,16 +180,16 @@ Copy [`arive.config.example.json`](arive.config.example.json) to `arive.config.j
 
 Environment variables:
 
-| Variable                         | Effect                                                   |
-| -------------------------------- | -------------------------------------------------------- |
-| `ARIVE_CONFIG`                   | Config file path.                                        |
+| Variable                         | Effect                                                                                                                  |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `ARIVE_CONFIG`                   | Config file path.                                                                                                       |
 | `ARIVE_ENABLE` / `ARIVE_DISABLE` | Comma-separated namespace allow/deny lists. Naming the same namespace in both is a startup error, not a silent disable. |
-| `ARIVE_COMPRESS`                 | `0` disables compression entirely.                       |
-| `ARIVE_COMPRESS_THRESHOLD`       | Token threshold for compression.                         |
-| `ARIVE_MEMORY_DB`                | SQLite memory path (default `.arive/memory.db`).         |
-| `ARIVE_RAG_DB`                   | SQLite retrieval index path (default `.arive/rag.db`).   |
-| `ARIVE_SEARCH_MAX_RESULTS`       | Default ripgrep result cap.                              |
-| `ARIVE_LOG`                      | `error`, `warn`, `info` (default), `debug`; stderr only. |
+| `ARIVE_COMPRESS`                 | `0` disables compression entirely.                                                                                      |
+| `ARIVE_COMPRESS_THRESHOLD`       | Token threshold for compression.                                                                                        |
+| `ARIVE_MEMORY_DB`                | SQLite memory path (default `.arive/memory.db`).                                                                        |
+| `ARIVE_RAG_DB`                   | SQLite retrieval index path (default `.arive/rag.db`).                                                                  |
+| `ARIVE_SEARCH_MAX_RESULTS`       | Default ripgrep result cap.                                                                                             |
+| `ARIVE_LOG`                      | `error`, `warn`, `info` (default), `debug`; stderr only.                                                                |
 
 Disable a downstream to use its local adapter:
 

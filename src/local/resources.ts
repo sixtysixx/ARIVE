@@ -16,7 +16,10 @@ export interface ResourceTemplateDef {
   read: (params: Record<string, string>) => string;
 }
 
-export function buildResources(instructions: string, statusJson: () => string): { resources: ResourceDef[]; templates: ResourceTemplateDef[] } {
+export function buildResources(
+  instructions: string,
+  statusJson: () => string,
+): { resources: ResourceDef[]; templates: ResourceTemplateDef[] } {
   const resources: ResourceDef[] = [
     {
       uri: "arive://capabilities",
@@ -37,14 +40,16 @@ export function buildResources(instructions: string, statusJson: () => string): 
       name: "arive-how-to-debug",
       description: "Debugging workflow.",
       mimeType: "text/markdown",
-      read: () => "# Debug\nUse arive_reasoned_debug. Set breakpoints via dap tools.\n",
+      read: () =>
+        "# Debug\nUse arive_reasoned_debug. Set breakpoints via dap tools.\n",
     },
     {
       uri: "arive://how-to/search",
       name: "arive-how-to-search",
       description: "Search workflow.",
       mimeType: "text/markdown",
-      read: () => "# Search\nUse search_query/search_files; rag_query for corpus.\n",
+      read: () =>
+        "# Search\nUse search_query/search_files; rag_query for corpus.\n",
     },
     {
       uri: "arive://guards",
@@ -60,7 +65,8 @@ export function buildResources(instructions: string, statusJson: () => string): 
       name: "arive-status-namespace",
       description: "Status for a single namespace.",
       mimeType: "application/json",
-      read: (params) => JSON.stringify({ namespace: params.namespace }, null, 2),
+      read: (params) =>
+        JSON.stringify({ namespace: params.namespace }, null, 2),
     },
   ];
   return { resources, templates };

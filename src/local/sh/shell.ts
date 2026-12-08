@@ -2,9 +2,20 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { workspaceCache } from "./cache.js";
-import { normalizeWindowsPath, resolvePathScoped, resolveRootDir, type BuiltinCtx } from "./builtins.js";
+import {
+  normalizeWindowsPath,
+  resolvePathScoped,
+  resolveRootDir,
+  type BuiltinCtx,
+} from "./builtins.js";
 import { dispatchStandardBuiltin } from "./builtins_fs.js";
-import { capTextWithSpill, DEFAULT_BATCH_MAX_BYTES, foldCompact, formatRunOutput, type RunOutput } from "./output.js";
+import {
+  capTextWithSpill,
+  DEFAULT_BATCH_MAX_BYTES,
+  foldCompact,
+  formatRunOutput,
+  type RunOutput,
+} from "./output.js";
 import { runExternalProcess } from "./runner.js";
 import { fetchUrl, type FetchOptions } from "./web.js";
 
@@ -28,13 +39,19 @@ interface SeqItem {
 }
 
 function expandTokenVars(raw: string, env: Record<string, string>): string {
-  return raw.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g, (_m, a: string, b: string) => {
-    const k = a || b;
-    return env[k] ?? process.env[k] ?? "";
-  });
+  return raw.replace(
+    /\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g,
+    (_m, a: string, b: string) => {
+      const k = a || b;
+      return env[k] ?? process.env[k] ?? "";
+    },
+  );
 }
 
-function tokenizeCommand(input: string, env: Record<string, string>): Array<{ kind: "word" | "op"; value: string }> {
+function tokenizeCommand(
+  input: string,
+  env: Record<string, string>,
+): Array<{ kind: "word" | "op"; value: string }> {
   const tokens: Array<{ kind: "word" | "op"; value: string }> = [];
   let i = 0;
   const len = input.length;
@@ -79,7 +96,14 @@ function tokenizeCommand(input: string, env: Record<string, string>): Array<{ ki
     let word = "";
     while (i < len) {
       const c = input[i]!;
-      if (/\s/.test(c) || c === "|" || c === ";" || c === ">" || c === "<" || input.slice(i, i + 2) === "&&") {
+      if (
+        /\s/.test(c) ||
+        c === "|" ||
+        c === ";" ||
+        c === ">" ||
+        c === "<" ||
+        input.slice(i, i + 2) === "&&"
+      ) {
         break;
       }
       if (c === "'") {
@@ -92,7 +116,13 @@ function tokenizeCommand(input: string, env: Record<string, string>): Array<{ ki
         i += 1;
         let inner = "";
         while (i < len && input[i] !== '"') {
-          if (input[i] === "\\" && i + 1 < len && (input[i + 1] === '"' || input[i + 1] === "\\" || input[i + 1] === "$")) {
+          if (
+            input[i] === "\\" &&
+            i + 1 < len &&
+            (input[i + 1] === '"' ||
+              input[i + 1] === "\\" ||
+              input[i + 1] === "$")
+          ) {
             inner += input[i + 1];
             i += 2;
           } else {
@@ -101,7 +131,11 @@ function tokenizeCommand(input: string, env: Record<string, string>): Array<{ ki
         }
         i += 1; // closing "
         word += expandTokenVars(inner, env);
-      } else if (c === "\\" && i + 1 < len && !/^[A-Za-z]:\\/.test(input.slice(Math.max(0, i - 2), i + 2))) {
+      } else if (
+        c === "\\" &&
+        i + 1 < len &&
+        !/^[A-Za-z]:\\/.test(input.slice(Math.max(0, i - 2), i + 2))
+      ) {
         // Preserve Windows path backslashes when token starts with drive letter; otherwise unescape.
         if (word.includes(":\\") || word.includes(":/")) {
           word += c;
@@ -140,7 +174,12 @@ function parseSequence(input: string, env: Record<string, string>): SeqItem[] {
       while (idx < toks.length) {
         const tok = toks[idx]!;
         if (tok.kind === "op") {
-          if (tok.value === "|" || tok.value === "&&" || tok.value === "||" || tok.value === ";") {
+          if (
+            tok.value === "|" ||
+            tok.value === "&&" ||
+            tok.value === "||" ||
+            tok.value === ";"
+          ) {
             break;
           }
           if (tok.value === "2>&1") {
@@ -148,11 +187,24 @@ function parseSequence(input: string, env: Record<string, string>): SeqItem[] {
             idx += 1;
             continue;
           }
-          if (tok.value === ">" || tok.value === ">>" || tok.value === "2>" || tok.value === "2>>" || tok.value === "&>") {
+          if (
+            tok.value === ">" ||
+            tok.value === ">>" ||
+            tok.value === "2>" ||
+            tok.value === "2>>" ||
+            tok.value === "&>"
+          ) {
             const target = toks[idx + 1]?.value;
-            if (!target) throw new Error(`syntax error: missing redirect target after '${tok.value}'`);
+            if (!target)
+              throw new Error(
+                `syntax error: missing redirect target after '${tok.value}'`,
+              );
             cmd.redirects.push({
-              fd: tok.value.startsWith("2") ? 2 : tok.value === "&>" ? "both" : 1,
+              fd: tok.value.startsWith("2")
+                ? 2
+                : tok.value === "&>"
+                  ? "both"
+                  : 1,
               append: tok.value.endsWith(">>"),
               target,
             });
@@ -163,7 +215,10 @@ function parseSequence(input: string, env: Record<string, string>): SeqItem[] {
           continue;
         }
 
-        if (cmd.argv.length === 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tok.value)) {
+        if (
+          cmd.argv.length === 0 &&
+          /^[A-Za-z_][A-Za-z0-9_]*=/.test(tok.value)
+        ) {
           const eq = tok.value.indexOf("=");
           cmd.envAssigns[tok.value.slice(0, eq)] = tok.value.slice(eq + 1);
         } else {
@@ -185,7 +240,11 @@ function parseSequence(input: string, env: Record<string, string>): SeqItem[] {
     }
     const nextOp = toks[idx];
     if (!nextOp) break;
-    if (nextOp.value === "&&" || nextOp.value === "||" || nextOp.value === ";") {
+    if (
+      nextOp.value === "&&" ||
+      nextOp.value === "||" ||
+      nextOp.value === ";"
+    ) {
       pendingOp = nextOp.value;
     }
     idx += 1;
@@ -214,7 +273,10 @@ function parseFetchArgs(args: string[], ctx: BuiltinCtx): FetchOptions {
     else if (a === "--lines" || a === "-n") {
       const val = args[++i] ?? "";
       const [s, e] = val.split("-").map(Number);
-      lines = e !== undefined ? [Math.max(1, s || 1), Math.max(1, e)] : [1, Math.max(1, s || 1)];
+      lines =
+        e !== undefined
+          ? [Math.max(1, s || 1), Math.max(1, e)]
+          : [1, Math.max(1, s || 1)];
     } else if (a === "--find") find = args[++i];
     else if (a === "--section") section = args[++i];
     else if (a === "--query" || a === "--q") query = args[++i];
@@ -223,14 +285,28 @@ function parseFetchArgs(args: string[], ctx: BuiltinCtx): FetchOptions {
       outFile = resolvePathScoped(ctx.cwd, args[++i] ?? "", ctx.root, "write");
     } else if (a.startsWith("--lines=")) {
       const [s, e] = a.slice(8).split("-").map(Number);
-      lines = e !== undefined ? [Math.max(1, s || 1), Math.max(1, e)] : [1, Math.max(1, s || 1)];
+      lines =
+        e !== undefined
+          ? [Math.max(1, s || 1), Math.max(1, e)]
+          : [1, Math.max(1, s || 1)];
     } else if (a.startsWith("--section=")) section = a.slice(10);
     else if (a.startsWith("--query=")) query = a.slice(8);
     else if (a.startsWith("--find=")) find = a.slice(7);
     else if (!a.startsWith("-")) url = a;
   }
   if (!url) throw new Error("fetch: missing URL");
-  return { url, raw, fresh, maxChars, lines, find, section, query, timeoutMs, outFile };
+  return {
+    url,
+    raw,
+    fresh,
+    maxChars,
+    lines,
+    find,
+    section,
+    query,
+    timeoutMs,
+    outFile,
+  };
 }
 
 async function runSimple(
@@ -270,7 +346,8 @@ async function runSimple(
     try {
       const opts = parseFetchArgs(rest, ctx);
       const res = await fetchUrl(opts);
-      if (opts.outFile && res.exitCode === 0) workspaceCache.invalidatePath(opts.outFile);
+      if (opts.outFile && res.exitCode === 0)
+        workspaceCache.invalidatePath(opts.outFile);
       return {
         stdout: res.stdout,
         stderr: res.stderr,
@@ -299,10 +376,17 @@ async function runSimple(
     const items = ctx.stdin.trim().split(/\s+/).filter(Boolean);
     const subBin = rest[0] ?? "echo";
     const subArgs = [...rest.slice(1), ...items];
-    return runSimple({ argv: [subBin, ...subArgs], redirects: [], envAssigns: {} }, ctx, timeoutMs);
+    return runSimple(
+      { argv: [subBin, ...subArgs], redirects: [], envAssigns: {} },
+      ctx,
+      timeoutMs,
+    );
   }
 
-  const builtinRes = dispatchStandardBuiltin(lower, rest, { ...ctx, env: mergedEnv });
+  const builtinRes = dispatchStandardBuiltin(lower, rest, {
+    ...ctx,
+    env: mergedEnv,
+  });
   if (builtinRes) {
     return {
       stdout: builtinRes.stdout,
@@ -384,7 +468,9 @@ export async function runShellCommand(
 ): Promise<RunOutput> {
   const started = Date.now();
   const root = rootRaw ? resolveRootDir(rootRaw) : undefined;
-  let cwd = cwdRaw ? resolvePathScoped(process.cwd(), cwdRaw, root, "read") : (root ?? process.cwd());
+  let cwd = cwdRaw
+    ? resolvePathScoped(process.cwd(), cwdRaw, root, "read")
+    : (root ?? process.cwd());
   if (!fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) {
     throw new Error(`cwd is not an existing directory: ${cwd}`);
   }
@@ -436,7 +522,13 @@ export async function runShellCommand(
         }
       }
 
-      const redirected = applyRedirects(stage.redirects, res.stdout, res.stderr, cwd, root);
+      const redirected = applyRedirects(
+        stage.redirects,
+        res.stdout,
+        res.stderr,
+        cwd,
+        root,
+      );
       pipeStdout = redirected.stdout;
       pipeStderr += redirected.stderr;
       pipeInput = redirected.stdout;
@@ -485,8 +577,12 @@ export async function runBatch(
   } = {},
 ): Promise<{ text: string; allFailed: boolean; totalMs: number }> {
   const t0 = Date.now();
-  const maxConc = Math.max(1, Math.min(32, opts.maxConcurrency ?? os.cpus().length));
-  const results: Array<{ ok: boolean; out?: RunOutput; err?: string }> = new Array(jobs.length);
+  const maxConc = Math.max(
+    1,
+    Math.min(32, opts.maxConcurrency ?? os.cpus().length),
+  );
+  const results: Array<{ ok: boolean; out?: RunOutput; err?: string }> =
+    new Array(jobs.length);
   const completed = new Map<number, { ok: boolean; out?: RunOutput }>();
   const idToIndex = new Map<string, number>();
   jobs.forEach((j, idx) => {
@@ -520,7 +616,10 @@ export async function runBatch(
       const status = isReady(idx);
       if (status === "blocked" || (abortNew && status === "ready")) {
         pending.delete(idx);
-        results[idx] = { ok: false, err: abortNew ? "cancelled by fail_fast" : "dependency failed" };
+        results[idx] = {
+          ok: false,
+          err: abortNew ? "cancelled by fail_fast" : "dependency failed",
+        };
         completed.set(idx, { ok: false });
         continue;
       }
@@ -533,7 +632,10 @@ export async function runBatch(
     if (batch.length === 0) {
       if (pending.size > 0) {
         for (const idx of pending) {
-          results[idx] = { ok: false, err: "cyclic or unresolved DAG dependency" };
+          results[idx] = {
+            ok: false,
+            err: "cyclic or unresolved DAG dependency",
+          };
         }
         break;
       }
@@ -548,7 +650,10 @@ export async function runBatch(
           const depRes = completed.get(depIdx);
           if (depRes?.out) {
             extraEnv[`OUT_${depId}`] = depRes.out.stdout.trim();
-            const f = path.join(os.tmpdir(), `arive-dag-${process.pid}-${depId}.txt`);
+            const f = path.join(
+              os.tmpdir(),
+              `arive-dag-${process.pid}-${depId}.txt`,
+            );
             fs.writeFileSync(f, depRes.out.stdout, "utf8");
             spillFiles.push(f);
             extraEnv[`FILE_${depId}`] = f;
@@ -581,12 +686,18 @@ export async function runBatch(
     if (!r || !r.out) {
       return `${header}\nerror: ${r?.err ?? "not run"}\n[0ms · error]`;
     }
-    const body = opts.compact ? foldCompact(formatRunOutput(r.out)) : formatRunOutput(r.out);
+    const body = opts.compact
+      ? foldCompact(formatRunOutput(r.out))
+      : formatRunOutput(r.out);
     return `${header}\n${body}`;
   });
 
-  const builtinCount = results.filter((r) => r?.out && !r.out.usedExternal).length;
-  const externalCount = results.filter((r) => r?.out && r.out.usedExternal).length;
+  const builtinCount = results.filter(
+    (r) => r?.out && !r.out.usedExternal,
+  ).length;
+  const externalCount = results.filter(
+    (r) => r?.out && r.out.usedExternal,
+  ).length;
   const failedCount = results.filter((r) => !r?.ok).length;
   const totalMs = Date.now() - t0;
   const footer = `[${totalMs}ms · ${jobs.length} jobs · ${builtinCount} built-in${externalCount ? `, ${externalCount} external` : ""}${failedCount ? ` · ${failedCount} failed` : ""}]`;

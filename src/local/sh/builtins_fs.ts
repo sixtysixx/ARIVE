@@ -17,11 +17,25 @@ import {
 } from "./builtins.js";
 import { foldCompact } from "./output.js";
 
-const SKIP_DIRS = new Set([".git", "node_modules", "target", "dist", "build", ".next", "__pycache__"]);
+const SKIP_DIRS = new Set([
+  ".git",
+  "node_modules",
+  "target",
+  "dist",
+  "build",
+  ".next",
+  "__pycache__",
+]);
 
 function walkFiles(
   rootDir: string,
-  opts: { hidden?: boolean; noIgnore?: boolean; ext?: string; maxDepth?: number; typeFilter?: "f" | "d" },
+  opts: {
+    hidden?: boolean;
+    noIgnore?: boolean;
+    ext?: string;
+    maxDepth?: number;
+    typeFilter?: "f" | "d";
+  },
 ): string[] {
   const results: string[] = [];
   const visit = (dir: string, depth: number): void => {
@@ -42,7 +56,9 @@ function walkFiles(
       } else if (e.isFile()) {
         if (opts.typeFilter === "d") continue;
         if (opts.ext) {
-          const want = opts.ext.startsWith(".") ? opts.ext.toLowerCase() : `.${opts.ext.toLowerCase()}`;
+          const want = opts.ext.startsWith(".")
+            ? opts.ext.toLowerCase()
+            : `.${opts.ext.toLowerCase()}`;
           if (!e.name.toLowerCase().endsWith(want)) continue;
         }
         results.push(full);
@@ -54,7 +70,11 @@ function walkFiles(
   return results;
 }
 
-export function runSearchBuiltin(isRg: boolean, args: string[], ctx: BuiltinCtx): BuiltinResult {
+export function runSearchBuiltin(
+  isRg: boolean,
+  args: string[],
+  ctx: BuiltinCtx,
+): BuiltinResult {
   let fixed = false;
   let ignoreCase = false;
   let smartCase = isRg;
@@ -75,8 +95,15 @@ export function runSearchBuiltin(isRg: boolean, args: string[], ctx: BuiltinCtx)
     else if (a === "-n" || a === "--line-number") showLineNums = true;
     else if (a === "-N" || a === "--no-line-number") showLineNums = false;
     else if (a === "-l" || a === "--files-with-matches") filesOnly = true;
-    else if (a === "-c" || a === "--count" || a === "--counts") countsOnly = true;
-    else if (a === "-I" || a === "--no-filename" || a === "--no-heading" || a === "-r" || a === "-R") {
+    else if (a === "-c" || a === "--count" || a === "--counts")
+      countsOnly = true;
+    else if (
+      a === "-I" ||
+      a === "--no-filename" ||
+      a === "--no-heading" ||
+      a === "-r" ||
+      a === "-R"
+    ) {
       // accepted compatibility flags
     } else if (a === "-e" || a === "--regexp") {
       const p = args[++i];
@@ -87,8 +114,10 @@ export function runSearchBuiltin(isRg: boolean, args: string[], ctx: BuiltinCtx)
       // handle combined short flags like -rn, -Fn
       for (const ch of a.slice(1)) {
         if (ch === "F") fixed = true;
-        else if (ch === "i") { ignoreCase = true; smartCase = false; }
-        else if (ch === "n") showLineNums = true;
+        else if (ch === "i") {
+          ignoreCase = true;
+          smartCase = false;
+        } else if (ch === "n") showLineNums = true;
         else if (ch === "N") showLineNums = false;
         else if (ch === "l") filesOnly = true;
         else if (ch === "c") countsOnly = true;
@@ -101,7 +130,11 @@ export function runSearchBuiltin(isRg: boolean, args: string[], ctx: BuiltinCtx)
   }
 
   if (patterns.length === 0) {
-    return { stdout: "", stderr: `${isRg ? "rg" : "grep"}: missing pattern`, exitCode: 2 };
+    return {
+      stdout: "",
+      stderr: `${isRg ? "rg" : "grep"}: missing pattern`,
+      exitCode: 2,
+    };
   }
 
   const caseInsensitive =
@@ -114,7 +147,11 @@ export function runSearchBuiltin(isRg: boolean, args: string[], ctx: BuiltinCtx)
       return new RegExp(src, flags);
     });
   } catch (err) {
-    return { stdout: "", stderr: `${isRg ? "rg" : "grep"}: ${(err as Error).message}`, exitCode: 2 };
+    return {
+      stdout: "",
+      stderr: `${isRg ? "rg" : "grep"}: ${(err as Error).message}`,
+      exitCode: 2,
+    };
   }
 
   const out: string[] = [];
@@ -129,8 +166,17 @@ export function runSearchBuiltin(isRg: boolean, args: string[], ctx: BuiltinCtx)
         }
       }
     });
-    if (countsOnly) return { stdout: `${hitCount}\n`, stderr: "", exitCode: hitCount > 0 ? 0 : 1 };
-    return { stdout: out.length ? `${out.join("\n")}\n` : "", stderr: "", exitCode: hitCount > 0 ? 0 : 1 };
+    if (countsOnly)
+      return {
+        stdout: `${hitCount}\n`,
+        stderr: "",
+        exitCode: hitCount > 0 ? 0 : 1,
+      };
+    return {
+      stdout: out.length ? `${out.join("\n")}\n` : "",
+      stderr: "",
+      exitCode: hitCount > 0 ? 0 : 1,
+    };
   }
 
   const targets = paths.length ? paths : ["."];
@@ -143,7 +189,11 @@ export function runSearchBuiltin(isRg: boolean, args: string[], ctx: BuiltinCtx)
       return { stdout: "", stderr: (err as Error).message, exitCode: 1 };
     }
     if (!fs.existsSync(abs)) {
-      return { stdout: "", stderr: `${isRg ? "rg" : "grep"}: ${t}: No such file or directory`, exitCode: 2 };
+      return {
+        stdout: "",
+        stderr: `${isRg ? "rg" : "grep"}: ${t}: No such file or directory`,
+        exitCode: 2,
+      };
     }
     if (fs.statSync(abs).isDirectory()) {
       files.push(...walkFiles(abs, { ext: extFilter, typeFilter: "f" }));
@@ -154,7 +204,8 @@ export function runSearchBuiltin(isRg: boolean, args: string[], ctx: BuiltinCtx)
 
   let totalHits = 0;
   const perPatternCounts = patterns.map(() => 0);
-  const singleFile = files.length === 1 && paths.length === 1 && fs.statSync(files[0]!).isFile();
+  const singleFile =
+    files.length === 1 && paths.length === 1 && fs.statSync(files[0]!).isFile();
 
   for (const f of files) {
     let text: string;
@@ -167,7 +218,8 @@ export function runSearchBuiltin(isRg: boolean, args: string[], ctx: BuiltinCtx)
     }
     const lines = text.split(/\r?\n/);
     let fileHits = 0;
-    const rel = path.relative(ctx.cwd, f).replace(/\\/g, "/") || path.basename(f);
+    const rel =
+      path.relative(ctx.cwd, f).replace(/\\/g, "/") || path.basename(f);
     for (let idx = 0; idx < lines.length; idx++) {
       const line = lines[idx] ?? "";
       let matchedAny = false;
@@ -188,12 +240,19 @@ export function runSearchBuiltin(isRg: boolean, args: string[], ctx: BuiltinCtx)
       }
     }
     if (filesOnly && fileHits > 0) out.push(rel);
-    else if (countsOnly && fileHits > 0 && patterns.length === 1) out.push(`${rel}:${fileHits}`);
+    else if (countsOnly && fileHits > 0 && patterns.length === 1)
+      out.push(`${rel}:${fileHits}`);
   }
 
   if (countsOnly && patterns.length > 1) {
-    const summary = patterns.map((p, i) => `${p}: ${perPatternCounts[i]}`).join("\n");
-    return { stdout: `${summary}\n`, stderr: "", exitCode: totalHits > 0 ? 0 : 1 };
+    const summary = patterns
+      .map((p, i) => `${p}: ${perPatternCounts[i]}`)
+      .join("\n");
+    return {
+      stdout: `${summary}\n`,
+      stderr: "",
+      exitCode: totalHits > 0 ? 0 : 1,
+    };
   }
   return {
     stdout: out.length ? `${out.join("\n")}\n` : "",
@@ -219,7 +278,11 @@ export function runFd(args: string[], ctx: BuiltinCtx): BuiltinResult {
       const t = args[++i];
       if (t === "f" || t === "d") typeFilter = t;
     } else if (!a.startsWith("-")) {
-      if (fs.existsSync(resolveSafe(ctx.cwd, a)) && pattern === undefined && args.slice(i + 1).every((x) => x.startsWith("-"))) {
+      if (
+        fs.existsSync(resolveSafe(ctx.cwd, a)) &&
+        pattern === undefined &&
+        args.slice(i + 1).every((x) => x.startsWith("-"))
+      ) {
         searchRoot = a;
       } else if (pattern === undefined) {
         pattern = a;
@@ -252,7 +315,11 @@ export function runFd(args: string[], ctx: BuiltinCtx): BuiltinResult {
   const lines = all
     .map((f) => path.relative(ctx.cwd, f).replace(/\\/g, "/"))
     .filter((rel) => !re || re.test(rel));
-  return { stdout: lines.length ? `${lines.join("\n")}\n` : "", stderr: "", exitCode: 0 };
+  return {
+    stdout: lines.length ? `${lines.join("\n")}\n` : "",
+    stderr: "",
+    exitCode: 0,
+  };
 }
 
 export function runLs(args: string[], ctx: BuiltinCtx): BuiltinResult {
@@ -276,24 +343,39 @@ export function runLs(args: string[], ctx: BuiltinCtx): BuiltinResult {
     } catch (err) {
       return { stdout: "", stderr: (err as Error).message, exitCode: 1 };
     }
-    if (!fs.existsSync(abs)) return { stdout: "", stderr: `ls: ${d}: No such file or directory`, exitCode: 2 };
+    if (!fs.existsSync(abs))
+      return {
+        stdout: "",
+        stderr: `ls: ${d}: No such file or directory`,
+        exitCode: 2,
+      };
     const st = fs.statSync(abs);
     if (!st.isDirectory()) {
       out.push(longFmt ? `${st.size}\t${d}` : d);
       continue;
     }
-    const entries = fs.readdirSync(abs, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+    const entries = fs
+      .readdirSync(abs, { withFileTypes: true })
+      .sort((a, b) => a.name.localeCompare(b.name));
     for (const e of entries) {
       if (!showAll && e.name.startsWith(".")) continue;
       if (longFmt) {
-        const size = e.isDirectory() ? 0 : fs.statSync(path.join(abs, e.name)).size;
-        out.push(`${e.isDirectory() ? "d" : "-"} ${String(size).padStart(8)} ${e.name}${e.isDirectory() ? "/" : ""}`);
+        const size = e.isDirectory()
+          ? 0
+          : fs.statSync(path.join(abs, e.name)).size;
+        out.push(
+          `${e.isDirectory() ? "d" : "-"} ${String(size).padStart(8)} ${e.name}${e.isDirectory() ? "/" : ""}`,
+        );
       } else {
         out.push(`${e.name}${e.isDirectory() ? "/" : ""}`);
       }
     }
   }
-  return { stdout: out.length ? `${out.join("\n")}\n` : "", stderr: "", exitCode: 0 };
+  return {
+    stdout: out.length ? `${out.join("\n")}\n` : "",
+    stderr: "",
+    exitCode: 0,
+  };
 }
 
 export function dispatchStandardBuiltin(
@@ -306,7 +388,11 @@ export function dispatchStandardBuiltin(
     case "echo": {
       const noNewline = args[0] === "-n";
       const body = (noNewline ? args.slice(1) : args).join(" ");
-      return { stdout: noNewline ? body : `${body}\n`, stderr: "", exitCode: 0 };
+      return {
+        stdout: noNewline ? body : `${body}\n`,
+        stderr: "",
+        exitCode: 0,
+      };
     }
     case "pwd":
       return { stdout: `${ctx.cwd}\n`, stderr: "", exitCode: 0 };
@@ -320,7 +406,11 @@ export function dispatchStandardBuiltin(
       try {
         const next = resolvePathScoped(ctx.cwd, target, ctx.root, "read");
         if (!fs.existsSync(next) || !fs.statSync(next).isDirectory()) {
-          return { stdout: "", stderr: `cd: ${target}: No such directory`, exitCode: 1 };
+          return {
+            stdout: "",
+            stderr: `cd: ${target}: No such directory`,
+            exitCode: 1,
+          };
         }
         return { stdout: "", stderr: "", exitCode: 0, cwdChange: next };
       } catch (err) {
@@ -350,10 +440,19 @@ export function dispatchStandardBuiltin(
       return { stdout: `${path.basename(p, ext)}\n`, stderr: "", exitCode: 0 };
     }
     case "dirname":
-      return { stdout: `${path.dirname(args[0] ?? ".")}\n`, stderr: "", exitCode: 0 };
+      return {
+        stdout: `${path.dirname(args[0] ?? ".")}\n`,
+        stderr: "",
+        exitCode: 0,
+      };
     case "realpath": {
       try {
-        const abs = resolvePathScoped(ctx.cwd, args[0] ?? ".", ctx.root, "read");
+        const abs = resolvePathScoped(
+          ctx.cwd,
+          args[0] ?? ".",
+          ctx.root,
+          "read",
+        );
         return { stdout: `${fs.realpathSync(abs)}\n`, stderr: "", exitCode: 0 };
       } catch (err) {
         return { stdout: "", stderr: (err as Error).message, exitCode: 1 };
@@ -363,7 +462,11 @@ export function dispatchStandardBuiltin(
       const files = args.filter((a) => !a.startsWith("-") || a === "-");
       const input = readInputLines(files, ctx, "cat");
       if (!input.ok) return input.res;
-      return { stdout: input.lines.length ? `${input.lines.join("\n")}\n` : "", stderr: "", exitCode: 0 };
+      return {
+        stdout: input.lines.length ? `${input.lines.join("\n")}\n` : "",
+        stderr: "",
+        exitCode: 0,
+      };
     }
     case "head":
     case "tail": {
@@ -371,15 +474,23 @@ export function dispatchStandardBuiltin(
       const files: string[] = [];
       for (let i = 0; i < args.length; i++) {
         const a = args[i]!;
-        if (a === "-n" || a === "--lines") count = Math.max(0, Number(args[++i] ?? 10));
+        if (a === "-n" || a === "--lines")
+          count = Math.max(0, Number(args[++i] ?? 10));
         else if (/^-\d+$/.test(a)) count = Math.max(0, Number(a.slice(1)));
         else if (/^-n\d+$/.test(a)) count = Math.max(0, Number(a.slice(2)));
         else files.push(a);
       }
       const input = readInputLines(files, ctx, name);
       if (!input.ok) return input.res;
-      const picked = name === "head" ? input.lines.slice(0, count) : input.lines.slice(-count);
-      return { stdout: picked.length ? `${picked.join("\n")}\n` : "", stderr: "", exitCode: 0 };
+      const picked =
+        name === "head"
+          ? input.lines.slice(0, count)
+          : input.lines.slice(-count);
+      return {
+        stdout: picked.length ? `${picked.join("\n")}\n` : "",
+        stderr: "",
+        exitCode: 0,
+      };
     }
     case "wc": {
       let onlyL = false;
@@ -449,7 +560,11 @@ export function dispatchStandardBuiltin(
       });
       if (reverse) sorted.reverse();
       if (unique) sorted = [...new Set(sorted)];
-      return { stdout: sorted.length ? `${sorted.join("\n")}\n` : "", stderr: "", exitCode: 0 };
+      return {
+        stdout: sorted.length ? `${sorted.join("\n")}\n` : "",
+        stderr: "",
+        exitCode: 0,
+      };
     }
     case "uniq": {
       let count = false;
@@ -476,14 +591,21 @@ export function dispatchStandardBuiltin(
         }
       }
       flush();
-      return { stdout: out.length ? `${out.join("\n")}\n` : "", stderr: "", exitCode: 0 };
+      return {
+        stdout: out.length ? `${out.join("\n")}\n` : "",
+        stderr: "",
+        exitCode: 0,
+      };
     }
     case "nl": {
       const files = args.filter((a) => !a.startsWith("-") || a === "-");
       const input = readInputLines(files, ctx, "nl");
       if (!input.ok) return input.res;
       return {
-        stdout: input.lines.map((l, i) => `${String(i + 1).padStart(6)}\t${l}`).join("\n") + (input.lines.length ? "\n" : ""),
+        stdout:
+          input.lines
+            .map((l, i) => `${String(i + 1).padStart(6)}\t${l}`)
+            .join("\n") + (input.lines.length ? "\n" : ""),
         stderr: "",
         exitCode: 0,
       };
@@ -495,12 +617,22 @@ export function dispatchStandardBuiltin(
         try {
           const abs = resolvePathScoped(ctx.cwd, f, ctx.root, "read");
           const st = fs.statSync(abs);
-          out.push(`${f}: size=${st.size} type=${st.isDirectory() ? "dir" : "file"} mtime=${st.mtime.toISOString()}`);
+          out.push(
+            `${f}: size=${st.size} type=${st.isDirectory() ? "dir" : "file"} mtime=${st.mtime.toISOString()}`,
+          );
         } catch (err) {
-          return { stdout: "", stderr: `stat: ${f}: ${(err as Error).message}`, exitCode: 1 };
+          return {
+            stdout: "",
+            stderr: `stat: ${f}: ${(err as Error).message}`,
+            exitCode: 1,
+          };
         }
       }
-      return { stdout: out.length ? `${out.join("\n")}\n` : "", stderr: "", exitCode: 0 };
+      return {
+        stdout: out.length ? `${out.join("\n")}\n` : "",
+        stderr: "",
+        exitCode: 0,
+      };
     }
     case "du": {
       const targets = args.filter((a) => !a.startsWith("-"));
@@ -509,11 +641,20 @@ export function dispatchStandardBuiltin(
       for (const t of list) {
         try {
           const abs = resolvePathScoped(ctx.cwd, t, ctx.root, "read");
-          const files = fs.statSync(abs).isDirectory() ? walkFiles(abs, { hidden: true, noIgnore: true }) : [abs];
-          const bytes = files.reduce((acc, file) => acc + fs.statSync(file).size, 0);
+          const files = fs.statSync(abs).isDirectory()
+            ? walkFiles(abs, { hidden: true, noIgnore: true })
+            : [abs];
+          const bytes = files.reduce(
+            (acc, file) => acc + fs.statSync(file).size,
+            0,
+          );
           out.push(`${Math.ceil(bytes / 1024)}K\t${t}`);
         } catch (err) {
-          return { stdout: "", stderr: `du: ${t}: ${(err as Error).message}`, exitCode: 1 };
+          return {
+            stdout: "",
+            stderr: `du: ${t}: ${(err as Error).message}`,
+            exitCode: 1,
+          };
         }
       }
       return { stdout: `${out.join("\n")}\n`, stderr: "", exitCode: 0 };
@@ -547,7 +688,9 @@ export function dispatchStandardBuiltin(
       return { stdout: "", stderr: "", exitCode: 0 };
     }
     case "rm": {
-      const recursive = args.some((a) => a.startsWith("-") && (a.includes("r") || a.includes("R")));
+      const recursive = args.some(
+        (a) => a.startsWith("-") && (a.includes("r") || a.includes("R")),
+      );
       const force = args.some((a) => a.startsWith("-") && a.includes("f"));
       const targets = args.filter((a) => !a.startsWith("-"));
       for (const t of targets) {
@@ -556,7 +699,8 @@ export function dispatchStandardBuiltin(
           fs.rmSync(abs, { recursive, force });
           ctx.onWriteFile?.(abs);
         } catch (err) {
-          if (!force) return { stdout: "", stderr: (err as Error).message, exitCode: 1 };
+          if (!force)
+            return { stdout: "", stderr: (err as Error).message, exitCode: 1 };
         }
       }
       return { stdout: "", stderr: "", exitCode: 0 };
@@ -564,9 +708,19 @@ export function dispatchStandardBuiltin(
     case "cp":
     case "mv": {
       const paths = args.filter((a) => !a.startsWith("-"));
-      if (paths.length !== 2) return { stdout: "", stderr: `${name}: expected source and destination`, exitCode: 1 };
+      if (paths.length !== 2)
+        return {
+          stdout: "",
+          stderr: `${name}: expected source and destination`,
+          exitCode: 1,
+        };
       try {
-        const src = resolvePathScoped(ctx.cwd, paths[0]!, ctx.root, name === "mv" ? "unlink" : "read");
+        const src = resolvePathScoped(
+          ctx.cwd,
+          paths[0]!,
+          ctx.root,
+          name === "mv" ? "unlink" : "read",
+        );
         const dst = resolvePathScoped(ctx.cwd, paths[1]!, ctx.root, "write");
         if (name === "cp") fs.cpSync(src, dst, { recursive: true });
         else fs.renameSync(src, dst);

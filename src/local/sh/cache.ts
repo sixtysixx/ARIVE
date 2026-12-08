@@ -24,7 +24,8 @@ export class WorkspaceCache {
   }
 
   get enabled(): boolean {
-    const raw = process.env.ARIVE_SH_NO_CACHE ?? process.env.FASTSH_NO_CACHE ?? "";
+    const raw =
+      process.env.ARIVE_SH_NO_CACHE ?? process.env.FASTSH_NO_CACHE ?? "";
     return raw !== "1" && raw.toLowerCase() !== "true";
   }
 
@@ -39,7 +40,11 @@ export class WorkspaceCache {
 
     const key = resolved.toLowerCase();
     const cached = this.files.get(key);
-    if (cached && cached.size === stat.size && Math.abs(cached.mtimeMs - stat.mtimeMs) < 0.01) {
+    if (
+      cached &&
+      cached.size === stat.size &&
+      Math.abs(cached.mtimeMs - stat.mtimeMs) < 0.01
+    ) {
       cached.lastUsed = ++this.tick;
       return cached.bytes;
     }
@@ -106,7 +111,9 @@ export class WorkspaceCache {
 
   private evict(): void {
     if (this.totalBytes <= this.maxBytes) return;
-    const entries = [...this.files.entries()].sort((a, b) => a[1].lastUsed - b[1].lastUsed);
+    const entries = [...this.files.entries()].sort(
+      (a, b) => a[1].lastUsed - b[1].lastUsed,
+    );
     for (const [key, entry] of entries) {
       if (this.totalBytes <= this.maxBytes) break;
       this.files.delete(key);
@@ -119,13 +126,17 @@ export class WorkspaceCache {
     const key = dir.toLowerCase();
     if (this.watchers.has(key)) return;
     try {
-      const watcher = fs.watch(dir, { persistent: false }, (_event, filename) => {
-        if (typeof filename === "string" && filename) {
-          this.invalidatePath(path.join(dir, filename));
-        } else {
-          this.dirEntries.delete(key);
-        }
-      });
+      const watcher = fs.watch(
+        dir,
+        { persistent: false },
+        (_event, filename) => {
+          if (typeof filename === "string" && filename) {
+            this.invalidatePath(path.join(dir, filename));
+          } else {
+            this.dirEntries.delete(key);
+          }
+        },
+      );
       watcher.on("error", () => {
         this.watchers.delete(key);
       });

@@ -62,7 +62,10 @@ function webCacheDir(): string {
 }
 
 function cacheKey(url: string, raw: boolean): string {
-  return createHash("sha256").update(`${raw ? "raw:" : "clean:"}${url}`).digest("hex").slice(0, 32);
+  return createHash("sha256")
+    .update(`${raw ? "raw:" : "clean:"}${url}`)
+    .digest("hex")
+    .slice(0, 32);
 }
 
 export function isPrivateOrLoopbackIp(ip: string): boolean {
@@ -117,25 +120,36 @@ function isDisallowedHostname(host: string): boolean {
   );
 }
 
-export async function validateUrlSsrf(rawUrl: string, allowLocal = false): Promise<URL> {
+export async function validateUrlSsrf(
+  rawUrl: string,
+  allowLocal = false,
+): Promise<URL> {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
   } catch {
-    throw new Error(`fetch: invalid URL '${rawUrl}' (expected http:// or https://)`);
+    throw new Error(
+      `fetch: invalid URL '${rawUrl}' (expected http:// or https://)`,
+    );
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error(`fetch: invalid URL scheme '${parsed.protocol}' (expected http:// or https://)`);
+    throw new Error(
+      `fetch: invalid URL scheme '${parsed.protocol}' (expected http:// or https://)`,
+    );
   }
   if (allowLocal) return parsed;
   const host = parsed.hostname;
   if (isDisallowedHostname(host)) {
-    throw new Error(`[blocked by SSRF guard: private/loopback host '${host}' is not allowed]`);
+    throw new Error(
+      `[blocked by SSRF guard: private/loopback host '${host}' is not allowed]`,
+    );
   }
   const cleanHost = host.replace(/^\[|\]$/g, "");
   if (net.isIP(cleanHost)) {
     if (isPrivateOrLoopbackIp(cleanHost)) {
-      throw new Error(`[blocked by SSRF guard: private/loopback IP '${cleanHost}' is not allowed]`);
+      throw new Error(
+        `[blocked by SSRF guard: private/loopback IP '${cleanHost}' is not allowed]`,
+      );
     }
     return parsed;
   }
@@ -149,7 +163,11 @@ export async function validateUrlSsrf(rawUrl: string, allowLocal = false): Promi
       }
     }
   } catch (err) {
-    if (err instanceof Error && err.message.startsWith("[blocked by SSRF guard")) throw err;
+    if (
+      err instanceof Error &&
+      err.message.startsWith("[blocked by SSRF guard")
+    )
+      throw err;
     // Allow fetch() to surface DNS resolution errors directly.
   }
   return parsed;
@@ -162,12 +180,21 @@ function htmlToMarkdown(html: string): string {
     .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, "");
 
   text = text
-    .replace(/<pre\b[^>]*>\s*<code\b[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/gi, "\n```\n$1\n```\n")
+    .replace(
+      /<pre\b[^>]*>\s*<code\b[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/gi,
+      "\n```\n$1\n```\n",
+    )
     .replace(/<pre\b[^>]*>([\s\S]*?)<\/pre>/gi, "\n```\n$1\n```\n")
-    .replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (_m, lvl: string, inner: string) => {
-      return `\n${"#".repeat(Number(lvl))} ${inner.replace(/<[^>]+>/g, "").trim()}\n`;
-    })
-    .replace(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, "[$2]($1)")
+    .replace(
+      /<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi,
+      (_m, lvl: string, inner: string) => {
+        return `\n${"#".repeat(Number(lvl))} ${inner.replace(/<[^>]+>/g, "").trim()}\n`;
+      },
+    )
+    .replace(
+      /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi,
+      "[$2]($1)",
+    )
     .replace(/<li\b[^>]*>([\s\S]*?)<\/li>/gi, "\n- $1")
     .replace(/<(?:p|div|section|article|tr|br)\b[^>]*\/?>/gi, "\n")
     .replace(/<[^>]+>/g, "");
@@ -194,7 +221,10 @@ function readDiskCache(key: string): WebCacheEntry | null {
   const bodyPath = path.join(dir, `${key}.txt`);
   try {
     if (!fs.existsSync(metaPath) || !fs.existsSync(bodyPath)) return null;
-    const meta = JSON.parse(fs.readFileSync(metaPath, "utf8")) as Omit<WebCacheEntry, "body">;
+    const meta = JSON.parse(fs.readFileSync(metaPath, "utf8")) as Omit<
+      WebCacheEntry,
+      "body"
+    >;
     const body = fs.readFileSync(bodyPath, "utf8");
     return { ...meta, body };
   } catch {
@@ -209,7 +239,11 @@ function writeDiskCache(key: string, entry: WebCacheEntry): void {
     fs.writeFileSync(path.join(dir, `${key}.txt`), entry.body, "utf8");
     const { body: _ignored, ...meta } = entry;
     void _ignored;
-    fs.writeFileSync(path.join(dir, `${key}.meta.json`), JSON.stringify(meta), "utf8");
+    fs.writeFileSync(
+      path.join(dir, `${key}.meta.json`),
+      JSON.stringify(meta),
+      "utf8",
+    );
   } catch {
     // Non-fatal: in-memory cache still works.
   }
@@ -221,9 +255,13 @@ function formatFetchedBody(entry: WebCacheEntry, opts: FetchOptions): string {
     fs.writeFileSync(opts.outFile, entry.body, "utf8");
     return `Saved ${Buffer.byteLength(entry.body, "utf8")} B from ${entry.finalUrl} -> ${opts.outFile}`;
   }
-  const cap = opts.maxChars && opts.maxChars > 0 ? opts.maxChars : DEFAULT_DIGEST_BYTES;
+  const cap =
+    opts.maxChars && opts.maxChars > 0 ? opts.maxChars : DEFAULT_DIGEST_BYTES;
   if (opts.lines) {
-    return truncateFenceSafe(extractLines(entry.body, opts.lines[0], opts.lines[1]), cap);
+    return truncateFenceSafe(
+      extractLines(entry.body, opts.lines[0], opts.lines[1]),
+      cap,
+    );
   }
   if (opts.section) {
     return truncateFenceSafe(extractSection(entry.body, opts.section), cap);
@@ -273,7 +311,8 @@ export async function fetchUrl(opts: FetchOptions): Promise<FetchResult> {
   }
 
   const headers: Record<string, string> = {
-    Accept: "text/markdown, text/plain;q=0.9, text/html;q=0.8, application/json;q=0.7, */*;q=0.5",
+    Accept:
+      "text/markdown, text/plain;q=0.9, text/html;q=0.8, application/json;q=0.7, */*;q=0.5",
     "User-Agent": "arive-sh/1.0",
   };
   if (cached?.etag && !opts.fresh) {
@@ -333,10 +372,14 @@ export async function fetchUrl(opts: FetchOptions): Promise<FetchResult> {
     }
 
     const buf = Buffer.from(await response.arrayBuffer());
-    const clipped = buf.length > MAX_TEXT_BYTES ? buf.subarray(0, MAX_TEXT_BYTES) : buf;
+    const clipped =
+      buf.length > MAX_TEXT_BYTES ? buf.subarray(0, MAX_TEXT_BYTES) : buf;
     const rawText = clipped.toString("utf8");
     const ctype = (response.headers.get("content-type") ?? "").toLowerCase();
-    const isHtml = ctype.includes("html") || /^\s*<!doctype\s+html/i.test(rawText) || /^\s*<html\b/i.test(rawText);
+    const isHtml =
+      ctype.includes("html") ||
+      /^\s*<!doctype\s+html/i.test(rawText) ||
+      /^\s*<html\b/i.test(rawText);
     const kind = ctype.includes("json")
       ? "json"
       : ctype.includes("markdown")

@@ -19,7 +19,9 @@ describe("skills hardening", () => {
   });
 
   it("skills_fetch rejects --upload-pack= url", async () => {
-    const res = await fetchTool.handler({ url: "--upload-pack=touch /tmp/pwned" });
+    const res = await fetchTool.handler({
+      url: "--upload-pack=touch /tmp/pwned",
+    });
     expect(res.isError).toBe(true);
   });
 
@@ -36,7 +38,10 @@ describe("skills hardening", () => {
   });
 
   it("skills_fetch rejects traversal name", async () => {
-    const res = await fetchTool.handler({ url: "https://github.com/foo/bar.git", name: "../../../../tmp/evil" });
+    const res = await fetchTool.handler({
+      url: "https://github.com/foo/bar.git",
+      name: "../../../../tmp/evil",
+    });
     expect(res.isError).toBe(true);
     expect(getErrorText(res)).toContain("invalid skill name:");
   });

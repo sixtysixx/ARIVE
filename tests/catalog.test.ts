@@ -7,7 +7,11 @@ import {
   NAMESPACE_INFO,
   namespaceOfTool,
 } from "../src/core/catalog.js";
-import { defaultConfig, NAMESPACES, type Namespace } from "../src/core/config.js";
+import {
+  defaultConfig,
+  NAMESPACES,
+  type Namespace,
+} from "../src/core/config.js";
 import type { DownstreamClient } from "../src/core/mcp-client.js";
 import { ToolRegistry } from "../src/core/registry.js";
 import type { LocalTool } from "../src/core/results.js";
@@ -102,7 +106,9 @@ describe("namespace catalogue", () => {
   });
 
   test("instructions omit the skills sentence when none are installed", () => {
-    expect(buildInstructions(defaultConfig().hooks)).not.toContain("Skills installed");
+    expect(buildInstructions(defaultConfig().hooks)).not.toContain(
+      "Skills installed",
+    );
   });
 
   test("compression policy follows the catalogue and the route", async () => {

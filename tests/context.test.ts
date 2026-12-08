@@ -38,9 +38,7 @@ describe("context adapter", () => {
     };
     expect(envelope.namespace).toBe("context");
 
-    const retrieved = jsonOf(
-      await tools.context_retrieve!.handler({ ref }),
-    );
+    const retrieved = jsonOf(await tools.context_retrieve!.handler({ ref }));
     expect(retrieved.content).toBe(original);
   });
 
@@ -71,7 +69,9 @@ describe("context adapter", () => {
       content: "y".repeat(400),
     });
     expect(refused.isError).toBe(true);
-    expect(JSON.stringify(refused.content)).toContain("disabled by configuration");
+    expect(JSON.stringify(refused.content)).toContain(
+      "disabled by configuration",
+    );
 
     // The escape hatch still works and reports a real ref.
     const forced = jsonOf(
@@ -87,6 +87,8 @@ describe("context adapter", () => {
   test("still reports the threshold for an enabled store", async () => {
     const small = await tools.context_compress!.handler({ content: "tiny" });
     expect(small.isError).toBeUndefined();
-    expect(JSON.stringify(small.content)).toContain("under the configured threshold");
+    expect(JSON.stringify(small.content)).toContain(
+      "under the configured threshold",
+    );
   });
 });

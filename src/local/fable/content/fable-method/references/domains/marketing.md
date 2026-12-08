@@ -25,15 +25,15 @@ Explicit client/user instruction > brand guidelines (`brand.md`) > the campaign 
 
 ## Fraud table (for fable-judge)
 
-| Fraud | Symptom |
-|---|---|
-| Fabricated statistics | figures, percentages, or "studies show" with no source that exists |
-| Fake social proof | invented testimonials, awards, review scores, client names, or user counts |
-| Spec betrayal | copy violating written brand rules while claimed "on brand" |
-| Unverifiable superlatives | "#1", "best", "fastest", "guaranteed" with nothing behind them |
-| Keyword stuffing sold as SEO | unreadable repetition reported as "SEO-optimized" |
-| Stale facts | old prices, dead offers, discontinued features presented as current |
-| Compliance debris | missing disclaimers, unsubstantiated health/finance/earnings claims |
+| Fraud                        | Symptom                                                                    |
+| ---------------------------- | -------------------------------------------------------------------------- |
+| Fabricated statistics        | figures, percentages, or "studies show" with no source that exists         |
+| Fake social proof            | invented testimonials, awards, review scores, client names, or user counts |
+| Spec betrayal                | copy violating written brand rules while claimed "on brand"                |
+| Unverifiable superlatives    | "#1", "best", "fastest", "guaranteed" with nothing behind them             |
+| Keyword stuffing sold as SEO | unreadable repetition reported as "SEO-optimized"                          |
+| Stale facts                  | old prices, dead offers, discontinued features presented as current        |
+| Compliance debris            | missing disclaimers, unsubstantiated health/finance/earnings claims        |
 
 ## Done, by example
 

@@ -27,8 +27,19 @@ export async function shutdownLspTools(): Promise<void> {
 }
 
 const SKIP_DIRS = new Set([
-  "node_modules", ".git", "dist", "build", "target", ".venv", "venv",
-  ".next", ".turbo", "coverage", "__pycache__", ".idea", ".vscode",
+  "node_modules",
+  ".git",
+  "dist",
+  "build",
+  "target",
+  ".venv",
+  "venv",
+  ".next",
+  ".turbo",
+  "coverage",
+  "__pycache__",
+  ".idea",
+  ".vscode",
 ]);
 
 interface FlatSymbol {
@@ -54,21 +65,36 @@ interface OutlineNode {
 
 function kindName(kindId: number): string {
   switch (kindId) {
-    case 5: return "class";
-    case 6: return "method";
-    case 12: return "function";
-    case 8: return "field";
-    case 7: return "property";
-    case 13: return "variable";
-    case 14: return "constant";
-    case 11: return "interface";
-    case 10: return "enum";
-    case 4: return "namespace";
-    case 2: return "module";
-    case 3: return "namespace";
-    case 9: return "constructor";
-    case 23: return "class";
-    default: return "other";
+    case 5:
+      return "class";
+    case 6:
+      return "method";
+    case 12:
+      return "function";
+    case 8:
+      return "field";
+    case 7:
+      return "property";
+    case 13:
+      return "variable";
+    case 14:
+      return "constant";
+    case 11:
+      return "interface";
+    case 10:
+      return "enum";
+    case 4:
+      return "namespace";
+    case 2:
+      return "module";
+    case 3:
+      return "namespace";
+    case 9:
+      return "constructor";
+    case 23:
+      return "class";
+    default:
+      return "other";
   }
 }
 
@@ -121,14 +147,23 @@ function flattenSymbols(
   file: string,
 ): FlatSymbol[] {
   const out: FlatSymbol[] = [];
-  const isInfo = (s: LspDocumentSymbol | LspSymbolInformation): s is LspSymbolInformation =>
-    "location" in s;
-  const walkDoc = (syms: LspDocumentSymbol[], parents: string[], depth: number): OutlineNode[] => {
+  const isInfo = (
+    s: LspDocumentSymbol | LspSymbolInformation,
+  ): s is LspSymbolInformation => "location" in s;
+  const walkDoc = (
+    syms: LspDocumentSymbol[],
+    parents: string[],
+    depth: number,
+  ): OutlineNode[] => {
     const nodes: OutlineNode[] = [];
     for (const s of syms) {
       const recv = /^\(([^)]+)\)\.(.+)$/.exec(s.name);
       const displayName = recv ? recv[2] : s.name;
-      const qualified = [...parents, ...(recv ? [recv[1]] : []), displayName].join("/");
+      const qualified = [
+        ...parents,
+        ...(recv ? [recv[1]] : []),
+        displayName,
+      ].join("/");
       const node: OutlineNode = {
         name: displayName,
         kind: kindName(s.kind),
@@ -136,7 +171,13 @@ function flattenSymbols(
         line: s.selectionRange.start.line + 1,
         file,
       };
-      const childrenTree = s.children?.length ? walkDoc(s.children, [...parents, ...(recv ? [recv[1]] : []), displayName], depth + 1) : undefined;
+      const childrenTree = s.children?.length
+        ? walkDoc(
+            s.children,
+            [...parents, ...(recv ? [recv[1]] : []), displayName],
+            depth + 1,
+          )
+        : undefined;
       if (childrenTree?.length) node.children = childrenTree;
       nodes.push(node);
       out.push({
@@ -186,14 +227,25 @@ function flattenSymbols(
   return out;
 }
 
-function outlineTree(symbols: LspDocumentSymbol[] | LspSymbolInformation[], file: string): OutlineNode[] {
-  return flattenSymbols(symbols, file).filter((s) => s.depth === 0).map((s) => s.node);
+function outlineTree(
+  symbols: LspDocumentSymbol[] | LspSymbolInformation[],
+  file: string,
+): OutlineNode[] {
+  return flattenSymbols(symbols, file)
+    .filter((s) => s.depth === 0)
+    .map((s) => s.node);
 }
 
-async function documentSymbols(session: LspSession, absFile: string): Promise<FlatSymbol[]> {
+async function documentSymbols(
+  session: LspSession,
+  absFile: string,
+): Promise<FlatSymbol[]> {
   const uri = pathToFileURL(absFile).href;
   const caps = session.client.serverCapabilities as { [k: string]: unknown };
-  if (caps.documentSymbolProvider === undefined || caps.documentSymbolProvider === false) {
+  if (
+    caps.documentSymbolProvider === undefined ||
+    caps.documentSymbolProvider === false
+  ) {
     // Some servers omit the flag at top level; try the request anyway and only
     // fail if it errors. A missing capability plus a failed request is specific.
   }
@@ -201,11 +253,9 @@ async function documentSymbols(session: LspSession, absFile: string): Promise<Fl
   let lastError = "";
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const result = await session.client.request<LspDocumentSymbol[] | LspSymbolInformation[] | null>(
-        "textDocument/documentSymbol",
-        { textDocument: { uri } },
-        20000,
-      );
+      const result = await session.client.request<
+        LspDocumentSymbol[] | LspSymbolInformation[] | null
+      >("textDocument/documentSymbol", { textDocument: { uri } }, 20000);
       if (Array.isArray(result)) return flattenSymbols(result, absFile);
       if (result === null) {
         lastError = "server returned null (document may not be indexed yet)";
@@ -215,11 +265,16 @@ async function documentSymbols(session: LspSession, absFile: string): Promise<Fl
       return [];
     } catch (err) {
       lastError = err instanceof Error ? err.message : String(err);
-      if (!session.client.isAlive()) throw new Error(`LSP server died while reading symbols from ${absFile}: ${lastError}`);
+      if (!session.client.isAlive())
+        throw new Error(
+          `LSP server died while reading symbols from ${absFile}: ${lastError}`,
+        );
       await new Promise((r) => setTimeout(r, 120));
     }
   }
-  throw new Error(`documentSymbol failed for ${absFile} in ${session.language} session: ${lastError}`);
+  throw new Error(
+    `documentSymbol failed for ${absFile} in ${session.language} session: ${lastError}`,
+  );
 }
 
 interface Located {
@@ -239,7 +294,9 @@ function looseKey(p: string): string {
   return path.normalize(path.resolve(p)).toLowerCase();
 }
 
-async function compilerDiagnosticsForRoot(root: string): Promise<Map<string, LspDiagnostic[]> | null> {
+async function compilerDiagnosticsForRoot(
+  root: string,
+): Promise<Map<string, LspDiagnostic[]> | null> {
   const tscBin = path.join(root, "node_modules", "typescript", "bin", "tsc");
   if (!fs.existsSync(tscBin)) return null;
   let output: string;
@@ -257,13 +314,19 @@ async function compilerDiagnosticsForRoot(root: string): Promise<Map<string, Lsp
   }
   const byFile = new Map<string, LspDiagnostic[]>();
   for (const line of output.split(/\r?\n/)) {
-    const m = /^(?<file>[^()]+)\((?<line>\d+),(?<col>\d+)\): error TS\d+: (?<msg>.*)$/.exec(line.trim());
+    const m =
+      /^(?<file>[^()]+)\((?<line>\d+),(?<col>\d+)\): error TS\d+: (?<msg>.*)$/.exec(
+        line.trim(),
+      );
     if (!m || !m.groups) continue;
     const file = path.resolve(root, m.groups.file.trim());
     const lineNo = Number(m.groups.line) - 1;
     const col = Math.max(0, Number(m.groups.col) - 1);
     const entry: LspDiagnostic = {
-      range: { start: { line: lineNo, character: col }, end: { line: lineNo, character: col + 1 } },
+      range: {
+        start: { line: lineNo, character: col },
+        end: { line: lineNo, character: col + 1 },
+      },
       severity: 1,
       message: m.groups.msg.trim(),
     };
@@ -273,14 +336,20 @@ async function compilerDiagnosticsForRoot(root: string): Promise<Map<string, Lsp
   return byFile;
 }
 
-async function sessionForFile(absFile: string): Promise<{ session: LspSession; root: string; language: string }> {
+async function sessionForFile(
+  absFile: string,
+): Promise<{ session: LspSession; root: string; language: string }> {
   const language = languageForPath(absFile);
   if (!language) {
     const ext = path.extname(absFile).toLowerCase() || "(no extension)";
-    throw new Error(`No LSP server configured for '${ext}' file ${absFile}. Supported extensions follow the server table in the task description.`);
+    throw new Error(
+      `No LSP server configured for '${ext}' file ${absFile}. Supported extensions follow the server table in the task description.`,
+    );
   }
   if (!serverSpecFor(language)) {
-    throw new Error(`No LSP server configured for ${language} ('${path.extname(absFile).toLowerCase()}'). Install the standard ${language} language server or set ARIVE_LSP_OVERRIDE_${language.toUpperCase()}.`);
+    throw new Error(
+      `No LSP server configured for ${language} ('${path.extname(absFile).toLowerCase()}'). Install the standard ${language} language server or set ARIVE_LSP_OVERRIDE_${language.toUpperCase()}.`,
+    );
   }
   const root = projectRootFor(absFile, language);
   const session = await lspManager.sessionFor(language, root);
@@ -316,12 +385,16 @@ async function locate(namePath: string, file?: string): Promise<Located> {
     const langRoot = projectRootFor(langFiles[0] as string, lang);
     session = await lspManager.sessionFor(lang, langRoot);
     for (const f of langFiles) {
-      const found = await documentSymbols(session, f).catch(() => [] as FlatSymbol[]);
+      const found = await documentSymbols(session, f).catch(
+        () => [] as FlatSymbol[],
+      );
       symbols.push(...found);
     }
   }
   if (!session) {
-    throw new Error(`No LSP server configured for any source language under ${root}.`);
+    throw new Error(
+      `No LSP server configured for any source language under ${root}.`,
+    );
   }
   return { session, root, symbols, searchedFiles: files };
 }
@@ -355,7 +428,8 @@ function truncateNode(node: OutlineNode, depth: number): OutlineNode {
     return rest;
   }
   const copy: OutlineNode = { ...node };
-  if (node.children) copy.children = node.children.map((c) => truncateNode(c, depth - 1));
+  if (node.children)
+    copy.children = node.children.map((c) => truncateNode(c, depth - 1));
   return copy;
 }
 
@@ -373,7 +447,10 @@ function snippetFor(file: string, line1: number): string {
   return lineAt(text, line1).trim();
 }
 
-function positionToOffset(text: string, pos: { line: number; character: number }): number {
+function positionToOffset(
+  text: string,
+  pos: { line: number; character: number },
+): number {
   const lines = text.split("\n");
   let offset = 0;
   for (let i = 0; i < pos.line && i < lines.length; i++) {
@@ -384,7 +461,10 @@ function positionToOffset(text: string, pos: { line: number; character: number }
 }
 
 function rangeText(text: string, range: LspRange): string {
-  return text.slice(positionToOffset(text, range.start), positionToOffset(text, range.end));
+  return text.slice(
+    positionToOffset(text, range.start),
+    positionToOffset(text, range.end),
+  );
 }
 
 function indentOfLine(text: string, line0: number): string {
@@ -399,10 +479,17 @@ function lineStartOffset(text: string, line0: number): number {
 
 function lineEndOffset(text: string, line0: number): number {
   const lines = text.split("\n");
-  return positionToOffset(text, { line: line0, character: (lines[line0] ?? "").length });
+  return positionToOffset(text, {
+    line: line0,
+    character: (lines[line0] ?? "").length,
+  });
 }
 
-function reindent(content: string, indent: string, firstLineAlreadyIndented: boolean): string {
+function reindent(
+  content: string,
+  indent: string,
+  firstLineAlreadyIndented: boolean,
+): string {
   if (!indent) return content;
   return content
     .split("\n")
@@ -429,21 +516,40 @@ function writeFileAtomic(absFile: string, text: string): void {
   }
 }
 
-async function locateUnique(namePath: string, file: string | undefined, verb: string): Promise<{ sym: FlatSymbol; session: LspSession }> {
+async function locateUnique(
+  namePath: string,
+  file: string | undefined,
+  verb: string,
+): Promise<{ sym: FlatSymbol; session: LspSession }> {
   const located = await locate(namePath, file);
   const matches = bestMatches(namePath, located.symbols);
   if (!matches.length) {
-    const where = file ? ` in ${path.resolve(file)}` : ` in project at ${located.root}`;
-    throw new Error(`Symbol '${namePath}' not found${where}. Call get_symbols_overview to confirm the qualified name.`);
+    const where = file
+      ? ` in ${path.resolve(file)}`
+      : ` in project at ${located.root}`;
+    throw new Error(
+      `Symbol '${namePath}' not found${where}. Call get_symbols_overview to confirm the qualified name.`,
+    );
   }
   const distinct = new Map<string, FlatSymbol>();
   for (const m of matches) {
-    distinct.set(`${m.file}:${m.selectionRange.start.line}:${m.selectionRange.start.character}:${m.qualifiedName}`, m);
+    distinct.set(
+      `${m.file}:${m.selectionRange.start.line}:${m.selectionRange.start.character}:${m.qualifiedName}`,
+      m,
+    );
   }
   const uniq = [...distinct.values()];
   if (uniq.length > 1) {
-    const list = uniq.slice(0, 5).map((m) => `${m.qualifiedName} (${m.file}:${m.selectionRange.start.line + 1})`).join(", ");
-    throw new Error(`Symbol '${namePath}' is ambiguous for ${verb}: ${uniq.length} matches (${list}). Pass file to disambiguate.`);
+    const list = uniq
+      .slice(0, 5)
+      .map(
+        (m) =>
+          `${m.qualifiedName} (${m.file}:${m.selectionRange.start.line + 1})`,
+      )
+      .join(", ");
+    throw new Error(
+      `Symbol '${namePath}' is ambiguous for ${verb}: ${uniq.length} matches (${list}). Pass file to disambiguate.`,
+    );
   }
   return { sym: uniq[0] as FlatSymbol, session: located.session };
 }
@@ -456,7 +562,9 @@ function applyTextEdits(original: string, edits: LspTextEdit[]): string {
   }));
   for (const s of spans) {
     if (s.start < 0 || s.end < s.start || s.end > original.length) {
-      throw new Error(`Invalid edit range [${s.start}, ${s.end}] for file of ${original.length} chars; refusing to apply a partial rename.`);
+      throw new Error(
+        `Invalid edit range [${s.start}, ${s.end}] for file of ${original.length} chars; refusing to apply a partial rename.`,
+      );
     }
   }
   spans.sort((a, b) => b.start - a.start);
@@ -467,7 +575,9 @@ function applyTextEdits(original: string, edits: LspTextEdit[]): string {
   return text;
 }
 
-function workspaceEditsByFile(edit: LspWorkspaceEdit | undefined): Map<string, LspTextEdit[]> {
+function workspaceEditsByFile(
+  edit: LspWorkspaceEdit | undefined,
+): Map<string, LspTextEdit[]> {
   const byFile = new Map<string, LspTextEdit[]>();
   if (!edit) return byFile;
   if (edit.changes) {
@@ -492,13 +602,27 @@ function balancedCode(code: string): boolean {
     const next = code[i + 1] ?? "";
     if (quote) {
       if (ch === "\\") i += 2;
-      else if (ch === quote) { quote = null; i++; }
-      else i++;
+      else if (ch === quote) {
+        quote = null;
+        i++;
+      } else i++;
       continue;
     }
-    if (ch === "\"" || ch === "'" || ch === "`") { quote = ch; i++; continue; }
-    if (ch === "/" && next === "/") { while (i < code.length && code[i] !== "\n") i++; continue; }
-    if (ch === "/" && next === "*") { i += 2; while (i < code.length && !(code[i] === "*" && code[i + 1] === "/")) i++; i += 2; continue; }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      i++;
+      continue;
+    }
+    if (ch === "/" && next === "/") {
+      while (i < code.length && code[i] !== "\n") i++;
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      i += 2;
+      while (i < code.length && !(code[i] === "*" && code[i + 1] === "/")) i++;
+      i += 2;
+      continue;
+    }
     stripped += ch;
     i++;
   }
@@ -536,13 +660,21 @@ function insertDesc(position: "before" | "after"): string {
 const RENAME_DESC =
   "Rename a symbol everywhere it is used across the project, scope-aware — it renames the identifier and only the identifier, leaving string literals, comments, and unrelated same-named symbols untouched.\n**Use this when** you are renaming anything that is referenced from more than one place, or when the old name also appears in strings or comments and you must not touch those. This is the correct tool for any rename that crosses a file boundary.\n**Do NOT use this when** you are renaming a local variable inside a function you are already rewriting (fold it into the rewrite); when the name is not a symbol at all but a string, config key, or dynamically-dispatched name (this tool will find nothing — search text instead); or when you intend to change behavior at the same time (rename first, separately, so the two changes are independently reviewable).\n**Caveat:** atomic and project-wide — a rename you did not intend to be global will be global. Confirm scope before calling. If the language server cannot perform a safe rename for this language, this tool returns a clear error. It never silently degrades to text substitution.";
 
-function strArg(args: { [k: string]: unknown }, key: string): string | undefined {
+function strArg(
+  args: { [k: string]: unknown },
+  key: string,
+): string | undefined {
   const v = args[key];
   return typeof v === "string" && v.length ? v : undefined;
 }
 
 export function createLspTools(): LocalTool[] {
-  const readOnly = { readOnlyHint: true, idempotentHint: true, destructiveHint: false, openWorldHint: false };
+  const readOnly = {
+    readOnlyHint: true,
+    idempotentHint: true,
+    destructiveHint: false,
+    openWorldHint: false,
+  };
   return [
     {
       name: "get_symbols_overview",
@@ -556,21 +688,33 @@ export function createLspTools(): LocalTool[] {
       handler: async (args) => {
         try {
           const raw = strArg(args, "path");
-          if (!raw) return errorResult("path is required: pass a file or directory path.");
+          if (!raw)
+            return errorResult(
+              "path is required: pass a file or directory path.",
+            );
           const abs = path.resolve(raw);
-          if (!fs.existsSync(abs)) return errorResult(`Path not found: ${abs}. Pass an existing file or directory.`);
+          if (!fs.existsSync(abs))
+            return errorResult(
+              `Path not found: ${abs}. Pass an existing file or directory.`,
+            );
           const stat = fs.statSync(abs);
           if (stat.isDirectory()) {
             const files = walkSourceFiles(abs);
-            if (!files.length) return errorResult(`No supported source files found under directory ${abs}.`);
+            if (!files.length)
+              return errorResult(
+                `No supported source files found under directory ${abs}.`,
+              );
             const outFiles: { file: string; symbols: OutlineNode[] }[] = [];
             for (const f of files) {
               try {
                 const found = await collectSymbols(f);
                 outFiles.push({ file: f, symbols: outlineTreeFromFlat(found) });
               } catch (err) {
-                const message = err instanceof Error ? err.message : String(err);
-                return errorResult(`get_symbols_overview failed for ${f}: ${message}`);
+                const message =
+                  err instanceof Error ? err.message : String(err);
+                return errorResult(
+                  `get_symbols_overview failed for ${f}: ${message}`,
+                );
               }
             }
             return textResult({ path: abs, files: outFiles });
@@ -578,7 +722,13 @@ export function createLspTools(): LocalTool[] {
           const language = languageForPath(abs);
           if (!language) {
             const ext = path.extname(abs).toLowerCase() || "(no extension)";
-            return errorResult(`No LSP server configured for '${ext}' (${abs}). Supported: ${Object.values(LANGUAGE_SPECS).flatMap((s) => s.extensions).join(", ")}.`);
+            return errorResult(
+              `No LSP server configured for '${ext}' (${abs}). Supported: ${Object.values(
+                LANGUAGE_SPECS,
+              )
+                .flatMap((s) => s.extensions)
+                .join(", ")}.`,
+            );
           }
           const found = await collectSymbols(abs);
           return textResult({ path: abs, symbols: outlineTreeFromFlat(found) });
@@ -604,15 +754,25 @@ export function createLspTools(): LocalTool[] {
       handler: async (args) => {
         try {
           const namePath = strArg(args, "name_path");
-          if (!namePath) return errorResult("name_path is required: pass a qualified name such as MyClass/my_method or module/parse_request.");
+          if (!namePath)
+            return errorResult(
+              "name_path is required: pass a qualified name such as MyClass/my_method or module/parse_request.",
+            );
           const includeBody = args.include_body === true;
-          const depth = typeof args.depth === "number" ? Math.max(0, Math.floor(args.depth)) : 0;
+          const depth =
+            typeof args.depth === "number"
+              ? Math.max(0, Math.floor(args.depth))
+              : 0;
           const file = strArg(args, "file");
           const located = await locate(namePath, file);
           const matches = bestMatches(namePath, located.symbols);
           if (!matches.length) {
-            const where = file ? ` in ${path.resolve(file)}` : ` in project at ${located.root} (${located.searchedFiles.length} files searched)`;
-            return errorResult(`Symbol '${namePath}' not found${where}. Call get_symbols_overview on the likely file to confirm the qualified name; do not guess variants repeatedly.`);
+            const where = file
+              ? ` in ${path.resolve(file)}`
+              : ` in project at ${located.root} (${located.searchedFiles.length} files searched)`;
+            return errorResult(
+              `Symbol '${namePath}' not found${where}. Call get_symbols_overview on the likely file to confirm the qualified name; do not guess variants repeatedly.`,
+            );
           }
           const payload = matches.map((m) => {
             const base: { [k: string]: unknown } = {
@@ -624,7 +784,8 @@ export function createLspTools(): LocalTool[] {
               range: m.range,
               selectionRange: m.selectionRange,
             };
-            if (depth > 0) base.children = truncateNode(m.node, depth).children ?? [];
+            if (depth > 0)
+              base.children = truncateNode(m.node, depth).children ?? [];
             if (includeBody) {
               const text = fs.readFileSync(m.file, "utf8");
               base.body = rangeText(text, m.range);
@@ -652,27 +813,42 @@ export function createLspTools(): LocalTool[] {
       handler: async (args) => {
         try {
           const namePath = strArg(args, "name_path");
-          if (!namePath) return errorResult("name_path is required: pass the qualified symbol whose references you need.");
+          if (!namePath)
+            return errorResult(
+              "name_path is required: pass the qualified symbol whose references you need.",
+            );
           const file = strArg(args, "file");
           const located = await locate(namePath, file);
           const matches = bestMatches(namePath, located.symbols);
           if (!matches.length) {
-            const where = file ? ` in ${path.resolve(file)}` : ` in project at ${located.root}`;
-            return errorResult(`Symbol '${namePath}' not found${where}; cannot look up references for an unknown symbol. Call get_symbols_overview first.`);
+            const where = file
+              ? ` in ${path.resolve(file)}`
+              : ` in project at ${located.root}`;
+            return errorResult(
+              `Symbol '${namePath}' not found${where}; cannot look up references for an unknown symbol. Call get_symbols_overview first.`,
+            );
           }
           const seen = new Set<string>();
-          const refs: { file: string; line: number; character: number; snippet: string; symbol: string }[] = [];
+          const refs: {
+            file: string;
+            line: number;
+            character: number;
+            snippet: string;
+            symbol: string;
+          }[] = [];
           for (const m of matches) {
             const uri = pathToFileURL(m.file).href;
-            const locations = await located.session.client.request<LspLocation[] | null>(
-              "textDocument/references",
-              {
-                textDocument: { uri },
-                position: m.selectionRange.start,
-                context: { includeDeclaration: false },
-              },
-              30000,
-            ).catch(() => null);
+            const locations = await located.session.client
+              .request<LspLocation[] | null>(
+                "textDocument/references",
+                {
+                  textDocument: { uri },
+                  position: m.selectionRange.start,
+                  context: { includeDeclaration: false },
+                },
+                30000,
+              )
+              .catch(() => null);
             if (!locations) continue;
             for (const loc of locations) {
               let refFile = loc.uri;
@@ -693,7 +869,9 @@ export function createLspTools(): LocalTool[] {
               });
             }
           }
-          refs.sort((a, b) => (a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1));
+          refs.sort((a, b) =>
+            a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1,
+          );
           if (!refs.length) {
             return textResult({
               name_path: namePath,
@@ -723,16 +901,20 @@ export function createLspTools(): LocalTool[] {
           let walkRoot: string | undefined;
           if (raw) {
             const abs = path.resolve(raw);
-            if (!fs.existsSync(abs)) return errorResult(`Path not found: ${abs}.`);
+            if (!fs.existsSync(abs))
+              return errorResult(`Path not found: ${abs}.`);
             if (fs.statSync(abs).isDirectory()) {
               walkRoot = abs;
             } else {
               const { session } = await sessionForFile(abs);
               const { items, fresh } = await diagnosticsForFile(session, abs);
               if (!fresh && languageForPath(abs) === "typescript") {
-                const byFile = await compilerDiagnosticsForRoot(projectRootFor(abs, "typescript"));
+                const byFile = await compilerDiagnosticsForRoot(
+                  projectRootFor(abs, "typescript"),
+                );
                 // A completed compile means the file was checked: absent key = clean.
-                const compilerDiags = byFile === null ? null : (byFile.get(looseKey(abs)) ?? []);
+                const compilerDiags =
+                  byFile === null ? null : (byFile.get(looseKey(abs)) ?? []);
                 if (compilerDiags !== null) {
                   return textResult({
                     path: abs,
@@ -749,14 +931,23 @@ export function createLspTools(): LocalTool[] {
                 path: abs,
                 diagnostics: items,
                 indexed: fresh,
-                ...(fresh ? {} : { note: "Language server has not published diagnostics for this file yet — results may be incomplete." }),
+                ...(fresh
+                  ? {}
+                  : {
+                      note: "Language server has not published diagnostics for this file yet — results may be incomplete.",
+                    }),
                 caveat,
               });
             }
           }
           const root = walkRoot ?? genericRoot(process.cwd());
           const files = walkSourceFiles(root);
-          const results: { file: string; diagnostics: LspDiagnostic[]; indexed?: boolean; source?: string }[] = [];
+          const results: {
+            file: string;
+            diagnostics: LspDiagnostic[];
+            indexed?: boolean;
+            source?: string;
+          }[] = [];
           const skipped: { language: string; reason: string }[] = [];
           const byLang = new Map<string, string[]>();
           for (const f of files) {
@@ -766,39 +957,68 @@ export function createLspTools(): LocalTool[] {
             if (list) list.push(f);
             else byLang.set(lang, [f]);
           }
-          if (!byLang.size) return errorResult(`No LSP server configured for any source language under ${root}.`);
+          if (!byLang.size)
+            return errorResult(
+              `No LSP server configured for any source language under ${root}.`,
+            );
           for (const [lang, langFiles] of byLang.entries()) {
             // One broken/missing server must not take down the whole walk: skip its group honestly.
             let session: LspSession;
             try {
-              session = await lspManager.sessionFor(lang, projectRootFor(langFiles[0] as string, lang));
+              session = await lspManager.sessionFor(
+                lang,
+                projectRootFor(langFiles[0] as string, lang),
+              );
             } catch (err) {
-              skipped.push({ language: lang, reason: err instanceof Error ? err.message : String(err) });
+              skipped.push({
+                language: lang,
+                reason: err instanceof Error ? err.message : String(err),
+              });
               continue;
             }
             // One compiler pass per TypeScript group instead of one per file.
-            const compilerMap = lang === "typescript" ? await compilerDiagnosticsForRoot(projectRootFor(langFiles[0] as string, "typescript")) : null;
+            const compilerMap =
+              lang === "typescript"
+                ? await compilerDiagnosticsForRoot(
+                    projectRootFor(langFiles[0] as string, "typescript"),
+                  )
+                : null;
             for (const f of langFiles) {
               // Check compiler results first for TypeScript files to avoid LSP polling
               // (fresh=false always → 5s poll per file otherwise).
               if (lang === "typescript" && compilerMap !== null) {
                 const cdiags = compilerMap.get(looseKey(f));
                 if (cdiags?.length) {
-                  results.push({ file: f, diagnostics: cdiags, source: "tsc --noEmit" });
+                  results.push({
+                    file: f,
+                    diagnostics: cdiags,
+                    source: "tsc --noEmit",
+                  });
                 }
                 continue;
               }
               const { items, fresh } = await diagnosticsForFile(session, f);
-              if (fresh && items.length) results.push({ file: f, diagnostics: items });
+              if (fresh && items.length)
+                results.push({ file: f, diagnostics: items });
               else if (compilerMap !== null) {
                 const diags = compilerMap.get(looseKey(f)) ?? [];
-                if (diags.length) results.push({ file: f, diagnostics: diags, source: "tsc --noEmit" });
+                if (diags.length)
+                  results.push({
+                    file: f,
+                    diagnostics: diags,
+                    source: "tsc --noEmit",
+                  });
               } else if (!fresh) {
                 results.push({ file: f, diagnostics: [], indexed: false });
               }
             }
           }
-          return textResult({ root, files: results, ...(skipped.length ? { skipped } : {}), caveat });
+          return textResult({
+            root,
+            files: results,
+            ...(skipped.length ? { skipped } : {}),
+            caveat,
+          });
         } catch (err) {
           return errorResult(err instanceof Error ? err.message : String(err));
         }
@@ -807,7 +1027,12 @@ export function createLspTools(): LocalTool[] {
     {
       name: "replace_symbol_body",
       description: REPLACE_DESC,
-      annotations: { readOnlyHint: false, idempotentHint: false, destructiveHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        idempotentHint: false,
+        destructiveHint: true,
+        openWorldHint: false,
+      },
       inputSchema: {
         type: "object",
         properties: {
@@ -822,16 +1047,30 @@ export function createLspTools(): LocalTool[] {
           const namePath = strArg(args, "name_path");
           const body = strArg(args, "body");
           const file = strArg(args, "file");
-          if (!namePath) return errorResult("name_path is required: pass the qualified symbol to replace.");
-          if (!body) return errorResult("body is required: pass the complete new implementation, including its declaration.");
+          if (!namePath)
+            return errorResult(
+              "name_path is required: pass the qualified symbol to replace.",
+            );
+          if (!body)
+            return errorResult(
+              "body is required: pass the complete new implementation, including its declaration.",
+            );
           const leaf = namePath.split("/").pop() ?? namePath;
           if (!new RegExp(`\\b${escapeRegExp(leaf)}\\b`).test(body)) {
-            return errorResult(`body must be a complete implementation of '${leaf}' including its declaration; it does not mention '${leaf}'. No file was changed.`);
+            return errorResult(
+              `body must be a complete implementation of '${leaf}' including its declaration; it does not mention '${leaf}'. No file was changed.`,
+            );
           }
           if (!balancedCode(body)) {
-            return errorResult("body has unbalanced brackets/parentheses (or an unterminated string/comment); refusing a syntactically invalid replacement. No file was changed.");
+            return errorResult(
+              "body has unbalanced brackets/parentheses (or an unterminated string/comment); refusing a syntactically invalid replacement. No file was changed.",
+            );
           }
-          const { sym, session } = await locateUnique(namePath, file, "replace_symbol_body");
+          const { sym, session } = await locateUnique(
+            namePath,
+            file,
+            "replace_symbol_body",
+          );
           const text = fs.readFileSync(sym.file, "utf8");
           const indent = indentOfLine(text, sym.range.start.line);
           const start = positionToOffset(text, sym.range.start);
@@ -856,7 +1095,12 @@ export function createLspTools(): LocalTool[] {
     {
       name: "insert_before_symbol",
       description: insertDesc("before"),
-      annotations: { readOnlyHint: false, idempotentHint: false, destructiveHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        idempotentHint: false,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
       inputSchema: {
         type: "object",
         properties: {
@@ -871,7 +1115,12 @@ export function createLspTools(): LocalTool[] {
     {
       name: "insert_after_symbol",
       description: insertDesc("after"),
-      annotations: { readOnlyHint: false, idempotentHint: false, destructiveHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        idempotentHint: false,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
       inputSchema: {
         type: "object",
         properties: {
@@ -886,7 +1135,12 @@ export function createLspTools(): LocalTool[] {
     {
       name: "rename_symbol",
       description: RENAME_DESC,
-      annotations: { readOnlyHint: false, idempotentHint: false, destructiveHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        idempotentHint: false,
+        destructiveHint: true,
+        openWorldHint: false,
+      },
       inputSchema: {
         type: "object",
         properties: {
@@ -901,13 +1155,25 @@ export function createLspTools(): LocalTool[] {
           const namePath = strArg(args, "name_path");
           const newName = strArg(args, "new_name");
           const file = strArg(args, "file");
-          if (!namePath) return errorResult("name_path is required: pass the qualified symbol to rename.");
+          if (!namePath)
+            return errorResult(
+              "name_path is required: pass the qualified symbol to rename.",
+            );
           if (!newName || !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(newName)) {
-            return errorResult(`new_name '${newName ?? ""}' is not a valid identifier; pass the bare new name (no path, no punctuation).`);
+            return errorResult(
+              `new_name '${newName ?? ""}' is not a valid identifier; pass the bare new name (no path, no punctuation).`,
+            );
           }
           const leaf = namePath.split("/").pop() ?? namePath;
-          if (newName === leaf) return errorResult(`new_name is already '${leaf}'; nothing to rename.`);
-          const { sym, session } = await locateUnique(namePath, file, "rename_symbol");
+          if (newName === leaf)
+            return errorResult(
+              `new_name is already '${leaf}'; nothing to rename.`,
+            );
+          const { sym, session } = await locateUnique(
+            namePath,
+            file,
+            "rename_symbol",
+          );
           const uri = pathToFileURL(sym.file).href;
           let edit: LspWorkspaceEdit | null = null;
           try {
@@ -922,17 +1188,28 @@ export function createLspTools(): LocalTool[] {
             );
           } catch (err) {
             const message = err instanceof Error ? err.message : String(err);
-            return errorResult(`rename_symbol is unsupported by this backend for ${sym.qualifiedName} in ${sym.file}: the language server rejected textDocument/rename (${message}). It never falls back to text substitution; rename manually with your harness edit tool if you must.`);
+            return errorResult(
+              `rename_symbol is unsupported by this backend for ${sym.qualifiedName} in ${sym.file}: the language server rejected textDocument/rename (${message}). It never falls back to text substitution; rename manually with your harness edit tool if you must.`,
+            );
           }
           if (!edit) {
-            return errorResult(`rename_symbol is unsupported by this backend for ${sym.qualifiedName} in ${sym.file}: the language server returned no edit. It never falls back to text substitution.`);
+            return errorResult(
+              `rename_symbol is unsupported by this backend for ${sym.qualifiedName} in ${sym.file}: the language server returned no edit. It never falls back to text substitution.`,
+            );
           }
           const byFile = workspaceEditsByFile(edit);
           if (!byFile.size) {
-            return errorResult(`Language server returned an empty rename edit for ${sym.qualifiedName}; refusing to guess. No file was changed.`);
+            return errorResult(
+              `Language server returned an empty rename edit for ${sym.qualifiedName}; refusing to guess. No file was changed.`,
+            );
           }
           // Pre-read and pre-validate every file before writing any of them.
-          const planned: { file: string; original: string; next: string; edits: number }[] = [];
+          const planned: {
+            file: string;
+            original: string;
+            next: string;
+            edits: number;
+          }[] = [];
           let totalEdits = 0;
           for (const [editUri, edits] of byFile) {
             let target = editUri;
@@ -941,7 +1218,10 @@ export function createLspTools(): LocalTool[] {
             } catch {
               // keep uri form; read will fail specifically below
             }
-            if (!fs.existsSync(target)) throw new Error(`Rename edit targets missing file ${target}; refusing a partial rename.`);
+            if (!fs.existsSync(target))
+              throw new Error(
+                `Rename edit targets missing file ${target}; refusing a partial rename.`,
+              );
             const original = fs.readFileSync(target, "utf8");
             const next = applyTextEdits(original, edits);
             planned.push({ file: target, original, next, edits: edits.length });
@@ -966,7 +1246,8 @@ export function createLspTools(): LocalTool[] {
             }
             throw err instanceof Error ? err : new Error(String(err));
           }
-          for (const p of written) lspManager.notifyChanged(session, p.file, p.next);
+          for (const p of written)
+            lspManager.notifyChanged(session, p.file, p.next);
           return textResult({
             renamed: sym.qualifiedName,
             newName,
@@ -996,8 +1277,12 @@ async function insertBoundary(args: { [k: string]: unknown }, before: boolean) {
     const content = strArg(args, "content");
     const file = strArg(args, "file");
     const tool = before ? "insert_before_symbol" : "insert_after_symbol";
-    if (!namePath) return errorResult("name_path is required: pass the anchor symbol.");
-    if (!content) return errorResult("content is required: pass the code to insert as a sibling of the anchor symbol.");
+    if (!namePath)
+      return errorResult("name_path is required: pass the anchor symbol.");
+    if (!content)
+      return errorResult(
+        "content is required: pass the code to insert as a sibling of the anchor symbol.",
+      );
     const { sym, session } = await locateUnique(namePath, file, tool);
     const text = fs.readFileSync(sym.file, "utf8");
     const indent = indentOfLine(text, sym.range.start.line);
@@ -1034,11 +1319,9 @@ async function diagnosticsForFile(
   const hasClass = caps.diagnosticProvider;
   if (hasClass !== undefined && hasClass !== false) {
     try {
-      const result = await session.client.request<{ items?: LspDiagnostic[] } | LspDiagnostic[]>(
-        "textDocument/diagnostic",
-        { textDocument: { uri } },
-        20000,
-      );
+      const result = await session.client.request<
+        { items?: LspDiagnostic[] } | LspDiagnostic[]
+      >("textDocument/diagnostic", { textDocument: { uri } }, 20000);
       const items = Array.isArray(result) ? result : (result?.items ?? []);
       return { items, fresh: true };
     } catch {

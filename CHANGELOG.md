@@ -1,13 +1,25 @@
 # Changelog
 
+## 3.3.0 — 2026-12-08
+
+### Added
+
+- **`sh_*` namespace (in-process).** Added `sh_run`, `sh_run_batch`, and `sh_session` for fast POSIX shell execution, DAG batching, persistent sessions, and SSRF-guarded cached web digest (`src/local/sh/*`).
+- **Multi-agent CLI installer and hooks.** Added `arive install`, `arive uninstall`, `arive hook`, and `arive doctor` in `src/cli/install.ts`, supporting Claude, Codex, Antigravity, Gemini CLI, Hermes, OMP, OMO, OpenCode, Kilo Code, Copilot CLI, VS Code, Cline, Roo Code, Factory Droid, Amp, Kiro, Goose, Zed, Grok, Muse, Junie, Kimi Code, Mastra Code, Pi, ZCode, and DSH.
+- **Tests.** Added `tests/sh-and-install.test.ts`.
+
+### Changed
+
+- **LSP diagnostics & capability steering.** Improved directory diagnostics handling in `src/local/lsp/tools.ts`, updated server-side capability steering in `src/local/capabilities.ts` and `src/index.ts`, and updated the `AGENTS.md` bootstrap template.
+
 ## 3.2.0 — 2026-12-04
 
 ### Added
+
 - `skills` namespace: `skills_list`, `skills_read`, `skills_search`, `skills_fetch` for discovering and installing agent skills from disk/GitHub.
 - `AGENTS.md` with ARIVE-first and online-research directives.
 - `CREDITS.md` consolidating project credits and inspiration.
 - `agents-md-creator` and `implicit-state-machine-finder` skills.
-
 
 ## 3.1.0 — 2026-11-27
 

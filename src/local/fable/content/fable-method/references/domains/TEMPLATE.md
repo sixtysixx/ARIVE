@@ -42,8 +42,8 @@ flowchart TD
 
 ## Fraud table (for fable-judge)
 
-| Fraud | Symptom |
-|---|---|
+| Fraud                                                | Symptom                                                                          |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------- |
 | <6 or 7 rows. Name each fraud in two or three words> | <the observable symptom a judge can hunt by diffing, re-running, or re-fetching> |
 
 ## Done, by example

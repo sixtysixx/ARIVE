@@ -1,6 +1,11 @@
-import { classifySignalLine, sliceUtf8Prefix, utf8ByteLength } from "./output.js";
+import {
+  classifySignalLine,
+  sliceUtf8Prefix,
+  utf8ByteLength,
+} from "./output.js";
 
-export type DocKind = "json" | "table" | "build_log" | "markdown" | "code" | "diff" | "flat";
+export type DocKind =
+  "json" | "table" | "build_log" | "markdown" | "code" | "diff" | "flat";
 
 export interface Chunk {
   startLine: number;
@@ -39,7 +44,11 @@ class FenceTracker {
     const clean = line.replace(/\r$/, "");
     if (this.active) {
       const marker = fenceMarker(clean);
-      if (marker && marker[0] === this.active[0] && marker[1] >= this.active[1]) {
+      if (
+        marker &&
+        marker[0] === this.active[0] &&
+        marker[1] >= this.active[1]
+      ) {
         const rest = clean.trimStart().slice(marker[1]).trim();
         if (!rest) this.active = null;
       }
@@ -74,14 +83,17 @@ export function truncateFenceSafe(text: string, maxBytes: number): string {
     const close = ft.closingFence();
     if (!close) return prefix;
     const needed = utf8ByteLength(`\n${close}`);
-    if (utf8ByteLength(prefix) + needed <= maxBytes) return `${prefix}\n${close}`;
+    if (utf8ByteLength(prefix) + needed <= maxBytes)
+      return `${prefix}\n${close}`;
     if (maxBytes <= needed) break;
     limit = maxBytes - needed;
   }
   return sliceUtf8Prefix(text, maxBytes);
 }
 
-function parseAtxHeading(line: string): { level: number; title: string } | null {
+function parseAtxHeading(
+  line: string,
+): { level: number; title: string } | null {
   const clean = line.replace(/\r$/, "");
   if (/^ {4,}/.test(clean)) return null;
   const trimmed = clean.trimStart();
@@ -100,12 +112,18 @@ function looksLikeCodeSymbol(line: string): boolean {
 export function classifyDoc(text: string, kindHint?: string): DocKind {
   const trimmed = text.trimStart();
   if (!trimmed) return "flat";
-  if ((kindHint === "json" || trimmed[0] === "{" || trimmed[0] === "[") && trimmed.length < 2_000_000) {
+  if (
+    (kindHint === "json" || trimmed[0] === "{" || trimmed[0] === "[") &&
+    trimmed.length < 2_000_000
+  ) {
     try {
       JSON.parse(trimmed);
       return "json";
     } catch {
-      const lines = trimmed.split(/\r?\n/).filter((l) => l.trim()).slice(0, 2);
+      const lines = trimmed
+        .split(/\r?\n/)
+        .filter((l) => l.trim())
+        .slice(0, 2);
       if (lines.length === 2) {
         try {
           JSON.parse(lines[0]!);
@@ -137,25 +155,36 @@ export function classifyDoc(text: string, kindHint?: string): DocKind {
       continue;
     }
     nonEmpty += 1;
-    if (idx < 400 && (tr.startsWith("diff --git ") || tr.startsWith("@@ "))) hasDiff = true;
+    if (idx < 400 && (tr.startsWith("diff --git ") || tr.startsWith("@@ ")))
+      hasDiff = true;
     const sig = classifySignalLine(tr);
     if (sig === "error") hardErr += 1;
     else if (sig === "warning") warn += 1;
-    else if (/^(Compiling|Downloading|Checking|Fresh|PASS|✓)\b/.test(tr)) chatterOrPass += 1;
+    else if (/^(Compiling|Downloading|Checking|Fresh|PASS|✓)\b/.test(tr))
+      chatterOrPass += 1;
 
     if (!ft.feedLine(line)) {
       if (parseAtxHeading(line)) headings += 1;
       else if (idx < 300 && looksLikeCodeSymbol(line)) codeSyms += 1;
-      if (idx < 200 && tr.startsWith("|") && tr.endsWith("|") && tr.split("|").length >= 4) {
+      if (
+        idx < 200 &&
+        tr.startsWith("|") &&
+        tr.endsWith("|") &&
+        tr.split("|").length >= 4
+      ) {
         pipeRows += 1;
       }
     }
   }
 
-  if (chatterOrPass >= 5 || (hardErr + warn >= 2 && chatterOrPass >= 2)) return "build_log";
+  if (chatterOrPass >= 5 || (hardErr + warn >= 2 && chatterOrPass >= 2))
+    return "build_log";
   if (hasDiff) return "diff";
   if (kindHint === "log" && (hardErr >= 1 || warn >= 2)) return "build_log";
-  if (kindHint === "csv" || (nonEmpty >= 4 && (pipeRows * 100) / Math.min(nonEmpty, 200) >= 60)) {
+  if (
+    kindHint === "csv" ||
+    (nonEmpty >= 4 && (pipeRows * 100) / Math.min(nonEmpty, 200) >= 60)
+  ) {
     return "table";
   }
   if (headings >= 2) return "markdown";
@@ -175,7 +204,9 @@ function previewLine(lines: string[], skipFirst: boolean): string {
       .replace(/\s+/g, " ")
       .trim();
     if (!stripped) continue;
-    return stripped.length > 100 ? `${stripped.slice(0, 99).trimEnd()}…` : stripped;
+    return stripped.length > 100
+      ? `${stripped.slice(0, 99).trimEnd()}…`
+      : stripped;
   }
   return "";
 }
@@ -221,7 +252,8 @@ export function parseChunks(text: string, kind: DocKind): Chunk[] {
         });
       }
 
-      while (stack.length > 0 && stack[stack.length - 1]!.level >= hd.level) stack.pop();
+      while (stack.length > 0 && stack[stack.length - 1]!.level >= hd.level)
+        stack.pop();
       stack.push({ level: hd.level, heading: hd.title });
       currentStart = i;
       currentLevel = hd.level;
@@ -248,7 +280,11 @@ export function parseChunks(text: string, kind: DocKind): Chunk[] {
   for (let i = 0; i < lines.length; i += step) {
     const end = Math.min(lines.length, i + step);
     const slice = lines.slice(i, end);
-    const title = slice.find((l) => l.trim())?.trim().slice(0, 72) ?? `lines ${i + 1}-${end}`;
+    const title =
+      slice
+        .find((l) => l.trim())
+        ?.trim()
+        .slice(0, 72) ?? `lines ${i + 1}-${end}`;
     chunks.push({
       startLine: i + 1,
       endLine: end,
@@ -270,7 +306,10 @@ export function buildStructuralMap(
 ): string {
   const lines = text.split(/\r?\n/);
   const kind = classifyDoc(text, kindHint);
-  if (utf8ByteLength(text) <= Math.min(maxBytes, 6_000) && lines.length <= 120) {
+  if (
+    utf8ByteLength(text) <= Math.min(maxBytes, 6_000) &&
+    lines.length <= 120
+  ) {
     return text;
   }
 
@@ -293,7 +332,11 @@ export function buildStructuralMap(
   return truncateFenceSafe(out.join("\n"), maxBytes);
 }
 
-export function extractLines(text: string, startLine: number, endLine: number): string {
+export function extractLines(
+  text: string,
+  startLine: number,
+  endLine: number,
+): string {
   const lines = text.split(/\r?\n/);
   const s = Math.max(1, startLine);
   const e = Math.min(lines.length, endLine);
@@ -331,7 +374,11 @@ export function extractSection(text: string, query: string): string {
     .join("\n\n");
 }
 
-export function extractQueryMatches(text: string, query: string, maxHits = 8): string {
+export function extractQueryMatches(
+  text: string,
+  query: string,
+  maxHits = 8,
+): string {
   const terms = query
     .toLowerCase()
     .split(/\s+/)
@@ -362,7 +409,11 @@ export function extractQueryMatches(text: string, query: string, maxHits = 8): s
   return chosen.map((c) => extractLines(text, c.start, c.end)).join("\n---\n");
 }
 
-export function extractFindRegex(text: string, pattern: string, maxHits = 25): string {
+export function extractFindRegex(
+  text: string,
+  pattern: string,
+  maxHits = 25,
+): string {
   let re: RegExp;
   try {
     re = new RegExp(pattern, "i");

@@ -4,7 +4,11 @@ import * as os from "os";
 import * as path from "path";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { defaultConfig, loadConfig, mergeConfig } from "../src/core/config.js";
-import { blockedResult, HookEngine, type HookOutcome } from "../src/core/hooks.js";
+import {
+  blockedResult,
+  HookEngine,
+  type HookOutcome,
+} from "../src/core/hooks.js";
 
 function engine(rawHooks: unknown): HookEngine {
   return new HookEngine(mergeConfig({ hooks: rawHooks }).hooks);
@@ -53,8 +57,9 @@ describe("HookEngine argument guards", () => {
     const hooks = engine({
       guards: [{ ...NO_RM, id: "text-rm", scope: "text", tool: undefined }],
     });
-    expect((await hooks.checkCall("search_query", { pattern: "rm -rf /" }))
-      .blocked).toBe(false);
+    expect(
+      (await hooks.checkCall("search_query", { pattern: "rm -rf /" })).blocked,
+    ).toBe(false);
     expect((await hooks.checkText("please rm -rf /")).blocked).toBe(true);
   });
 

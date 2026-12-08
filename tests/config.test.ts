@@ -33,7 +33,9 @@ function writeConfig(raw: unknown): string {
 describe("config", () => {
   test("defaults cover every spawnable namespace exactly once", () => {
     const config = defaultConfig();
-    const spawnable = NAMESPACES.filter((namespace) => namespace !== "fable" && namespace !== "sh");
+    const spawnable = NAMESPACES.filter(
+      (namespace) => namespace !== "fable" && namespace !== "sh",
+    );
     const namespaces = config.downstreams.map((d) => d.namespace).sort();
     expect(namespaces).toEqual([...spawnable].sort());
     expect(new Set(namespaces).size).toBe(spawnable.length);
@@ -140,9 +142,9 @@ describe("config", () => {
     expect(() => loadConfig(writeConfig({ memory: { maxItems: 0 } }))).toThrow(
       /maxItems/,
     );
-    expect(() => loadConfig(writeConfig({ search: { maxResults: 0 } }))).toThrow(
-      /maxResults/,
-    );
+    expect(() =>
+      loadConfig(writeConfig({ search: { maxResults: 0 } })),
+    ).toThrow(/maxResults/);
   });
 
   test("rag defaults are offline and fully populated", () => {

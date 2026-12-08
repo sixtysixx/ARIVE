@@ -21,7 +21,9 @@ export interface RunOutput {
 }
 
 export function configuredMaxOutputBytes(defaultBytes: number): number {
-  const raw = process.env.ARIVE_SH_MAX_OUTPUT_BYTES ?? process.env.FASTSH_MAX_OUTPUT_BYTES;
+  const raw =
+    process.env.ARIVE_SH_MAX_OUTPUT_BYTES ??
+    process.env.FASTSH_MAX_OUTPUT_BYTES;
   if (!raw) return defaultBytes;
   const parsed = Number(raw.trim());
   return Number.isInteger(parsed) && parsed >= 0 ? parsed : defaultBytes;
@@ -94,7 +96,8 @@ function isPassingTestLine(trimmed: string, lower: string): boolean {
 export function classifySignalLine(trimmed: string): SignalLevel {
   if (!trimmed) return "none";
   const lower = trimmed.toLowerCase();
-  if (isBuildChatter(trimmed, lower) || isPassingTestLine(trimmed, lower)) return "none";
+  if (isBuildChatter(trimmed, lower) || isPassingTestLine(trimmed, lower))
+    return "none";
 
   const startsHard =
     lower.startsWith("error") ||
@@ -118,7 +121,9 @@ export function classifySignalLine(trimmed: string): SignalLevel {
   }
 
   const hasExitErr =
-    (lower.includes(" exit ") || lower.includes("exit code") || lower.includes("exit status")) &&
+    (lower.includes(" exit ") ||
+      lower.includes("exit code") ||
+      lower.includes("exit status")) &&
     !lower.includes("exit code 0") &&
     !lower.includes("exit code: 0") &&
     !lower.includes("exit status 0") &&
@@ -147,7 +152,11 @@ export function classifySignalLine(trimmed: string): SignalLevel {
     return "error";
   }
 
-  if (lower.includes("warning:") || lower.includes("[warn]") || lower.includes("warn:")) {
+  if (
+    lower.includes("warning:") ||
+    lower.includes("[warn]") ||
+    lower.includes("warn:")
+  ) {
     return "warning";
   }
   return "none";
@@ -221,14 +230,18 @@ export function sliceUtf8Suffix(text: string, maxBytes: number): string {
   const buf = Buffer.from(text, "utf8");
   if (buf.length <= maxBytes) return text;
   let start = buf.length - maxBytes;
-  while (start < buf.length && (buf[start]! & 0b1100_0000) === 0b1000_0000) start += 1;
+  while (start < buf.length && (buf[start]! & 0b1100_0000) === 0b1000_0000)
+    start += 1;
   return buf.subarray(start).toString("utf8");
 }
 
 let overflowSeq = 0;
 export function saveOverflowFile(text: string): string {
   overflowSeq += 1;
-  const filePath = path.join(os.tmpdir(), `arive-sh-out-${Date.now()}-${overflowSeq}.txt`);
+  const filePath = path.join(
+    os.tmpdir(),
+    `arive-sh-out-${Date.now()}-${overflowSeq}.txt`,
+  );
   fs.writeFileSync(filePath, text, "utf8");
   return filePath;
 }
@@ -243,7 +256,8 @@ export function timingFooter(out: RunOutput): string {
         : "built-in";
   const parts = [`${Math.round(out.elapsedMs)}ms`, label];
   if (out.reapedHelpers === 1) parts.push("closed 1 background helper");
-  else if (out.reapedHelpers > 1) parts.push(`closed ${out.reapedHelpers} background helpers`);
+  else if (out.reapedHelpers > 1)
+    parts.push(`closed ${out.reapedHelpers} background helpers`);
   if (out.hint) parts.push(out.hint);
   if (out.timedOut) parts.push("timed out");
   else if (out.exitCode !== 0) parts.push(`exit ${out.exitCode}`);
@@ -263,7 +277,10 @@ export function formatRunOutput(out: RunOutput): string {
   return sections.join("\n");
 }
 
-export function capTextWithSpill(text: string, maxBytes: number): { text: string; spilledPath?: string } {
+export function capTextWithSpill(
+  text: string,
+  maxBytes: number,
+): { text: string; spilledPath?: string } {
   if (maxBytes <= 0 || utf8ByteLength(text) <= maxBytes) return { text };
 
   const spillPath = saveOverflowFile(text);
@@ -283,12 +300,19 @@ export function capTextWithSpill(text: string, maxBytes: number): { text: string
 
   const combined = `${head}\n... [truncated] ...\n${tail}${suffixNotice}`;
   return {
-    text: utf8ByteLength(combined) <= maxBytes ? combined : sliceUtf8Prefix(combined, maxBytes),
+    text:
+      utf8ByteLength(combined) <= maxBytes
+        ? combined
+        : sliceUtf8Prefix(combined, maxBytes),
     spilledPath: spillPath,
   };
 }
 
-export function formatCappedRun(out: RunOutput, maxBytes: number, compact: boolean): string {
+export function formatCappedRun(
+  out: RunOutput,
+  maxBytes: number,
+  compact: boolean,
+): string {
   const raw = formatRunOutput(out);
   const processed = compact ? foldCompact(raw) : raw;
   return capTextWithSpill(processed, maxBytes).text;

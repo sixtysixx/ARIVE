@@ -246,15 +246,15 @@ export function createPipelineTools(deps: PipelineDeps): LocalTool[] {
 
         try {
           if (!launched) {
-            for (const step of [
-              "dap_continue",
-              "dap_stack",
-              "dap_variables",
-            ]) {
+            for (const step of ["dap_continue", "dap_stack", "dap_variables"]) {
               record(steps, step, "skipped", "Debug session did not launch.");
             }
           } else {
-            const continueTool = deps.find("dap", ["continue", "resume", "run"]);
+            const continueTool = deps.find("dap", [
+              "continue",
+              "resume",
+              "run",
+            ]);
             if (continueTool) {
               try {
                 observations.continued = parseJson(
@@ -342,8 +342,15 @@ export function createPipelineTools(deps: PipelineDeps): LocalTool[] {
                 : "Terminated after a failed launch; the session may never have started.";
               record(steps, "dap_terminate", "ok", note);
             } catch (error) {
-              const prior = launched ? undefined : "launch reported failure but a session may exist: ";
-              record(steps, "dap_terminate", "failed", `${prior ?? ""}${errorMessage(error)}`);
+              const prior = launched
+                ? undefined
+                : "launch reported failure but a session may exist: ";
+              record(
+                steps,
+                "dap_terminate",
+                "failed",
+                `${prior ?? ""}${errorMessage(error)}`,
+              );
             }
           }
         }

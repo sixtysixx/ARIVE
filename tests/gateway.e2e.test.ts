@@ -56,17 +56,14 @@ beforeAll(async () => {
       compression: { thresholdTokens: 25 },
       memory: { dbPath: path.join(tempDir, "memory.db") },
       rag: { dbPath: path.join(tempDir, "rag.db") },
-      downstreams: NAMESPACES.filter((namespace) => namespace !== "fable" && namespace !== "sh").map(
-        (namespace) => ({
-          namespace,
-          enabled: namespace === "lsp" || namespace === "lh",
-          command: "bun",
-          args: [
-            "run",
-            namespace === "lh" ? fakeLh : fakeDownstream,
-          ],
-        }),
-      ),
+      downstreams: NAMESPACES.filter(
+        (namespace) => namespace !== "fable" && namespace !== "sh",
+      ).map((namespace) => ({
+        namespace,
+        enabled: namespace === "lsp" || namespace === "lh",
+        command: "bun",
+        args: ["run", namespace === "lh" ? fakeLh : fakeDownstream],
+      })),
       hooks: {
         // The default docs would append text blocks and break JSON parsing.
         docs: [],

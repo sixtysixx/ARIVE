@@ -34,10 +34,22 @@ import { RagStore } from "./local/rag/store.js";
 import { shutdownShTools } from "./local/sh/tools.js";
 import { shutdownLspTools } from "./local/lsp/tools.js";
 import { createPipelineTools } from "./pipelines/index.js";
-import { evaluatePreToolUseHook, runDoctor, runInstall, runUninstall, type HookHost } from "./cli/install.js";
+import {
+  evaluatePreToolUseHook,
+  runDoctor,
+  runInstall,
+  runUninstall,
+  type HookHost,
+} from "./cli/install.js";
 type CliAction =
   | { kind: "mcp"; configPath?: string; verbose: boolean; error?: string }
-  | { kind: "install"; dryRun: boolean; root?: string; withRules: boolean; noHooks: boolean }
+  | {
+      kind: "install";
+      dryRun: boolean;
+      root?: string;
+      withRules: boolean;
+      noHooks: boolean;
+    }
   | { kind: "uninstall"; dryRun: boolean }
   | { kind: "hook"; host: string }
   | { kind: "doctor" }
@@ -80,7 +92,12 @@ function readArgs(argv: string[]): CliAction {
       // A trailing `--config` would otherwise start the gateway on defaults,
       // silently ignoring the path the user meant to pass.
       if (argv[i + 1] === undefined) {
-        return { kind: "mcp", configPath, verbose, error: "--config requires a path" };
+        return {
+          kind: "mcp",
+          configPath,
+          verbose,
+          error: "--config requires a path",
+        };
       }
       configPath = argv[i + 1];
       i += 1;
@@ -94,13 +111,24 @@ function readArgs(argv: string[]): CliAction {
 const parsed = readArgs(process.argv.slice(2));
 if (parsed.kind === "mcp" && parsed.verbose) process.env.ARIVE_LOG = "debug";
 
-function matchTemplate(template: string, uri: string): Record<string, string> | null {
-  const re = new RegExp("^" + template.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\{([^}]+)\}/g, "([^/]+)") + "$");
+function matchTemplate(
+  template: string,
+  uri: string,
+): Record<string, string> | null {
+  const re = new RegExp(
+    "^" +
+      template
+        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        .replace(/\{([^}]+)\}/g, "([^/]+)") +
+      "$",
+  );
   const m = uri.match(re);
   if (!m) return null;
   const keys = [...template.matchAll(/\{([^}]+)\}/g)].map((x) => x[1]);
   const out: Record<string, string> = {};
-  keys.forEach((k, i) => { out[k] = m[i + 1]; });
+  keys.forEach((k, i) => {
+    out[k] = m[i + 1];
+  });
   return out;
 }
 
@@ -155,7 +183,10 @@ async function main(): Promise<void> {
                   })();
     const chunks: Buffer[] = [];
     for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
-    process.stdout.write(evaluatePreToolUseHook(host, Buffer.concat(chunks).toString("utf8")) + "\n");
+    process.stdout.write(
+      evaluatePreToolUseHook(host, Buffer.concat(chunks).toString("utf8")) +
+        "\n",
+    );
     return;
   }
   if (parsed.kind === "doctor") {
@@ -189,7 +220,11 @@ async function main(): Promise<void> {
   const server = new Server(
     { name: config.server.name, version: config.server.version },
     {
-      capabilities: { tools: { listChanged: true }, resources: {}, prompts: {} },
+      capabilities: {
+        tools: { listChanged: true },
+        resources: {},
+        prompts: {},
+      },
       instructions,
     },
   );
@@ -234,47 +269,71 @@ async function main(): Promise<void> {
     clients,
     [...localTools, ...pipelines, statusTool, capabilityTool],
     () => {
-      void server
-        .sendToolListChanged()
-        .catch((error: unknown) =>
-          log("warn", "tools/list_changed failed", {
-            error: errorMessage(error),
-          }),
-        );
+      void server.sendToolListChanged().catch((error: unknown) =>
+        log("warn", "tools/list_changed failed", {
+          error: errorMessage(error),
+        }),
+      );
     },
   );
 
   server.setRequestHandler(ListToolsRequestSchema, async () => {
     // Mid-drain discovery would spawn downstreams that are being torn down:
     // serve the cached route table instead.
-    const tools = shuttingDown ? registry.staticListTools() : await registry.listTools();
+    const tools = shuttingDown
+      ? registry.staticListTools()
+      : await registry.listTools();
     log("debug", `tools/list -> ${tools.length} tools`);
     return { tools };
   });
 
-  const { resources, templates } = buildResources(instructions, () => JSON.stringify({
-    namespaces: registry.namespaceSummary(),
-    discovery: registry.discoveryState,
-  }));
+  const { resources, templates } = buildResources(instructions, () =>
+    JSON.stringify({
+      namespaces: registry.namespaceSummary(),
+      discovery: registry.discoveryState,
+    }),
+  );
   server.setRequestHandler(ListResourcesRequestSchema, async () => ({
-    resources: resources.map((r) => ({ uri: r.uri, name: r.name, description: r.description, mimeType: r.mimeType })),
+    resources: resources.map((r) => ({
+      uri: r.uri,
+      name: r.name,
+      description: r.description,
+      mimeType: r.mimeType,
+    })),
   }));
   server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => ({
-    resourceTemplates: templates.map((t) => ({ uriTemplate: t.uriTemplate, name: t.name, description: t.description, mimeType: t.mimeType })),
+    resourceTemplates: templates.map((t) => ({
+      uriTemplate: t.uriTemplate,
+      name: t.name,
+      description: t.description,
+      mimeType: t.mimeType,
+    })),
   }));
   server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
     const r = resources.find((x) => x.uri === request.params.uri);
-    if (r) return { contents: [{ uri: r.uri, mimeType: r.mimeType, text: r.read() }] };
+    if (r)
+      return {
+        contents: [{ uri: r.uri, mimeType: r.mimeType, text: r.read() }],
+      };
     // try templates
     for (const t of templates) {
       const m = matchTemplate(t.uriTemplate, request.params.uri);
-      if (m) return { contents: [{ uri: request.params.uri, mimeType: t.mimeType, text: t.read(m) }] };
+      if (m)
+        return {
+          contents: [
+            { uri: request.params.uri, mimeType: t.mimeType, text: t.read(m) },
+          ],
+        };
     }
     throw new Error(`Unknown resource ${request.params.uri}`);
   });
 
   server.setRequestHandler(ListPromptsRequestSchema, async () => ({
-    prompts: PROMPTS.map((p) => ({ name: p.name, description: p.description, arguments: p.arguments })),
+    prompts: PROMPTS.map((p) => ({
+      name: p.name,
+      description: p.description,
+      arguments: p.arguments,
+    })),
   }));
   server.setRequestHandler(GetPromptRequestSchema, async (request) => {
     const p = PROMPTS.find((x) => x.name === request.params.name);
@@ -302,7 +361,8 @@ async function main(): Promise<void> {
       log("error", `tool ${name} failed`, { error: errorMessage(error) });
       // An abandoned call must not surface a raw SQLite/store error from stores
       // that were closed beneath it during shutdown.
-      if (shuttingDown) return errorResult("gateway is shutting down", { tool: name });
+      if (shuttingDown)
+        return errorResult("gateway is shutting down", { tool: name });
       return errorResult(errorMessage(error), { tool: name });
     } finally {
       inFlight -= 1;

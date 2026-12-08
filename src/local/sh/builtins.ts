@@ -8,7 +8,10 @@ export function normalizeWindowsPath(raw: string): string {
   const trimmed = raw.trim();
   if (/^\/[a-zA-Z](?:$|\/|\\)/.test(trimmed)) {
     const drive = trimmed[1]!.toUpperCase();
-    const rest = trimmed.slice(2).replace(/^[/\\]+/, "").replace(/\//g, "\\");
+    const rest = trimmed
+      .slice(2)
+      .replace(/^[/\\]+/, "")
+      .replace(/\//g, "\\");
     return `${drive}:\\${rest}`;
   }
   if (/^[a-zA-Z]:/.test(trimmed)) {
@@ -29,7 +32,11 @@ export function resolveRootDir(raw: string): string {
   return clean;
 }
 
-export function checkPathWithinRoot(root: string, candidate: string, access: PathAccess): string {
+export function checkPathWithinRoot(
+  root: string,
+  candidate: string,
+  access: PathAccess,
+): string {
   const cleanRoot = fs.realpathSync(path.resolve(root));
   const abs = path.resolve(normalizeWindowsPath(candidate));
   // Walk existing ancestors to resolve junctions/symlinks before comparing.
@@ -43,7 +50,11 @@ export function checkPathWithinRoot(root: string, candidate: string, access: Pat
   }
   let resolvedBase = probe;
   if (fs.existsSync(probe)) {
-    if (access === "unlink" && tail.length === 0 && fs.lstatSync(probe).isSymbolicLink()) {
+    if (
+      access === "unlink" &&
+      tail.length === 0 &&
+      fs.lstatSync(probe).isSymbolicLink()
+    ) {
       const parentReal = fs.realpathSync(path.dirname(probe));
       resolvedBase = path.join(parentReal, path.basename(probe));
     } else {
@@ -93,20 +104,25 @@ export function readInputLines(
   cmdName: string,
 ): { ok: true; lines: string[] } | { ok: false; res: BuiltinResult } {
   if (files.length === 0 || (files.length === 1 && files[0] === "-")) {
-    const lines = ctx.stdin === "" ? [] : ctx.stdin.replace(/\r?\n$/, "").split(/\r?\n/);
+    const lines =
+      ctx.stdin === "" ? [] : ctx.stdin.replace(/\r?\n$/, "").split(/\r?\n/);
     return { ok: true, lines };
   }
   const all: string[] = [];
   for (const f of files) {
     if (f === "-") {
-      if (ctx.stdin !== "") all.push(...ctx.stdin.replace(/\r?\n$/, "").split(/\r?\n/));
+      if (ctx.stdin !== "")
+        all.push(...ctx.stdin.replace(/\r?\n$/, "").split(/\r?\n/));
       continue;
     }
     let abs: string;
     try {
       abs = resolvePathScoped(ctx.cwd, f, ctx.root, "read");
     } catch (err) {
-      return { ok: false, res: { stdout: "", stderr: (err as Error).message, exitCode: 1 } };
+      return {
+        ok: false,
+        res: { stdout: "", stderr: (err as Error).message, exitCode: 1 },
+      };
     }
     try {
       const text = workspaceCache.readTextVerified(abs);
@@ -114,7 +130,11 @@ export function readInputLines(
     } catch (err) {
       return {
         ok: false,
-        res: { stdout: "", stderr: `${cmdName}: ${f}: ${(err as Error).message}`, exitCode: 1 },
+        res: {
+          stdout: "",
+          stderr: `${cmdName}: ${f}: ${(err as Error).message}`,
+          exitCode: 1,
+        },
       };
     }
   }
@@ -134,22 +154,37 @@ export function runCut(args: string[], ctx: BuiltinCtx): BuiltinResult {
     else if (a.startsWith("-d") && a.length > 2) delim = a.slice(2);
     else if (a === "-f" || a === "--fields") fieldsSpec = args[++i];
     else if (a.startsWith("-f") && a.length > 2) fieldsSpec = a.slice(2);
-    else if (a === "-c" || a === "--characters" || a === "-b") charsSpec = args[++i];
+    else if (a === "-c" || a === "--characters" || a === "-b")
+      charsSpec = args[++i];
     else if (a.startsWith("-c") && a.length > 2) charsSpec = a.slice(2);
-    else if (a.startsWith("-") && a !== "-") return { stdout: "", stderr: `cut: unsupported flag '${a}'`, exitCode: 1 };
+    else if (a.startsWith("-") && a !== "-")
+      return {
+        stdout: "",
+        stderr: `cut: unsupported flag '${a}'`,
+        exitCode: 1,
+      };
     else files.push(a);
   }
   const spec = fieldsSpec ?? charsSpec;
-  if (!spec) return { stdout: "", stderr: "cut: specify -f <fields> or -c <chars>", exitCode: 1 };
+  if (!spec)
+    return {
+      stdout: "",
+      stderr: "cut: specify -f <fields> or -c <chars>",
+      exitCode: 1,
+    };
   const ranges = spec.split(",").map((part) => {
     const [a, b] = part.split("-");
     if (b === undefined) {
       const idx = Math.max(1, Number(a));
       return [idx, idx] as [number, number];
     }
-    return [a ? Math.max(1, Number(a)) : 1, b ? Math.max(1, Number(b)) : Number.MAX_SAFE_INTEGER] as [number, number];
+    return [
+      a ? Math.max(1, Number(a)) : 1,
+      b ? Math.max(1, Number(b)) : Number.MAX_SAFE_INTEGER,
+    ] as [number, number];
   });
-  const contains = (pos: number) => ranges.some(([s, e]) => pos >= s && pos <= e);
+  const contains = (pos: number) =>
+    ranges.some(([s, e]) => pos >= s && pos <= e);
   const input = readInputLines(files, ctx, "cut");
   if (!input.ok) return input.res;
 
@@ -167,7 +202,11 @@ export function runCut(args: string[], ctx: BuiltinCtx): BuiltinResult {
       out.push(chars.filter((_c, idx) => contains(idx + 1)).join(""));
     }
   }
-  return { stdout: out.length ? `${out.join("\n")}\n` : "", stderr: "", exitCode: 0 };
+  return {
+    stdout: out.length ? `${out.join("\n")}\n` : "",
+    stderr: "",
+    exitCode: 0,
+  };
 }
 
 export function runTr(args: string[], ctx: BuiltinCtx): BuiltinResult {
@@ -268,7 +307,9 @@ export function runAwk(args: string[], ctx: BuiltinCtx): BuiltinResult {
   let patRe: RegExp | undefined;
   let body = "";
   if (mainPart) {
-    const slashMatch = /^\/((?:\\\/|[^/])*)\/\s*(?:\{([\s\S]*)\})?$/.exec(mainPart);
+    const slashMatch = /^\/((?:\\\/|[^/])*)\/\s*(?:\{([\s\S]*)\})?$/.exec(
+      mainPart,
+    );
     if (slashMatch) {
       patRe = new RegExp(slashMatch[1]!);
       body = slashMatch[2] ?? "print $0";
@@ -280,7 +321,12 @@ export function runAwk(args: string[], ctx: BuiltinCtx): BuiltinResult {
   }
 
   const out: string[] = [];
-  const evalExpr = (expr: string, fields: string[], line: string, nr: number): string => {
+  const evalExpr = (
+    expr: string,
+    fields: string[],
+    line: string,
+    nr: number,
+  ): string => {
     const t = expr.trim();
     if (t === "$0") return line;
     const fld = /^\$(\d+)$/.exec(t);
@@ -289,26 +335,41 @@ export function runAwk(args: string[], ctx: BuiltinCtx): BuiltinResult {
     if (t === "NF") return String(Math.max(0, fields.length - 1));
     if (t === "FS") return String(fsSep);
     if (t === "OFS") return ofs;
-    if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
+    if (
+      (t.startsWith('"') && t.endsWith('"')) ||
+      (t.startsWith("'") && t.endsWith("'"))
+    ) {
       return t.slice(1, -1).replace(/\\t/g, "\t").replace(/\\n/g, "\n");
     }
     if (t in vars) return String(vars[t]);
-    const arith = /^([A-Za-z_]\w*|\$\d+)\s*([+\-*/])\s*([A-Za-z_]\w*|\$\d+|\d+(?:\.\d+)?)$/.exec(t);
+    const arith =
+      /^([A-Za-z_]\w*|\$\d+)\s*([+\-*/])\s*([A-Za-z_]\w*|\$\d+|\d+(?:\.\d+)?)$/.exec(
+        t,
+      );
     if (arith) {
       const l = Number(evalExpr(arith[1]!, fields, line, nr)) || 0;
       const r = Number(evalExpr(arith[3]!, fields, line, nr)) || 0;
       switch (arith[2]) {
-        case "+": return String(l + r);
-        case "-": return String(l - r);
-        case "*": return String(l * r);
-        case "/": return r === 0 ? "0" : String(l / r);
+        case "+":
+          return String(l + r);
+        case "-":
+          return String(l - r);
+        case "*":
+          return String(l * r);
+        case "/":
+          return r === 0 ? "0" : String(l / r);
       }
     }
     if (/^\d+(?:\.\d+)?$/.test(t)) return t;
     return String(vars[t] ?? "");
   };
 
-  const execStmts = (code: string, fields: string[], line: string, nr: number): void => {
+  const execStmts = (
+    code: string,
+    fields: string[],
+    line: string,
+    nr: number,
+  ): void => {
     for (const rawStmt of code.split(/;|\n/)) {
       const stmt = rawStmt.trim();
       if (!stmt) continue;
@@ -331,9 +392,13 @@ export function runAwk(args: string[], ctx: BuiltinCtx): BuiltinResult {
         else vars[assign[1]!] = /^\d+(?:\.\d+)?$/.test(v) ? Number(v) : v;
         continue;
       }
-      const printf = /^printf\s*\(?\s*"([^"]*)"\s*(?:,\s*(.+?))?\)?$/.exec(stmt);
+      const printf = /^printf\s*\(?\s*"([^"]*)"\s*(?:,\s*(.+?))?\)?$/.exec(
+        stmt,
+      );
       if (printf) {
-        const argsList = printf[2] ? printf[2].split(",").map((x) => evalExpr(x, fields, line, nr)) : [];
+        const argsList = printf[2]
+          ? printf[2].split(",").map((x) => evalExpr(x, fields, line, nr))
+          : [];
         let idx = 0;
         const formatted = printf[1]!
           .replace(/\\n/g, "\n")
@@ -349,7 +414,9 @@ export function runAwk(args: string[], ctx: BuiltinCtx): BuiltinResult {
           out.push(line);
         } else {
           // Split by top-level commas
-          const parts = rest.split(",").map((p) => evalExpr(p, fields, line, nr));
+          const parts = rest
+            .split(",")
+            .map((p) => evalExpr(p, fields, line, nr));
           out.push(parts.join(ofs));
         }
       }
@@ -360,16 +427,21 @@ export function runAwk(args: string[], ctx: BuiltinCtx): BuiltinResult {
   if (body) {
     input.lines.forEach((line, idx) => {
       if (patRe && !patRe.test(line)) return;
-      const parts = typeof fsSep === "string"
-        ? line.split(fsSep)
-        : line.trim().split(fsSep).filter(Boolean);
+      const parts =
+        typeof fsSep === "string"
+          ? line.split(fsSep)
+          : line.trim().split(fsSep).filter(Boolean);
       const fields = [line, ...parts];
       execStmts(body, fields, line, idx + 1);
     });
   }
   if (endMatch) execStmts(endMatch[1]!, [""], "", input.lines.length);
 
-  return { stdout: out.length ? `${out.join("\n")}\n` : "", stderr: "", exitCode: 0 };
+  return {
+    stdout: out.length ? `${out.join("\n")}\n` : "",
+    stderr: "",
+    exitCode: 0,
+  };
 }
 
 export function runJq(args: string[], ctx: BuiltinCtx): BuiltinResult {
@@ -382,8 +454,10 @@ export function runJq(args: string[], ctx: BuiltinCtx): BuiltinResult {
     if (a === "-r" || a === "--raw-output") rawOut = true;
     else if (a === "-c" || a === "--compact-output") compact = true;
     else if (a === "-s" || a === "--slurp") slurp = true;
-    else if (a === "-rc" || a === "-cr") { rawOut = true; compact = true; }
-    else if (expr === undefined && !a.startsWith("-")) expr = a;
+    else if (a === "-rc" || a === "-cr") {
+      rawOut = true;
+      compact = true;
+    } else if (expr === undefined && !a.startsWith("-")) expr = a;
     else if (!a.startsWith("-") || a === "-") files.push(a);
   }
   const filter = (expr ?? ".").trim();
@@ -396,7 +470,11 @@ export function runJq(args: string[], ctx: BuiltinCtx): BuiltinResult {
         const abs = resolvePathScoped(ctx.cwd, f, ctx.root, "read");
         texts.push(workspaceCache.readTextVerified(abs));
       } catch (err) {
-        return { stdout: "", stderr: `jq: ${f}: ${(err as Error).message}`, exitCode: 2 };
+        return {
+          stdout: "",
+          stderr: `jq: ${f}: ${(err as Error).message}`,
+          exitCode: 2,
+        };
       }
     }
   }
@@ -414,7 +492,11 @@ export function runJq(args: string[], ctx: BuiltinCtx): BuiltinResult {
           if (line.trim()) items.push(JSON.parse(line));
         }
       } catch (err) {
-        return { stdout: "", stderr: `jq: parse error: ${(err as Error).message}`, exitCode: 4 };
+        return {
+          stdout: "",
+          stderr: `jq: parse error: ${(err as Error).message}`,
+          exitCode: 4,
+        };
       }
     }
   }
@@ -446,19 +528,29 @@ export function runJq(args: string[], ctx: BuiltinCtx): BuiltinResult {
       for (const item of cur) {
         if (tok === "[]") {
           if (Array.isArray(item)) next.push(...item);
-          else if (item && typeof item === "object") next.push(...Object.values(item));
+          else if (item && typeof item === "object")
+            next.push(...Object.values(item));
         } else if (tok.startsWith("[")) {
           const inner = tok.slice(1, -1);
           if (inner.startsWith('"')) {
             const key = inner.slice(1, -1);
-            next.push(item && typeof item === "object" ? (item as Record<string, unknown>)[key] ?? null : null);
+            next.push(
+              item && typeof item === "object"
+                ? ((item as Record<string, unknown>)[key] ?? null)
+                : null,
+            );
           } else {
             const idx = Number(inner);
-            if (Array.isArray(item)) next.push(item[idx < 0 ? item.length + idx : idx] ?? null);
+            if (Array.isArray(item))
+              next.push(item[idx < 0 ? item.length + idx : idx] ?? null);
           }
         } else {
           const key = tok.slice(1);
-          next.push(item && typeof item === "object" ? (item as Record<string, unknown>)[key] ?? null : null);
+          next.push(
+            item && typeof item === "object"
+              ? ((item as Record<string, unknown>)[key] ?? null)
+              : null,
+          );
         }
       }
       cur = next;
@@ -466,7 +558,10 @@ export function runJq(args: string[], ctx: BuiltinCtx): BuiltinResult {
     return cur;
   };
 
-  const stages = filter.split("|").map((s) => s.trim()).filter(Boolean);
+  const stages = filter
+    .split("|")
+    .map((s) => s.trim())
+    .filter(Boolean);
   let results = items;
   for (const stage of stages) {
     const next: unknown[] = [];
@@ -480,12 +575,21 @@ export function runJq(args: string[], ctx: BuiltinCtx): BuiltinResult {
     if (rawOut && typeof r === "string") return r;
     return compact ? JSON.stringify(r) : JSON.stringify(r, null, 2);
   });
-  return { stdout: lines.length ? `${lines.join("\n")}\n` : "", stderr: "", exitCode: 0 };
+  return {
+    stdout: lines.length ? `${lines.join("\n")}\n` : "",
+    stderr: "",
+    exitCode: 0,
+  };
 }
 
 export function runOutline(args: string[], ctx: BuiltinCtx): BuiltinResult {
   const files = args.filter((a) => !a.startsWith("-"));
-  if (files.length === 0) return { stdout: "", stderr: "outline: pass at least one file path", exitCode: 2 };
+  if (files.length === 0)
+    return {
+      stdout: "",
+      stderr: "outline: pass at least one file path",
+      exitCode: 2,
+    };
   const out: string[] = [];
   for (const f of files) {
     let abs: string;
@@ -509,14 +613,23 @@ export function runOutline(args: string[], ctx: BuiltinCtx): BuiltinResult {
       }
     });
     out.push(`=== ${f} (${lines.length} lines) ===`);
-    out.push(...(hits.length ? hits : ["(no structural headings/declarations detected)"]));
+    out.push(
+      ...(hits.length
+        ? hits
+        : ["(no structural headings/declarations detected)"]),
+    );
   }
   return { stdout: `${out.join("\n")}\n`, stderr: "", exitCode: 0 };
 }
 
 export function runSlice(args: string[], ctx: BuiltinCtx): BuiltinResult {
   const target = args.find((a) => !a.startsWith("-"));
-  if (!target) return { stdout: "", stderr: "slice: usage: slice <file>:<start>-<end>", exitCode: 2 };
+  if (!target)
+    return {
+      stdout: "",
+      stderr: "slice: usage: slice <file>:<start>-<end>",
+      exitCode: 2,
+    };
   const m = /^(.+?):(\d+)(?:-(\d+))?$/.exec(target);
   const fileArg = m ? m[1]! : target;
   const start = m ? Math.max(1, Number(m[2])) : 1;
@@ -538,7 +651,8 @@ export function runSlice(args: string[], ctx: BuiltinCtx): BuiltinResult {
 
 export function runDiff(args: string[], ctx: BuiltinCtx): BuiltinResult {
   const files = args.filter((a) => !a.startsWith("-"));
-  if (files.length !== 2) return { stdout: "", stderr: "diff: expected two file paths", exitCode: 2 };
+  if (files.length !== 2)
+    return { stdout: "", stderr: "diff: expected two file paths", exitCode: 2 };
   let aPath: string;
   let bPath: string;
   try {
@@ -549,7 +663,8 @@ export function runDiff(args: string[], ctx: BuiltinCtx): BuiltinResult {
   }
   const aLines = workspaceCache.readTextVerified(aPath).split(/\r?\n/);
   const bLines = workspaceCache.readTextVerified(bPath).split(/\r?\n/);
-  if (aLines.join("\n") === bLines.join("\n")) return { stdout: "", stderr: "", exitCode: 0 };
+  if (aLines.join("\n") === bLines.join("\n"))
+    return { stdout: "", stderr: "", exitCode: 0 };
 
   const out = [`--- ${files[0]}`, `+++ ${files[1]}`];
   const max = Math.max(aLines.length, bLines.length);
@@ -584,11 +699,22 @@ export function runSed(args: string[], ctx: BuiltinCtx): BuiltinResult {
     const s = Math.max(1, Number(rangePrint[1]));
     const e = Math.min(input.lines.length, Number(rangePrint[2]));
     const picked = input.lines.slice(s - 1, e);
-    return { stdout: picked.length ? `${picked.join("\n")}\n` : "", stderr: "", exitCode: 0 };
+    return {
+      stdout: picked.length ? `${picked.join("\n")}\n` : "",
+      stderr: "",
+      exitCode: 0,
+    };
   }
 
-  const sub = /^s(.)((?:\\.|(?!\1).)*)\1((?:\\.|(?!\1).)*)\1([gi]*)$/.exec(expr);
-  if (!sub) return { stdout: "", stderr: `sed: unsupported expression '${expr}'`, exitCode: 2 };
+  const sub = /^s(.)((?:\\.|(?!\1).)*)\1((?:\\.|(?!\1).)*)\1([gi]*)$/.exec(
+    expr,
+  );
+  if (!sub)
+    return {
+      stdout: "",
+      stderr: `sed: unsupported expression '${expr}'`,
+      exitCode: 2,
+    };
   const flags = sub[4] ?? "";
   const re = new RegExp(sub[2]!, flags);
   const replacement = sub[3]!.replace(/\\n/g, "\n").replace(/\\t/g, "\t");
@@ -597,5 +723,9 @@ export function runSed(args: string[], ctx: BuiltinCtx): BuiltinResult {
     const replaced = line.replace(re, replacement);
     if (!quiet || replaced !== line) out.push(replaced);
   }
-  return { stdout: out.length ? `${out.join("\n")}\n` : "", stderr: "", exitCode: 0 };
+  return {
+    stdout: out.length ? `${out.join("\n")}\n` : "",
+    stderr: "",
+    exitCode: 0,
+  };
 }

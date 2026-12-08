@@ -6,8 +6,12 @@ import type { NodeTestObject } from "../vendor/eslint-stylistic/padding-line-bet
 
 /** A `const`/`let`/`var`/`using` declaration, optionally exported, written on one line. */
 function isSinglelineBinding(node: ESTree.Node): boolean {
-  const declaration = node.type === "ExportNamedDeclaration" ? node.declaration : node;
-  return declaration?.type === "VariableDeclaration" && node.loc.start.line === node.loc.end.line;
+  const declaration =
+    node.type === "ExportNamedDeclaration" ? node.declaration : node;
+  return (
+    declaration?.type === "VariableDeclaration" &&
+    node.loc.start.line === node.loc.end.line
+  );
 }
 
 /** Comments above a statement belong to it; a comment trailing the previous line does not. */
@@ -23,32 +27,67 @@ const singlelineBinding: NodeTestObject = {
 };
 
 const undocumentedSinglelineBinding: NodeTestObject = {
-  test: (node, sourceCode) => isSinglelineBinding(node) && !hasLeadingComment(node, sourceCode),
+  test: (node, sourceCode) =>
+    isSinglelineBinding(node) && !hasLeadingComment(node, sourceCode),
 };
 
 const paddingRule = createPaddingLineRule(
   [
     { blankLine: "always", prev: "import", next: "*" },
-    { blankLine: "always", prev: "*", next: { selector: "Program > :not(ImportDeclaration)" } },
-    { blankLine: "always", prev: { selector: "Program > :not(ImportDeclaration)" }, next: "*" },
-    { blankLine: "always", prev: "*", next: ["function", "class", "interface", "type"] },
-    { blankLine: "always", prev: ["function", "class", "interface", "type"], next: "*" },
     {
       blankLine: "always",
       prev: "*",
-      next: ["multiline-const", "multiline-let", "multiline-var", "multiline-using"],
+      next: { selector: "Program > :not(ImportDeclaration)" },
     },
     {
       blankLine: "always",
-      prev: ["multiline-const", "multiline-let", "multiline-var", "multiline-using"],
+      prev: { selector: "Program > :not(ImportDeclaration)" },
       next: "*",
     },
-    { blankLine: "always", prev: "*", next: ["return", "if", "switch", "try", "for", "while", "do"] },
+    {
+      blankLine: "always",
+      prev: "*",
+      next: ["function", "class", "interface", "type"],
+    },
+    {
+      blankLine: "always",
+      prev: ["function", "class", "interface", "type"],
+      next: "*",
+    },
+    {
+      blankLine: "always",
+      prev: "*",
+      next: [
+        "multiline-const",
+        "multiline-let",
+        "multiline-var",
+        "multiline-using",
+      ],
+    },
+    {
+      blankLine: "always",
+      prev: [
+        "multiline-const",
+        "multiline-let",
+        "multiline-var",
+        "multiline-using",
+      ],
+      next: "*",
+    },
+    {
+      blankLine: "always",
+      prev: "*",
+      next: ["return", "if", "switch", "try", "for", "while", "do"],
+    },
     { blankLine: "always", prev: "block-like", next: "*" },
     { blankLine: "any", prev: "import", next: "import" },
     // Consecutive single-line bindings form one group at any scope, including
     // module scope. A binding with its own leading comment starts a new group.
-    { blankLine: "any", prev: "singleline-binding", next: "undocumented-singleline-binding" },
+    {
+      blankLine: "any",
+      prev: "singleline-binding",
+      next: "undocumented-singleline-binding",
+    },
     {
       blankLine: "any",
       prev: {
@@ -73,7 +112,8 @@ export const requireReadableSpacingRule: CreateRule = {
   meta: {
     ...paddingRule.meta,
     docs: {
-      description: "Require readable spacing between declarations and logical statement groups.",
+      description:
+        "Require readable spacing between declarations and logical statement groups.",
     },
     schema: [],
   },

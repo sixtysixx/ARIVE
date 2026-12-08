@@ -4,7 +4,8 @@ import * as path from "node:path";
 import { resolveRootDir } from "../local/sh/builtins.js";
 import { runShellCommand } from "../local/sh/shell.js";
 
-export type HookHost = "antigravity" | "claude-code" | "zcode" | "gemini-cli" | "hermes";
+export type HookHost =
+  "antigravity" | "claude-code" | "zcode" | "gemini-cli" | "hermes";
 
 export interface HomePaths {
   userProfile: string;
@@ -39,7 +40,12 @@ interface AgentTarget {
   configPath: string;
   detected: boolean;
   kind:
-    | { type: "json"; jsonPath: string[]; shape: JsonServerShape; schemaVersion?: number }
+    | {
+        type: "json";
+        jsonPath: string[];
+        shape: JsonServerShape;
+        schemaVersion?: number;
+      }
     | { type: "toml" }
     | { type: "dshYaml" }
     | { type: "yamlMap"; section: string }
@@ -53,8 +59,19 @@ type RuleTarget =
 type HookTarget =
   | { type: "json"; path: string; kind: HookHost; detected: boolean }
   | { type: "dshGuard"; cordisPath: string; detected: boolean }
-  | { type: "hermesHook"; configPath: string; scriptPath: string; detected: boolean }
-  | { type: "managed"; path: string; marker: string; content: string; detected: boolean };
+  | {
+      type: "hermesHook";
+      configPath: string;
+      scriptPath: string;
+      detected: boolean;
+    }
+  | {
+      type: "managed";
+      path: string;
+      marker: string;
+      content: string;
+      detected: boolean;
+    };
 
 const RULE_START = "<!-- arive:start -->";
 const RULE_END = "<!-- arive:end -->";
@@ -196,7 +213,10 @@ alwaysApply: true
 
 ${ARIVE_RULE_CONTENT}`;
 
-function expandTildePath(raw: string | undefined, userProfile: string): string | undefined {
+function expandTildePath(
+  raw: string | undefined,
+  userProfile: string,
+): string | undefined {
   const trimmed = raw?.trim();
   if (!trimmed) return undefined;
   if (trimmed === "~") return userProfile;
@@ -208,15 +228,26 @@ function expandTildePath(raw: string | undefined, userProfile: string): string |
 
 function resolveHermesRoot(userProfile: string, localAppData: string): string {
   const envHome = expandTildePath(process.env.HERMES_HOME, userProfile);
-  const root = envHome ?? (process.platform === "win32" ? path.join(localAppData, "hermes") : path.join(userProfile, ".hermes"));
+  const root =
+    envHome ??
+    (process.platform === "win32"
+      ? path.join(localAppData, "hermes")
+      : path.join(userProfile, ".hermes"));
   const activeProfileFile = path.join(root, "active_profile");
-  if (path.basename(path.dirname(root)) === "profiles" || !fs.existsSync(activeProfileFile)) {
+  if (
+    path.basename(path.dirname(root)) === "profiles" ||
+    !fs.existsSync(activeProfileFile)
+  ) {
     return root;
   }
   try {
-    const profile = fs.readFileSync(activeProfileFile, "utf8").trim().toLowerCase();
+    const profile = fs
+      .readFileSync(activeProfileFile, "utf8")
+      .trim()
+      .toLowerCase();
     if (!profile || profile === "default") return root;
-    if (/^[a-z0-9][a-z0-9_-]{0,63}$/.test(profile)) return path.join(root, "profiles", profile);
+    if (/^[a-z0-9][a-z0-9_-]{0,63}$/.test(profile))
+      return path.join(root, "profiles", profile);
   } catch {
     // fall back to root if unreadable
   }
@@ -224,11 +255,21 @@ function resolveHermesRoot(userProfile: string, localAppData: string): string {
 }
 
 function resolveOmpAgentHome(userProfile: string): string {
-  const piCodingDir = expandTildePath(process.env.PI_CODING_AGENT_DIR, userProfile);
-  if (piCodingDir && path.basename(path.dirname(piCodingDir)).toLowerCase() === ".omp") {
+  const piCodingDir = expandTildePath(
+    process.env.PI_CODING_AGENT_DIR,
+    userProfile,
+  );
+  if (
+    piCodingDir &&
+    path.basename(path.dirname(piCodingDir)).toLowerCase() === ".omp"
+  ) {
     return piCodingDir;
   }
-  const ompProfile = (process.env.OMP_PROFILE ?? process.env.PI_PROFILE ?? "").trim();
+  const ompProfile = (
+    process.env.OMP_PROFILE ??
+    process.env.PI_PROFILE ??
+    ""
+  ).trim();
   if (ompProfile && ompProfile !== "default") {
     return path.join(userProfile, ".omp", "profiles", ompProfile, "agent");
   }
@@ -236,15 +277,25 @@ function resolveOmpAgentHome(userProfile: string): string {
 }
 
 function resolveOmoHome(userProfile: string): string {
-  return expandTildePath(process.env.OMO_HOME, userProfile) ?? path.join(userProfile, ".omo");
+  return (
+    expandTildePath(process.env.OMO_HOME, userProfile) ??
+    path.join(userProfile, ".omo")
+  );
 }
 
 export function defaultHomePaths(): HomePaths {
-  const userProfile = process.env.USERPROFILE || process.env.HOME || os.homedir();
-  const appData = process.env.APPDATA || path.join(userProfile, "AppData", "Roaming");
-  const localAppData = process.env.LOCALAPPDATA || path.join(userProfile, "AppData", "Local");
-  const xdgConfig = expandTildePath(process.env.XDG_CONFIG_HOME, userProfile) || path.join(userProfile, ".config");
-  const piAgentHome = expandTildePath(process.env.PI_CODING_AGENT_DIR, userProfile) || path.join(userProfile, ".pi", "agent");
+  const userProfile =
+    process.env.USERPROFILE || process.env.HOME || os.homedir();
+  const appData =
+    process.env.APPDATA || path.join(userProfile, "AppData", "Roaming");
+  const localAppData =
+    process.env.LOCALAPPDATA || path.join(userProfile, "AppData", "Local");
+  const xdgConfig =
+    expandTildePath(process.env.XDG_CONFIG_HOME, userProfile) ||
+    path.join(userProfile, ".config");
+  const piAgentHome =
+    expandTildePath(process.env.PI_CODING_AGENT_DIR, userProfile) ||
+    path.join(userProfile, ".pi", "agent");
   return {
     userProfile,
     appData,
@@ -254,23 +305,38 @@ export function defaultHomePaths(): HomePaths {
     ompAgentHome: resolveOmpAgentHome(userProfile),
     omoHome: resolveOmoHome(userProfile),
     hermesHome: resolveHermesRoot(userProfile, localAppData),
-    codexHome: expandTildePath(process.env.CODEX_HOME, userProfile) || path.join(userProfile, ".codex"),
-    copilotHome: expandTildePath(process.env.COPILOT_HOME, userProfile) || path.join(userProfile, ".copilot"),
-    grokHome: expandTildePath(process.env.GROK_HOME, userProfile) || path.join(userProfile, ".grok"),
-    clineDir: expandTildePath(process.env.CLINE_DIR, userProfile) || path.join(userProfile, ".cline"),
-    kimiHome: expandTildePath(process.env.KIMI_CODE_HOME, userProfile) || path.join(userProfile, ".kimi-code"),
-    junieHome: expandTildePath(process.env.JUNIE_HOME, userProfile) || path.join(userProfile, ".junie"),
+    codexHome:
+      expandTildePath(process.env.CODEX_HOME, userProfile) ||
+      path.join(userProfile, ".codex"),
+    copilotHome:
+      expandTildePath(process.env.COPILOT_HOME, userProfile) ||
+      path.join(userProfile, ".copilot"),
+    grokHome:
+      expandTildePath(process.env.GROK_HOME, userProfile) ||
+      path.join(userProfile, ".grok"),
+    clineDir:
+      expandTildePath(process.env.CLINE_DIR, userProfile) ||
+      path.join(userProfile, ".cline"),
+    kimiHome:
+      expandTildePath(process.env.KIMI_CODE_HOME, userProfile) ||
+      path.join(userProfile, ".kimi-code"),
+    junieHome:
+      expandTildePath(process.env.JUNIE_HOME, userProfile) ||
+      path.join(userProfile, ".junie"),
   };
 }
 
 function resolvedHomes(homes: HomePaths): Required<HomePaths> {
   return {
     ...homes,
-    ompAgentHome: homes.ompAgentHome ?? path.join(homes.userProfile, ".omp", "agent"),
+    ompAgentHome:
+      homes.ompAgentHome ?? path.join(homes.userProfile, ".omp", "agent"),
     omoHome: homes.omoHome ?? path.join(homes.userProfile, ".omo"),
     hermesHome:
       homes.hermesHome ??
-      (process.platform === "win32" ? path.join(homes.localAppData, "hermes") : path.join(homes.userProfile, ".hermes")),
+      (process.platform === "win32"
+        ? path.join(homes.localAppData, "hermes")
+        : path.join(homes.userProfile, ".hermes")),
     codexHome: homes.codexHome ?? path.join(homes.userProfile, ".codex"),
     copilotHome: homes.copilotHome ?? path.join(homes.userProfile, ".copilot"),
     grokHome: homes.grokHome ?? path.join(homes.userProfile, ".grok"),
@@ -326,7 +392,10 @@ function atomicWriteText(filePath: string, content: string): void {
   }
 }
 
-function ensureObjPath(root: Record<string, unknown>, segments: string[]): Record<string, unknown> {
+function ensureObjPath(
+  root: Record<string, unknown>,
+  segments: string[],
+): Record<string, unknown> {
   let cur = root;
   for (const seg of segments) {
     const next = cur[seg];
@@ -343,16 +412,24 @@ function ensureObjPath(root: Record<string, unknown>, segments: string[]): Recor
   return cur;
 }
 
-function getObjPath(root: Record<string, unknown>, segments: string[]): Record<string, unknown> | undefined {
+function getObjPath(
+  root: Record<string, unknown>,
+  segments: string[],
+): Record<string, unknown> | undefined {
   let cur: unknown = root;
   for (const seg of segments) {
     if (!cur || typeof cur !== "object" || Array.isArray(cur)) return undefined;
     cur = (cur as Record<string, unknown>)[seg];
   }
-  return cur && typeof cur === "object" && !Array.isArray(cur) ? (cur as Record<string, unknown>) : undefined;
+  return cur && typeof cur === "object" && !Array.isArray(cur)
+    ? (cur as Record<string, unknown>)
+    : undefined;
 }
 
-function resolveAriveCommand(entryScript?: string): { command: string; args: string[] } {
+function resolveAriveCommand(entryScript?: string): {
+  command: string;
+  args: string[];
+} {
   const script = entryScript ?? path.resolve(import.meta.dir, "..", "index.ts");
   return { command: "bun", args: ["run", script] };
 }
@@ -368,7 +445,10 @@ function detectTargets(rawHomes: HomePaths): AgentTarget[] {
   const agyIdeDir = path.join(geminiDir, "antigravity");
   const agyIdeFile = path.join(agyIdeDir, "mcp_config.json");
 
-  if (fs.existsSync(agyCfgFile) || (fs.existsSync(agyCfgDir) && !fs.existsSync(agyIdeDir))) {
+  if (
+    fs.existsSync(agyCfgFile) ||
+    (fs.existsSync(agyCfgDir) && !fs.existsSync(agyIdeDir))
+  ) {
     targets.push({
       id: "antigravity",
       name: "Antigravity",
@@ -400,15 +480,23 @@ function detectTargets(rawHomes: HomePaths): AgentTarget[] {
     id: "gemini-cli",
     name: "Gemini CLI",
     configPath: geminiCliCfg,
-    detected: fs.existsSync(geminiCliCfg) || fs.existsSync(path.join(geminiDir, "oauth_creds.json")),
+    detected:
+      fs.existsSync(geminiCliCfg) ||
+      fs.existsSync(path.join(geminiDir, "oauth_creds.json")),
     kind: { type: "json", jsonPath: ["mcpServers"], shape: "standard" },
   });
 
   // 2. Claude Code & Desktop
   const claudeCode = path.join(homes.userProfile, ".claude.json");
-  const claudeCodeNested = path.join(homes.userProfile, ".claude", ".claude.json");
+  const claudeCodeNested = path.join(
+    homes.userProfile,
+    ".claude",
+    ".claude.json",
+  );
   const claudeCodeTarget =
-    fs.existsSync(claudeCode) || !fs.existsSync(claudeCodeNested) ? claudeCode : claudeCodeNested;
+    fs.existsSync(claudeCode) || !fs.existsSync(claudeCodeNested)
+      ? claudeCode
+      : claudeCodeNested;
   targets.push({
     id: "claude-code",
     name: "Claude Code",
@@ -418,7 +506,10 @@ function detectTargets(rawHomes: HomePaths): AgentTarget[] {
   });
 
   const claudeDesktopDir = path.join(homes.appData, "Claude");
-  const claudeDesktop = path.join(claudeDesktopDir, "claude_desktop_config.json");
+  const claudeDesktop = path.join(
+    claudeDesktopDir,
+    "claude_desktop_config.json",
+  );
   targets.push({
     id: "claude-desktop",
     name: "Claude Desktop",
@@ -484,7 +575,10 @@ function detectTargets(rawHomes: HomePaths): AgentTarget[] {
     id: "omp",
     name: "Oh-My-Pi (OMP)",
     configPath: ompCfg,
-    detected: fs.existsSync(ompCfg) || fs.existsSync(homes.ompAgentHome) || fs.existsSync(ompRoot),
+    detected:
+      fs.existsSync(ompCfg) ||
+      fs.existsSync(homes.ompAgentHome) ||
+      fs.existsSync(ompRoot),
     kind: { type: "json", jsonPath: ["mcpServers"], shape: "standard" },
   });
 
@@ -504,15 +598,22 @@ function detectTargets(rawHomes: HomePaths): AgentTarget[] {
     id: "omo",
     name: "Oh-My-OpenCode",
     configPath: omoMcpCfg,
-    detected: fs.existsSync(omoMcpCfg) || fs.existsSync(omoAgentDir) || fs.existsSync(homes.omoHome),
+    detected:
+      fs.existsSync(omoMcpCfg) ||
+      fs.existsSync(omoAgentDir) ||
+      fs.existsSync(homes.omoHome),
     kind: { type: "json", jsonPath: ["mcpServers"], shape: "typedStdio" },
   });
 
   const opencodeDir = path.join(homes.xdgConfig, "opencode");
   const opencodeJsonc = path.join(opencodeDir, "opencode.jsonc");
   const opencodeJson = path.join(opencodeDir, "opencode.json");
-  const opencodeCfg = fs.existsSync(opencodeJsonc) ? opencodeJsonc : opencodeJson;
-  const opencodeRoot = fs.existsSync(opencodeCfg) ? parseJsonOrEmptySafe(opencodeCfg) : {};
+  const opencodeCfg = fs.existsSync(opencodeJsonc)
+    ? opencodeJsonc
+    : opencodeJson;
+  const opencodeRoot = fs.existsSync(opencodeCfg)
+    ? parseJsonOrEmptySafe(opencodeCfg)
+    : {};
   const opencodeMcpObj = getObjPath(opencodeRoot, ["mcp"]);
   const useOpenCodeNative =
     !opencodeMcpObj ||
@@ -560,10 +661,14 @@ function detectTargets(rawHomes: HomePaths): AgentTarget[] {
     ["DSH TUI", "tui"],
     ["DSH Headless", "headless"],
   ];
-  const anyDshCfg = dshSpecs.some(([, prof]) => fs.existsSync(path.join(dshProfiles, prof, "cordis.patch.yml")));
+  const anyDshCfg = dshSpecs.some(([, prof]) =>
+    fs.existsSync(path.join(dshProfiles, prof, "cordis.patch.yml")),
+  );
   for (const [label, prof] of dshSpecs) {
     const cfg = path.join(dshProfiles, prof, "cordis.patch.yml");
-    const detected = fs.existsSync(cfg) || (prof === "web" && fs.existsSync(dshDir) && !anyDshCfg);
+    const detected =
+      fs.existsSync(cfg) ||
+      (prof === "web" && fs.existsSync(dshDir) && !anyDshCfg);
     if (fs.existsSync(cfg) || prof === "web") {
       targets.push({
         id: "dsh",
@@ -582,7 +687,12 @@ function detectTargets(rawHomes: HomePaths): AgentTarget[] {
     name: "Muse",
     configPath: museCfg,
     detected: fs.existsSync(museCfg) || fs.existsSync(museDir),
-    kind: { type: "json", jsonPath: ["mcpServers"], shape: "typedStdio", schemaVersion: 1 },
+    kind: {
+      type: "json",
+      jsonPath: ["mcpServers"],
+      shape: "typedStdio",
+      schemaVersion: 1,
+    },
   });
 
   // 9. GitHub Copilot CLI & VS Code
@@ -599,7 +709,13 @@ function detectTargets(rawHomes: HomePaths): AgentTarget[] {
     process.platform === "win32"
       ? path.join(homes.appData, "Code", "User")
       : process.platform === "darwin"
-        ? path.join(homes.userProfile, "Library", "Application Support", "Code", "User")
+        ? path.join(
+            homes.userProfile,
+            "Library",
+            "Application Support",
+            "Code",
+            "User",
+          )
         : path.join(homes.xdgConfig, "Code", "User");
   const vscodeMcp = path.join(vscodeUserDir, "mcp.json");
   targets.push({
@@ -611,7 +727,12 @@ function detectTargets(rawHomes: HomePaths): AgentTarget[] {
   });
 
   // 10. Cline CLI / VS Code Extension & Roo Code
-  const clineCliCfg = path.join(homes.clineDir, "data", "settings", "cline_mcp_settings.json");
+  const clineCliCfg = path.join(
+    homes.clineDir,
+    "data",
+    "settings",
+    "cline_mcp_settings.json",
+  );
   targets.push({
     id: "cline-cli",
     name: "Cline CLI",
@@ -620,16 +741,28 @@ function detectTargets(rawHomes: HomePaths): AgentTarget[] {
     kind: { type: "json", jsonPath: ["mcpServers"], shape: "cline" },
   });
 
-  const clineExtCfg = path.join(vscodeUserDir, "globalStorage", "saoudrizwan.claude-dev", "settings", "cline_mcp_settings.json");
+  const clineExtCfg = path.join(
+    vscodeUserDir,
+    "globalStorage",
+    "saoudrizwan.claude-dev",
+    "settings",
+    "cline_mcp_settings.json",
+  );
   targets.push({
     id: "cline",
     name: "Cline VSCode",
     configPath: clineExtCfg,
-    detected: fs.existsSync(clineExtCfg) || fs.existsSync(path.dirname(clineExtCfg)),
+    detected:
+      fs.existsSync(clineExtCfg) || fs.existsSync(path.dirname(clineExtCfg)),
     kind: { type: "json", jsonPath: ["mcpServers"], shape: "cline" },
   });
 
-  const rooSettingsDir = path.join(vscodeUserDir, "globalStorage", "rooveterinaryinc.roo-cline", "settings");
+  const rooSettingsDir = path.join(
+    vscodeUserDir,
+    "globalStorage",
+    "rooveterinaryinc.roo-cline",
+    "settings",
+  );
   const rooCfg = fs.existsSync(path.join(rooSettingsDir, "mcp_settings.json"))
     ? path.join(rooSettingsDir, "mcp_settings.json")
     : path.join(rooSettingsDir, "cline_mcp_settings.json");
@@ -648,7 +781,9 @@ function detectTargets(rawHomes: HomePaths): AgentTarget[] {
     id: "factory-droid",
     name: "Factory Droid",
     configPath: factoryCfg,
-    detected: fs.existsSync(factoryCfg) || fs.existsSync(path.join(factoryDir, "settings.json")),
+    detected:
+      fs.existsSync(factoryCfg) ||
+      fs.existsSync(path.join(factoryDir, "settings.json")),
     kind: { type: "json", jsonPath: ["mcpServers"], shape: "typedStdio" },
   });
 
@@ -742,9 +877,13 @@ function parseJsonOrEmptySafe(filePath: string): Record<string, unknown> {
   }
 }
 
-function detectRuleTargets(rawHomes: HomePaths, targets: AgentTarget[]): RuleTarget[] {
+function detectRuleTargets(
+  rawHomes: HomePaths,
+  targets: AgentTarget[],
+): RuleTarget[] {
   const homes = resolvedHomes(rawHomes);
-  const isDetected = (id: string) => targets.some((t) => t.id === id && t.detected);
+  const isDetected = (id: string) =>
+    targets.some((t) => t.id === id && t.detected);
   const claudeDetected =
     fs.existsSync(path.join(homes.userProfile, ".claude.json")) ||
     fs.existsSync(path.join(homes.userProfile, ".claude"));
@@ -847,16 +986,24 @@ function detectRuleTargets(rawHomes: HomePaths, targets: AgentTarget[]): RuleTar
     },
     {
       type: "owned",
-      path: path.join(homes.copilotHome, "instructions", "arive.instructions.md"),
+      path: path.join(
+        homes.copilotHome,
+        "instructions",
+        "arive.instructions.md",
+      ),
       content: ARIVE_RULE_CONTENT,
       detected: isDetected("github-copilot-cli"),
     },
   ];
 }
 
-function detectHookTargets(rawHomes: HomePaths, targets: AgentTarget[]): HookTarget[] {
+function detectHookTargets(
+  rawHomes: HomePaths,
+  targets: AgentTarget[],
+): HookTarget[] {
   const homes = resolvedHomes(rawHomes);
-  const isDetected = (id: string) => targets.some((t) => t.id === id && t.detected);
+  const isDetected = (id: string) =>
+    targets.some((t) => t.id === id && t.detected);
   const claudeDetected =
     fs.existsSync(path.join(homes.userProfile, ".claude.json")) ||
     fs.existsSync(path.join(homes.userProfile, ".claude"));
@@ -954,45 +1101,68 @@ function upsertJsonServer(
   }
   const servers = ensureObjPath(root, jsonPath);
   const existing =
-    servers.arive && typeof servers.arive === "object" && !Array.isArray(servers.arive)
+    servers.arive &&
+    typeof servers.arive === "object" &&
+    !Array.isArray(servers.arive)
       ? { ...(servers.arive as Record<string, unknown>) }
       : {};
   if (shape === "standard") {
     existing.command = command;
     existing.args = args;
-    existing.env = { ...(existing.env as Record<string, unknown> | undefined), ...envVars };
+    existing.env = {
+      ...(existing.env as Record<string, unknown> | undefined),
+      ...envVars,
+    };
   } else if (shape === "typedStdio") {
     existing.type = "stdio";
     existing.command = command;
     existing.args = args;
-    existing.env = { ...(existing.env as Record<string, unknown> | undefined), ...envVars };
+    existing.env = {
+      ...(existing.env as Record<string, unknown> | undefined),
+      ...envVars,
+    };
     existing.enabled = true;
   } else if (shape === "copilot") {
     existing.type = "stdio";
     existing.command = command;
     existing.args = args;
-    existing.env = { ...(existing.env as Record<string, unknown> | undefined), ...envVars };
+    existing.env = {
+      ...(existing.env as Record<string, unknown> | undefined),
+      ...envVars,
+    };
     existing.tools = ["*"];
   } else if (shape === "vscodeStdio") {
     existing.type = "stdio";
     existing.command = command;
     existing.args = args;
-    existing.env = { ...(existing.env as Record<string, unknown> | undefined), ...envVars };
+    existing.env = {
+      ...(existing.env as Record<string, unknown> | undefined),
+      ...envVars,
+    };
   } else if (shape === "zedCustom") {
     existing.source = "custom";
     existing.command = command;
     existing.args = args;
-    existing.env = { ...(existing.env as Record<string, unknown> | undefined), ...envVars };
+    existing.env = {
+      ...(existing.env as Record<string, unknown> | undefined),
+      ...envVars,
+    };
   } else if (shape === "cline") {
     existing.command = command;
     existing.args = args;
-    existing.env = { ...(existing.env as Record<string, unknown> | undefined), ...envVars };
+    existing.env = {
+      ...(existing.env as Record<string, unknown> | undefined),
+      ...envVars,
+    };
     existing.disabled = false;
   } else if (shape === "kimi") {
     existing.transport = "stdio";
     existing.command = command;
     existing.args = args;
-    existing.env = { ...(existing.env as Record<string, unknown> | undefined), ...envVars };
+    existing.env = {
+      ...(existing.env as Record<string, unknown> | undefined),
+      ...envVars,
+    };
   } else {
     existing.type = "local";
     existing.command = [command, ...args];
@@ -1010,7 +1180,10 @@ function yamlSingleQuote(val: string): string {
   return `'${val.replace(/'/g, "''")}'`;
 }
 
-function findTopLevelYamlSection(lines: string[], section: string): {
+function findTopLevelYamlSection(
+  lines: string[],
+  section: string,
+): {
   headerIdx: number;
   endIdx: number;
   childIndent: number;
@@ -1061,21 +1234,28 @@ function upsertYamlMapEntry(
   entry: string,
   blockLines: string[],
 ): boolean {
-  const existing = fs.existsSync(filePath) ? stripBom(fs.readFileSync(filePath, "utf8")) : "";
+  const existing = fs.existsSync(filePath)
+    ? stripBom(fs.readFileSync(filePath, "utf8"))
+    : "";
   const lines = existing ? existing.split(/\r?\n/) : [];
   while (lines.length > 0 && !lines[lines.length - 1]!.trim()) lines.pop();
   const sec = findTopLevelYamlSection(lines, section);
   const indent = sec?.childIndent ?? 2;
   const pad = " ".repeat(indent);
   const subPad = " ".repeat(indent + 2);
-  const rendered = [`${pad}${entry}:`, ...blockLines.map((l) => `${subPad}${l}`)];
+  const rendered = [
+    `${pad}${entry}:`,
+    ...blockLines.map((l) => `${subPad}${l}`),
+  ];
 
   if (!sec) {
     if (lines.length > 0) lines.push("");
     lines.push(`${section}:`, ...rendered);
   } else {
     if (sec.inlineNonEmpty) {
-      throw new Error(`Unsupported inline YAML mapping under '${section}:' in ${filePath}`);
+      throw new Error(
+        `Unsupported inline YAML mapping under '${section}:' in ${filePath}`,
+      );
     }
     if (sec.inlineEmpty) {
       lines[sec.headerIdx] = `${section}:`;
@@ -1117,7 +1297,11 @@ function upsertYamlMapEntry(
   return backedUp;
 }
 
-function removeYamlMapEntry(filePath: string, section: string, entry: string): boolean {
+function removeYamlMapEntry(
+  filePath: string,
+  section: string,
+  entry: string,
+): boolean {
   if (!fs.existsSync(filePath)) return false;
   const raw = stripBom(fs.readFileSync(filePath, "utf8"));
   const lines = raw.split(/\r?\n/);
@@ -1217,7 +1401,9 @@ process.stdout.write(res.stdout || "{}");
 `;
   atomicWriteText(scriptPath, wrapper);
   const hookCmdLine = `${command} ${JSON.stringify(fwdScript)}`;
-  const existing = fs.existsSync(configPath) ? stripBom(fs.readFileSync(configPath, "utf8")) : "";
+  const existing = fs.existsSync(configPath)
+    ? stripBom(fs.readFileSync(configPath, "utf8"))
+    : "";
   const lines = existing ? existing.split(/\r?\n/) : [];
   while (lines.length > 0 && !lines[lines.length - 1]!.trim()) lines.pop();
 
@@ -1239,7 +1425,10 @@ process.stdout.write(res.stdout || "{}");
     if (nextSec) {
       if (nextSec.inlineEmpty) resultLines[nextSec.headerIdx] = "hooks:";
       const preIdx = resultLines.findIndex(
-        (l, idx) => idx > nextSec.headerIdx && idx < nextSec.endIdx && /^\s+pre_tool_call\s*:/.test(l),
+        (l, idx) =>
+          idx > nextSec.headerIdx &&
+          idx < nextSec.endIdx &&
+          /^\s+pre_tool_call\s*:/.test(l),
       );
       if (preIdx !== -1) {
         resultLines.splice(
@@ -1304,7 +1493,11 @@ function removeJsonServer(filePath: string, jsonPath: string[]): boolean {
   return true;
 }
 
-function stripMarkedBlock(content: string, start: string, end: string): { text: string; removed: boolean } {
+function stripMarkedBlock(
+  content: string,
+  start: string,
+  end: string,
+): { text: string; removed: boolean } {
   const lines = stripBom(content).split(/\r?\n/);
   const out: string[] = [];
   let inside = false;
@@ -1325,8 +1518,15 @@ function stripMarkedBlock(content: string, start: string, end: string): { text: 
   return { text: out.length ? `${out.join("\n")}\n` : "", removed };
 }
 
-function upsertMarkedBlock(filePath: string, start: string, end: string, body: string): boolean {
-  const existing = fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : "";
+function upsertMarkedBlock(
+  filePath: string,
+  start: string,
+  end: string,
+  body: string,
+): boolean {
+  const existing = fs.existsSync(filePath)
+    ? fs.readFileSync(filePath, "utf8")
+    : "";
   const backedUp = ensureBackup(filePath);
   const { text: base } = stripMarkedBlock(existing, start, end);
   const next = `${base ? `${base}\n` : ""}${start}\n${body.trimEnd()}\n${end}\n`;
@@ -1334,7 +1534,11 @@ function upsertMarkedBlock(filePath: string, start: string, end: string, body: s
   return backedUp;
 }
 
-function removeMarkedBlock(filePath: string, start: string, end: string): boolean {
+function removeMarkedBlock(
+  filePath: string,
+  start: string,
+  end: string,
+): boolean {
   if (!fs.existsSync(filePath)) return false;
   const existing = fs.readFileSync(filePath, "utf8");
   const { text, removed } = stripMarkedBlock(existing, start, end);
@@ -1348,8 +1552,15 @@ function removeMarkedBlock(filePath: string, start: string, end: string): boolea
   return true;
 }
 
-function upsertCodexToml(filePath: string, command: string, args: string[], envVars: Record<string, string>): boolean {
-  const existing = fs.existsSync(filePath) ? stripBom(fs.readFileSync(filePath, "utf8")) : "";
+function upsertCodexToml(
+  filePath: string,
+  command: string,
+  args: string[],
+  envVars: Record<string, string>,
+): boolean {
+  const existing = fs.existsSync(filePath)
+    ? stripBom(fs.readFileSync(filePath, "utf8"))
+    : "";
   const backedUp = ensureBackup(filePath);
   const lines = existing.split(/\r?\n/);
   const kept: string[] = [];
@@ -1411,18 +1622,31 @@ function isAriveHookItem(item: unknown): boolean {
   if (!item || typeof item !== "object") return false;
   const obj = item as Record<string, unknown>;
   const cmd = String(obj.command ?? "").toLowerCase();
-  const args = Array.isArray(obj.args) ? obj.args.map(String).join(" ").toLowerCase() : "";
+  const args = Array.isArray(obj.args)
+    ? obj.args.map(String).join(" ").toLowerCase()
+    : "";
   return cmd.includes("arive") || args.includes("arive");
 }
 
-function upsertJsonHook(filePath: string, kind: HookHost, command: string, scriptPath: string): boolean {
+function upsertJsonHook(
+  filePath: string,
+  kind: HookHost,
+  command: string,
+  scriptPath: string,
+): boolean {
   const root = parseJsonOrEmpty(filePath);
   if (kind === "antigravity") {
     root["arive-enforce"] = {
       PreToolUse: [
         {
           matcher: "run_command|grep_search",
-          hooks: [{ type: "command", command: hookCmd(kind, command, scriptPath), timeout: 5 }],
+          hooks: [
+            {
+              type: "command",
+              command: hookCmd(kind, command, scriptPath),
+              timeout: 5,
+            },
+          ],
         },
       ],
     };
@@ -1433,7 +1657,9 @@ function upsertJsonHook(filePath: string, kind: HookHost, command: string, scrip
 
   if (kind === "gemini-cli") {
     const parent = ensureObjPath(root, ["hooks"]);
-    const preArr = Array.isArray(parent.BeforeTool) ? (parent.BeforeTool as unknown[]) : [];
+    const preArr = Array.isArray(parent.BeforeTool)
+      ? (parent.BeforeTool as unknown[])
+      : [];
     const filtered = preArr.filter((entry) => {
       if (!entry || typeof entry !== "object") return true;
       const hooks = (entry as Record<string, unknown>).hooks;
@@ -1462,7 +1688,9 @@ function upsertJsonHook(filePath: string, kind: HookHost, command: string, scrip
     hooksObj.enabled = true;
   }
   const parent = ensureObjPath(root, parentPath);
-  const preArr = Array.isArray(parent.PreToolUse) ? (parent.PreToolUse as unknown[]) : [];
+  const preArr = Array.isArray(parent.PreToolUse)
+    ? (parent.PreToolUse as unknown[])
+    : [];
   const filtered = preArr.filter((entry) => {
     if (!entry || typeof entry !== "object") return true;
     const hooks = (entry as Record<string, unknown>).hooks;
@@ -1472,8 +1700,18 @@ function upsertJsonHook(filePath: string, kind: HookHost, command: string, scrip
     matcher: "Bash|Grep",
     hooks: [
       kind === "claude-code"
-        ? { type: "command", command: hookCmd(kind, command, scriptPath), timeout: 5 }
-        : { type: "process", command, args: ["run", scriptPath, "hook", "zcode"], timeoutMs: 5000, onError: "allow" },
+        ? {
+            type: "command",
+            command: hookCmd(kind, command, scriptPath),
+            timeout: 5,
+          }
+        : {
+            type: "process",
+            command,
+            args: ["run", scriptPath, "hook", "zcode"],
+            timeoutMs: 5000,
+            onError: "allow",
+          },
     ],
   });
   parent.PreToolUse = filtered;
@@ -1507,9 +1745,14 @@ function removeJsonHook(filePath: string, kind: HookHost): boolean {
     atomicWriteText(filePath, `${JSON.stringify(root, null, 2)}\n`);
     return true;
   }
-  const parent = getObjPath(root, kind === "claude-code" ? ["hooks"] : ["hooks", "events"]);
+  const parent = getObjPath(
+    root,
+    kind === "claude-code" ? ["hooks"] : ["hooks", "events"],
+  );
   if (!parent || !Array.isArray(parent.PreToolUse)) return false;
-  const preArr = Array.isArray(parent.PreToolUse) ? (parent.PreToolUse as unknown[]) : [];
+  const preArr = Array.isArray(parent.PreToolUse)
+    ? (parent.PreToolUse as unknown[])
+    : [];
   const before = preArr.length;
   const nextArr = preArr.filter((entry) => {
     if (!entry || typeof entry !== "object") return true;
@@ -1523,7 +1766,10 @@ function removeJsonHook(filePath: string, kind: HookHost): boolean {
   return true;
 }
 
-export function evaluatePreToolUseHook(host: HookHost, stdinJson: string): string {
+export function evaluatePreToolUseHook(
+  host: HookHost,
+  stdinJson: string,
+): string {
   const disabled = (process.env.ARIVE_DISABLE_HOOK ?? "").trim();
   const allow = host === "antigravity" ? '{"decision":"ask"}' : "{}";
   if (disabled && disabled !== "0") return allow;
@@ -1550,10 +1796,15 @@ export function evaluatePreToolUseHook(host: HookHost, stdinJson: string): strin
     isDaemon = args.IsDaemon === true;
   } else {
     toolName = String(val.tool_name ?? val.toolName ?? "");
-    const args = ((val.tool_input ?? val.toolInput) as Record<string, unknown> | undefined) ?? {};
+    const args =
+      ((val.tool_input ?? val.toolInput) as
+        Record<string, unknown> | undefined) ?? {};
     cmd = String(args.command ?? args.cmd ?? "");
     pattern = String(args.pattern ?? args.query ?? "");
-    isDaemon = args.run_in_background === true || args.runInBackground === true || args.background === true;
+    isDaemon =
+      args.run_in_background === true ||
+      args.runInBackground === true ||
+      args.background === true;
   }
 
   const lowTool = toolName.toLowerCase();
@@ -1655,15 +1906,30 @@ export function runInstall(opts: {
         backedUp = upsertCodexToml(t.configPath, command, args, envVars);
       } else if (t.kind.type === "dshYaml") {
         const inner = `- insert:\n    - id: mcp-arive\n      name: '@deepseek-ai/dsh-mcp-client'\n      config:\n        serverName: arive\n        transport: stdio\n        command: '${command}'\n        args:\n${args.map((a) => `          - '${a.replace(/'/g, "''")}'`).join("\n")}`;
-        backedUp = upsertMarkedBlock(t.configPath, DSH_MCP_START, DSH_MCP_END, inner);
+        backedUp = upsertMarkedBlock(
+          t.configPath,
+          DSH_MCP_START,
+          DSH_MCP_END,
+          inner,
+        );
       } else if (t.kind.type === "yamlMap") {
-        backedUp = upsertYamlServersBlock(t.configPath, t.kind.section, command, args, envVars);
+        backedUp = upsertYamlServersBlock(
+          t.configPath,
+          t.kind.section,
+          command,
+          args,
+          envVars,
+        );
       } else if (t.kind.type === "gooseYaml") {
         backedUp = upsertGooseExtension(t.configPath, command, args, envVars);
       }
-      lines.push(`  ✔ ${t.name.padEnd(15)} updated ${t.configPath}${backedUp ? " (backup saved)" : ""}`);
+      lines.push(
+        `  ✔ ${t.name.padEnd(15)} updated ${t.configPath}${backedUp ? " (backup saved)" : ""}`,
+      );
     } catch (err) {
-      lines.push(`  ✗ ${t.name.padEnd(15)} failed ${t.configPath}: ${(err as Error).message}`);
+      lines.push(
+        `  ✗ ${t.name.padEnd(15)} failed ${t.configPath}: ${(err as Error).message}`,
+      );
     }
   }
 
@@ -1689,7 +1955,8 @@ export function runInstall(opts: {
     }
 
     if (!opts.noHooks) {
-      const scriptPath = opts.entryScript ?? path.resolve(import.meta.dir, "..", "index.ts");
+      const scriptPath =
+        opts.entryScript ?? path.resolve(import.meta.dir, "..", "index.ts");
       lines.push("", "Enforcement Hooks:");
       for (const h of detectHookTargets(homes, targets)) {
         if (!h.detected) continue;
@@ -1708,7 +1975,10 @@ export function runInstall(opts: {
             const bak = upsertJsonHook(h.path, h.kind, command, scriptPath);
             lines.push(`  ✔ updated ${h.path}${bak ? " (backup saved)" : ""}`);
           } else if (h.type === "dshGuard") {
-            const guardPath = path.join(path.dirname(h.cordisPath), "arive-guard.mjs");
+            const guardPath = path.join(
+              path.dirname(h.cordisPath),
+              "arive-guard.mjs",
+            );
             atomicWriteText(guardPath, DSH_GUARD_JS);
             upsertMarkedBlock(
               h.cordisPath,
@@ -1718,10 +1988,20 @@ export function runInstall(opts: {
             );
             lines.push(`  ✔ wrote ${guardPath} and updated ${h.cordisPath}`);
           } else if (h.type === "hermesHook") {
-            const bak = upsertHermesHook(h.configPath, h.scriptPath, command, scriptPath);
-            lines.push(`  ✔ wrote ${h.scriptPath} and updated ${h.configPath}${bak ? " (backup saved)" : ""}`);
+            const bak = upsertHermesHook(
+              h.configPath,
+              h.scriptPath,
+              command,
+              scriptPath,
+            );
+            lines.push(
+              `  ✔ wrote ${h.scriptPath} and updated ${h.configPath}${bak ? " (backup saved)" : ""}`,
+            );
           } else if (h.type === "managed") {
-            if (!fs.existsSync(h.path) || fs.readFileSync(h.path, "utf8").startsWith(h.marker)) {
+            if (
+              !fs.existsSync(h.path) ||
+              fs.readFileSync(h.path, "utf8").startsWith(h.marker)
+            ) {
               atomicWriteText(h.path, h.content);
               lines.push(`  ✔ wrote ${h.path}`);
             } else {
@@ -1744,12 +2024,16 @@ export function runInstall(opts: {
   return lines.join("\n");
 }
 
-export function runUninstall(opts: { dryRun?: boolean; homes?: HomePaths } = {}): string {
+export function runUninstall(
+  opts: { dryRun?: boolean; homes?: HomePaths } = {},
+): string {
   const homes = opts.homes ?? defaultHomePaths();
   const dryRun = opts.dryRun === true;
   const targets = detectTargets(homes);
   const lines: string[] = [
-    dryRun ? "arive uninstall (dry-run — no files modified)" : "arive uninstall",
+    dryRun
+      ? "arive uninstall (dry-run — no files modified)"
+      : "arive uninstall",
     "===============",
     "",
     "Agents:",
@@ -1761,17 +2045,25 @@ export function runUninstall(opts: { dryRun?: boolean; homes?: HomePaths } = {})
       continue;
     }
     if (dryRun) {
-      lines.push(`  ✔ ${t.name.padEnd(15)} would remove arive from ${t.configPath}`);
+      lines.push(
+        `  ✔ ${t.name.padEnd(15)} would remove arive from ${t.configPath}`,
+      );
       continue;
     }
     try {
       let removed = false;
-      if (t.kind.type === "json") removed = removeJsonServer(t.configPath, t.kind.jsonPath);
+      if (t.kind.type === "json")
+        removed = removeJsonServer(t.configPath, t.kind.jsonPath);
       else if (t.kind.type === "toml") removed = removeCodexToml(t.configPath);
-      else if (t.kind.type === "dshYaml") removed = removeMarkedBlock(t.configPath, DSH_MCP_START, DSH_MCP_END);
-      else if (t.kind.type === "yamlMap") removed = removeYamlMapEntry(t.configPath, t.kind.section, "arive");
-      else if (t.kind.type === "gooseYaml") removed = removeYamlMapEntry(t.configPath, "extensions", "arive");
-      lines.push(`  ${removed ? "✔ removed" : "- absent "} ${t.name.padEnd(15)} ${t.configPath}`);
+      else if (t.kind.type === "dshYaml")
+        removed = removeMarkedBlock(t.configPath, DSH_MCP_START, DSH_MCP_END);
+      else if (t.kind.type === "yamlMap")
+        removed = removeYamlMapEntry(t.configPath, t.kind.section, "arive");
+      else if (t.kind.type === "gooseYaml")
+        removed = removeYamlMapEntry(t.configPath, "extensions", "arive");
+      lines.push(
+        `  ${removed ? "✔ removed" : "- absent "} ${t.name.padEnd(15)} ${t.configPath}`,
+      );
     } catch (err) {
       lines.push(`  ✗ ${t.name.padEnd(15)} failed: ${(err as Error).message}`);
     }
@@ -1796,17 +2088,27 @@ export function runUninstall(opts: { dryRun?: boolean; homes?: HomePaths } = {})
   for (const h of detectHookTargets(homes, targets)) {
     if (h.type === "json" && fs.existsSync(h.path)) {
       if (dryRun) lines.push(`  ✔ would clean ${h.path}`);
-      else if (removeJsonHook(h.path, h.kind)) lines.push(`  ✔ removed hook from ${h.path}`);
+      else if (removeJsonHook(h.path, h.kind))
+        lines.push(`  ✔ removed hook from ${h.path}`);
     } else if (h.type === "dshGuard") {
-      const guardPath = path.join(path.dirname(h.cordisPath), "arive-guard.mjs");
+      const guardPath = path.join(
+        path.dirname(h.cordisPath),
+        "arive-guard.mjs",
+      );
       if (dryRun) lines.push(`  ✔ would remove ${guardPath}`);
       else {
         removeMarkedBlock(h.cordisPath, DSH_HOOK_START, DSH_HOOK_END);
         if (fs.existsSync(guardPath)) fs.rmSync(guardPath, { force: true });
         lines.push(`  ✔ cleaned ${h.cordisPath}`);
       }
-    } else if (h.type === "hermesHook" && (fs.existsSync(h.scriptPath) || fs.existsSync(h.configPath))) {
-      if (dryRun) lines.push(`  ✔ would remove ${h.scriptPath} and hook from ${h.configPath}`);
+    } else if (
+      h.type === "hermesHook" &&
+      (fs.existsSync(h.scriptPath) || fs.existsSync(h.configPath))
+    ) {
+      if (dryRun)
+        lines.push(
+          `  ✔ would remove ${h.scriptPath} and hook from ${h.configPath}`,
+        );
       else if (removeHermesHook(h.configPath, h.scriptPath)) {
         lines.push(`  ✔ removed ${h.scriptPath} and cleaned ${h.configPath}`);
       }

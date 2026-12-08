@@ -29,7 +29,8 @@ export class LspClient {
   serverCapabilities: { [key: string]: unknown } = {};
 
   constructor(command: string, args: string[], cwd: string) {
-    const needsShell = process.platform === "win32" && /\.(cmd|bat)$/i.test(command);
+    const needsShell =
+      process.platform === "win32" && /\.(cmd|bat)$/i.test(command);
     this.proc = spawn(command, args, {
       cwd,
       stdio: ["pipe", "pipe", "pipe"],
@@ -69,7 +70,9 @@ export class LspClient {
 
   private write(payload: string): void {
     if (!this.proc.stdin) throw new Error("language server stdin unavailable");
-    this.proc.stdin.write(`Content-Length: ${Buffer.byteLength(payload)}\r\n\r\n${payload}`);
+    this.proc.stdin.write(
+      `Content-Length: ${Buffer.byteLength(payload)}\r\n\r\n${payload}`,
+    );
   }
 
   private onData(chunk: Buffer): void {
@@ -98,7 +101,8 @@ export class LspClient {
 
   private handle(msg: RpcMessage): void {
     if (msg.method && msg.id !== undefined) {
-      const result = msg.method === "workspace/applyEdit" ? { applied: false } : null;
+      const result =
+        msg.method === "workspace/applyEdit" ? { applied: false } : null;
       this.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result }));
       return;
     }
@@ -107,12 +111,18 @@ export class LspClient {
       if (!entry) return;
       this.pending.delete(msg.id);
       clearTimeout(entry.timer);
-      if (msg.error) entry.reject(new Error(`LSP error ${msg.error.code}: ${msg.error.message}`));
+      if (msg.error)
+        entry.reject(
+          new Error(`LSP error ${msg.error.code}: ${msg.error.message}`),
+        );
       else entry.resolve(msg.result);
       return;
     }
     if (msg.method === "textDocument/publishDiagnostics") {
-      const params = msg.params as { uri?: string; diagnostics?: LspDiagnostic[] };
+      const params = msg.params as {
+        uri?: string;
+        diagnostics?: LspDiagnostic[];
+      };
       if (params.uri) {
         this.diagnosticsByUri.set(params.uri, params.diagnostics ?? []);
         this.diagnosticReceived.add(params.uri);
@@ -120,15 +130,26 @@ export class LspClient {
     }
   }
 
-  request<T = unknown>(method: string, params?: unknown, timeoutMs = 30000): Promise<T> {
-    if (!this.isAlive()) return Promise.reject(new Error("language server is not running"));
+  request<T = unknown>(
+    method: string,
+    params?: unknown,
+    timeoutMs = 30000,
+  ): Promise<T> {
+    if (!this.isAlive())
+      return Promise.reject(new Error("language server is not running"));
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error(`LSP request timed out after ${timeoutMs}ms: ${method}`));
+        reject(
+          new Error(`LSP request timed out after ${timeoutMs}ms: ${method}`),
+        );
       }, timeoutMs);
-      this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject, timer });
+      this.pending.set(id, {
+        resolve: resolve as (v: unknown) => void,
+        reject,
+        timer,
+      });
       try {
         this.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
       } catch (err) {

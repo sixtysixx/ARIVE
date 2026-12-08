@@ -38,6 +38,7 @@ Fix: <one line>
 ```
 
 ## Rules
+
 - Read only. No edits.
 - Use ARIVE tools first.
 - Skip independent booleans.

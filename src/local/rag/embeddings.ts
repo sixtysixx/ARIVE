@@ -19,7 +19,9 @@ function trimUrl(url: string): string {
 /** Normalizes one vector in place and returns it as a Float32Array. */
 function normalizeVector(vector: number[], providerId: string): Float32Array {
   if (vector.length === 0) {
-    throw new Error(`Embeddings provider "${providerId}" returned an empty vector`);
+    throw new Error(
+      `Embeddings provider "${providerId}" returned an empty vector`,
+    );
   }
   let sum = 0;
   for (const value of vector) sum += value * value;

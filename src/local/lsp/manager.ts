@@ -126,12 +126,11 @@ function hasMarker(dir: string, marker: string): boolean {
 }
 
 export function projectRootFor(filePath: string, language?: string): string {
-  const markers = language
-    ? (LANGUAGE_SPECS[language]?.rootMarkers ?? [])
-    : [];
-  let dir = fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()
-    ? path.resolve(filePath)
-    : path.dirname(path.resolve(filePath));
+  const markers = language ? (LANGUAGE_SPECS[language]?.rootMarkers ?? []) : [];
+  let dir =
+    fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()
+      ? path.resolve(filePath)
+      : path.dirname(path.resolve(filePath));
   const fallback = dir;
   for (;;) {
     for (const marker of markers) {
@@ -177,14 +176,20 @@ export class LspManager {
     if (existing) this.sessions.delete(key);
     const pending = this.starting.get(key);
     if (pending) return pending;
-    const promise = this.start(language, path.resolve(root), key).finally(() => {
-      this.starting.delete(key);
-    });
+    const promise = this.start(language, path.resolve(root), key).finally(
+      () => {
+        this.starting.delete(key);
+      },
+    );
     this.starting.set(key, promise);
     return promise;
   }
 
-  private async start(language: string, root: string, key: string): Promise<LspSession> {
+  private async start(
+    language: string,
+    root: string,
+    key: string,
+  ): Promise<LspSession> {
     const spec = serverSpecFor(language);
     if (!spec) {
       throw new Error(
@@ -263,7 +268,12 @@ export class LspManager {
       // tell the server about it instead of silently leaving stale state.
       const spec = LANGUAGE_SPECS[session.language];
       session.client.notify("textDocument/didOpen", {
-        textDocument: { uri, languageId: spec?.languageId ?? session.language, version: 1, text },
+        textDocument: {
+          uri,
+          languageId: spec?.languageId ?? session.language,
+          version: 1,
+          text,
+        },
       });
       session.opened.set(uri, { version: 1, text });
       return;

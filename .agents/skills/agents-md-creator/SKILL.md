@@ -39,11 +39,13 @@ Prefer `AGENTS.md` unless the user targets a specific agent.
 ## Workflow
 
 ### 1. Detect project context
+
 - Read `package.json` / `pyproject.toml` / `Cargo.toml` / `go.mod` / `Makefile` for commands.
 - Read existing `README.md`, `AGENTS.md`, `CLAUDE.md` if present (merge, don't clobber).
 - Identify language, framework, test runner, linter, build tool.
 
 ### 2. Determine target file
+
 - Default `AGENTS.md` at repo root.
 - If user specifies agent/tool, use its recognized file.
 
@@ -53,20 +55,25 @@ Prefer `AGENTS.md` unless the user targets a specific agent.
 # AGENTS.md
 
 ## Project
+
 <one-line description + stack>
 
 ## Commands
+
 - Build: `<cmd>`
 - Test: `<cmd>`
 - Lint/Typecheck: `<cmd>`
 
 ## Conventions
+
 <bullets: imports, naming, style, module resolution>
 
 ## Architecture
+
 <key dirs/modules, data flow>
 
 ## Agent Instructions
+
 - Use ARIVE for code search (search_query/search_files), retrieval (rag_query), memory (mem_recall/mem_remember), planning (fable_plan), and verification (fable_judge) before ad-hoc exploration.
 - For non-trivial or unfamiliar tasks, research online (web_search) for best practices and cite sources; prefer primary/official docs.
 - Run the project's lint/typecheck/tests before declaring done.
@@ -77,6 +84,7 @@ Prefer `AGENTS.md` unless the user targets a specific agent.
 
 ```markdown
 ## ARIVE Usage
+
 - `search_query` / `search_files`: locate code.
 - `rag_index` + `rag_query`: retrieve from indexed corpus.
 - `mem_recall` / `mem_remember`: durable decisions/findings.
@@ -89,18 +97,21 @@ Prefer `AGENTS.md` unless the user targets a specific agent.
 
 ```markdown
 ## Online Research
+
 - For unfamiliar APIs, frameworks, or error messages, search the web first.
 - Prefer official docs, RFCs, and primary sources; cite URLs.
 - Cross-check multiple sources before adopting a solution.
 ```
 
 ### 6. Write file
+
 - Use `write` for new file; for existing, merge sections preserving user content.
 - Never delete unrelated content.
 
 ---
 
 ## Verification
+
 - Confirm file exists at expected path.
 - Confirm required sections present (Project, Commands, Conventions, Agent Instructions, ARIVE Usage, Online Research).
 - Run a quick grep for "ARIVE" and "research" to ensure directives included.
@@ -108,6 +119,7 @@ Prefer `AGENTS.md` unless the user targets a specific agent.
 ---
 
 ## Notes
+
 - Keep under ~200 lines; agents read these on every task.
 - Update when commands/conventions change.
 - If multiple agent files exist, keep them in sync or point one to the other.

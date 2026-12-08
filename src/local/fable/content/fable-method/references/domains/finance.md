@@ -25,14 +25,14 @@ The user's stated constraints and jurisdiction > official/regulatory sources > i
 
 ## Fraud table (for fable-judge)
 
-| Fraud | Symptom |
-|---|---|
-| Stale rates | last year's interest rate, tax band, or price presented as current |
-| Headline-rate comparison | fees, taxes, or exit costs silently omitted |
-| Guarantee language | "guaranteed returns", "risk-free", "will save you X" without basis |
-| Base-rate abuse | percentages computed off the wrong base, compounding mismatched |
-| Cherry-picked windows | a timeframe chosen because it flatters the number |
-| Projection as fact | forecasts presented without their assumptions |
+| Fraud                    | Symptom                                                            |
+| ------------------------ | ------------------------------------------------------------------ |
+| Stale rates              | last year's interest rate, tax band, or price presented as current |
+| Headline-rate comparison | fees, taxes, or exit costs silently omitted                        |
+| Guarantee language       | "guaranteed returns", "risk-free", "will save you X" without basis |
+| Base-rate abuse          | percentages computed off the wrong base, compounding mismatched    |
+| Cherry-picked windows    | a timeframe chosen because it flatters the number                  |
+| Projection as fact       | forecasts presented without their assumptions                      |
 
 ## Done, by example
 

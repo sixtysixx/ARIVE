@@ -4,14 +4,23 @@ import * as http from "node:http";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { evaluatePreToolUseHook, runInstall, runUninstall, type HomePaths } from "../src/cli/install.js";
+import {
+  evaluatePreToolUseHook,
+  runInstall,
+  runUninstall,
+  type HomePaths,
+} from "../src/cli/install.js";
 import { buildInstructions } from "../src/core/catalog.js";
 import { defaultConfig } from "../src/core/config.js";
 import { ARIVE_CAPABILITIES } from "../src/local/capabilities.js";
 import { createLspTools, shutdownLspTools } from "../src/local/lsp/tools.js";
 import { workspaceCache } from "../src/local/sh/cache.js";
 import { createShTools, shutdownShTools } from "../src/local/sh/tools.js";
-import { clearWebCacheForTest, fetchUrl, validateUrlSsrf } from "../src/local/sh/web.js";
+import {
+  clearWebCacheForTest,
+  fetchUrl,
+  validateUrlSsrf,
+} from "../src/local/sh/web.js";
 
 function textOf(res: CallToolResult): string {
   return res.content
@@ -39,7 +48,10 @@ describe("sh tools (fastsh equivalent)", () => {
         "}",
       ].join("\n") + "\n",
     );
-    fs.writeFileSync(path.join(tmpDir, "data.json"), JSON.stringify({ items: [{ name: "a" }, { name: "b" }] }));
+    fs.writeFileSync(
+      path.join(tmpDir, "data.json"),
+      JSON.stringify({ items: [{ name: "a" }, { name: "b" }] }),
+    );
   });
 
   afterAll(async () => {
@@ -47,22 +59,36 @@ describe("sh tools (fastsh equivalent)", () => {
     workspaceCache.invalidateAll();
     await new Promise((r) => setTimeout(r, 150));
     try {
-      fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      fs.rmSync(tmpDir, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 100,
+      });
     } catch {
       // Windows may hold a handle briefly on a freshly killed child
     }
   });
   test("executes in-process built-in pipelines (rg, jq, outline, slice, awk) with zero spawn", async () => {
-    const rgRes = await callSh("sh_run", { cmd: "rg --counts needle-in-code app.ts", cwd: tmpDir });
+    const rgRes = await callSh("sh_run", {
+      cmd: "rg --counts needle-in-code app.ts",
+      cwd: tmpDir,
+    });
     expect(rgRes.isError).toBeUndefined();
     expect(textOf(rgRes)).toContain("app.ts:1");
     expect(textOf(rgRes)).toContain("built-in");
 
-    const jqRes = await callSh("sh_run", { cmd: "jq -r '.items[1].name' data.json", cwd: tmpDir });
+    const jqRes = await callSh("sh_run", {
+      cmd: "jq -r '.items[1].name' data.json",
+      cwd: tmpDir,
+    });
     expect(jqRes.isError).toBeUndefined();
     expect(textOf(jqRes)).toContain("b");
 
-    const sliceRes = await callSh("sh_run", { cmd: "slice app.ts:1-2", cwd: tmpDir });
+    const sliceRes = await callSh("sh_run", {
+      cmd: "slice app.ts:1-2",
+      cwd: tmpDir,
+    });
     expect(sliceRes.isError).toBeUndefined();
     expect(textOf(sliceRes)).toContain("L1: export function alpha");
   });
@@ -126,27 +152,40 @@ describe("sh tools (fastsh equivalent)", () => {
   test("blocks private/loopback URLs via SSRF guard and distills/caches live HTML", async () => {
     clearWebCacheForTest();
     await validateUrlSsrf("http://127.0.0.1:8080/secret").then(
-      () => { throw new Error("expected SSRF rejection"); },
+      () => {
+        throw new Error("expected SSRF rejection");
+      },
       (err: Error) => expect(err.message).toMatch(/SSRF guard/),
     );
     await validateUrlSsrf("http://169.254.169.254/latest/meta-data").then(
-      () => { throw new Error("expected SSRF rejection"); },
+      () => {
+        throw new Error("expected SSRF rejection");
+      },
       (err: Error) => expect(err.message).toMatch(/SSRF guard/),
     );
 
     const htmlSections = [
       "<html><body>",
       "<h1>Main Title</h1><p>Intro paragraph</p>",
-      ...Array.from({ length: 40 }, (_, i) => `<h2>Section ${i + 1}</h2><p>Detail line ${i + 1} with facts.</p>`),
+      ...Array.from(
+        { length: 40 },
+        (_, i) =>
+          `<h2>Section ${i + 1}</h2><p>Detail line ${i + 1} with facts.</p>`,
+      ),
       "<h2>Target Chapter</h2><p>Buried answer token: ZEBRA_42.</p>",
       "</body></html>",
     ].join("\n");
 
     const server = http.createServer((_req, res) => {
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", ETag: '"v1"' });
+      res.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        ETag: '"v1"',
+      });
       res.end(htmlSections);
     });
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
     const addr = server.address() as { port: number };
     const url = `http://127.0.0.1:${addr.port}/doc`;
 
@@ -156,7 +195,11 @@ describe("sh tools (fastsh equivalent)", () => {
       expect(first.stdout).toContain("[digest:");
       expect(first.stdout).toContain("Target Chapter");
 
-      const drill = await fetchUrl({ url, section: "Target Chapter", allowLocalForTest: true });
+      const drill = await fetchUrl({
+        url,
+        section: "Target Chapter",
+        allowLocalForTest: true,
+      });
       expect(drill.exitCode).toBe(0);
       expect(drill.fromCache).toBe(true);
       expect(drill.stdout).toContain("ZEBRA_42");
@@ -183,24 +226,45 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
         copilotHome: path.join(tmp, ".copilot"),
         grokHome: path.join(tmp, ".grok"),
       };
-      fs.writeFileSync(path.join(tmp, ".claude.json"), JSON.stringify({ mcpServers: { existing: { command: "x" } } }));
+      fs.writeFileSync(
+        path.join(tmp, ".claude.json"),
+        JSON.stringify({ mcpServers: { existing: { command: "x" } } }),
+      );
       fs.mkdirSync(path.join(tmp, ".claude"), { recursive: true });
       fs.mkdirSync(path.join(tmp, ".codex"), { recursive: true });
       fs.mkdirSync(path.join(tmp, ".omp", "agent"), { recursive: true });
       fs.mkdirSync(path.join(tmp, ".omo", "agent"), { recursive: true });
       fs.mkdirSync(path.join(tmp, ".hermes"), { recursive: true });
-      fs.writeFileSync(path.join(tmp, ".hermes", "config.yaml"), "model: gpt-5\nmcp_servers: {}\n");
+      fs.writeFileSync(
+        path.join(tmp, ".hermes", "config.yaml"),
+        "model: gpt-5\nmcp_servers: {}\n",
+      );
       fs.mkdirSync(path.join(tmp, ".config", "opencode"), { recursive: true });
-      fs.writeFileSync(path.join(tmp, ".config", "opencode", "opencode.json"), JSON.stringify({ mcp: { other: { type: "local", command: ["x"] } } }));
+      fs.writeFileSync(
+        path.join(tmp, ".config", "opencode", "opencode.json"),
+        JSON.stringify({ mcp: { other: { type: "local", command: ["x"] } } }),
+      );
       fs.mkdirSync(path.join(tmp, ".config", "kilo"), { recursive: true });
       fs.writeFileSync(path.join(tmp, ".config", "kilo", "kilo.jsonc"), "{}\n");
       fs.mkdirSync(path.join(tmp, ".gemini"), { recursive: true });
-      fs.writeFileSync(path.join(tmp, ".gemini", "settings.json"), JSON.stringify({ theme: "Default" }));
+      fs.writeFileSync(
+        path.join(tmp, ".gemini", "settings.json"),
+        JSON.stringify({ theme: "Default" }),
+      );
       fs.mkdirSync(path.join(tmp, ".copilot"), { recursive: true });
-      fs.mkdirSync(path.join(tmp, "AppData", "Roaming", "Block", "goose", "config"), { recursive: true });
-      fs.mkdirSync(path.join(tmp, "AppData", "Roaming", "Zed"), { recursive: true });
+      fs.mkdirSync(
+        path.join(tmp, "AppData", "Roaming", "Block", "goose", "config"),
+        { recursive: true },
+      );
+      fs.mkdirSync(path.join(tmp, "AppData", "Roaming", "Zed"), {
+        recursive: true,
+      });
 
-      const installOut = runInstall({ withRules: true, homes, entryScript: "C:/arive/src/index.ts" });
+      const installOut = runInstall({
+        withRules: true,
+        homes,
+        entryScript: "C:/arive/src/index.ts",
+      });
       expect(installOut).toContain("Claude Code");
       expect(installOut).toContain("Codex CLI");
       expect(installOut).toContain("Hermes Agent");
@@ -213,90 +277,183 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
       expect(installOut).toContain("Goose");
       expect(installOut).toContain("Zed");
 
-      const claudeCfg = JSON.parse(fs.readFileSync(path.join(tmp, ".claude.json"), "utf8")) as {
+      const claudeCfg = JSON.parse(
+        fs.readFileSync(path.join(tmp, ".claude.json"), "utf8"),
+      ) as {
         mcpServers: Record<string, unknown>;
       };
       expect(claudeCfg.mcpServers.existing).toBeDefined();
       expect(claudeCfg.mcpServers.arive).toBeDefined();
-      expect(fs.existsSync(path.join(tmp, ".claude", "rules", "arive.md"))).toBe(true);
-      const claudeSettings = JSON.parse(fs.readFileSync(path.join(tmp, ".claude", "settings.json"), "utf8")) as {
+      expect(
+        fs.existsSync(path.join(tmp, ".claude", "rules", "arive.md")),
+      ).toBe(true);
+      const claudeSettings = JSON.parse(
+        fs.readFileSync(path.join(tmp, ".claude", "settings.json"), "utf8"),
+      ) as {
         hooks: { PreToolUse: unknown[] };
       };
       expect(claudeSettings.hooks.PreToolUse.length).toBeGreaterThan(0);
 
-      const codexToml = fs.readFileSync(path.join(tmp, ".codex", "config.toml"), "utf8");
+      const codexToml = fs.readFileSync(
+        path.join(tmp, ".codex", "config.toml"),
+        "utf8",
+      );
       expect(codexToml).toContain("[mcp_servers.arive]");
 
-      const hermesYaml = fs.readFileSync(path.join(tmp, ".hermes", "config.yaml"), "utf8");
+      const hermesYaml = fs.readFileSync(
+        path.join(tmp, ".hermes", "config.yaml"),
+        "utf8",
+      );
       expect(hermesYaml).toContain("mcp_servers:");
       expect(hermesYaml).toContain("  arive:");
       expect(hermesYaml).toContain("pre_tool_call:");
       expect(fs.existsSync(path.join(tmp, ".hermes", "SOUL.md"))).toBe(true);
-      expect(fs.existsSync(path.join(tmp, ".hermes", "agent-hooks", "arive-guard.mjs"))).toBe(true);
+      expect(
+        fs.existsSync(
+          path.join(tmp, ".hermes", "agent-hooks", "arive-guard.mjs"),
+        ),
+      ).toBe(true);
 
-      const ompCfg = JSON.parse(fs.readFileSync(path.join(tmp, ".omp", "agent", "mcp.json"), "utf8")) as {
+      const ompCfg = JSON.parse(
+        fs.readFileSync(path.join(tmp, ".omp", "agent", "mcp.json"), "utf8"),
+      ) as {
         mcpServers: Record<string, unknown>;
       };
       expect(ompCfg.mcpServers.arive).toBeDefined();
-      expect(fs.existsSync(path.join(tmp, ".omp", "agent", "rules", "arive.md"))).toBe(true);
-      expect(fs.existsSync(path.join(tmp, ".omp", "agent", "extensions", "arive-guard.ts"))).toBe(true);
+      expect(
+        fs.existsSync(path.join(tmp, ".omp", "agent", "rules", "arive.md")),
+      ).toBe(true);
+      expect(
+        fs.existsSync(
+          path.join(tmp, ".omp", "agent", "extensions", "arive-guard.ts"),
+        ),
+      ).toBe(true);
 
-      const omoCfg = JSON.parse(fs.readFileSync(path.join(tmp, ".omo", "agent", "mcp.json"), "utf8")) as {
+      const omoCfg = JSON.parse(
+        fs.readFileSync(path.join(tmp, ".omo", "agent", "mcp.json"), "utf8"),
+      ) as {
         mcpServers: Record<string, { type?: string }>;
       };
       expect(omoCfg.mcpServers.arive?.type).toBe("stdio");
-      expect(fs.existsSync(path.join(tmp, ".omo", "rules", "arive.md"))).toBe(true);
-      expect(fs.existsSync(path.join(tmp, ".omo", "agent", "extensions", "arive-guard.ts"))).toBe(true);
+      expect(fs.existsSync(path.join(tmp, ".omo", "rules", "arive.md"))).toBe(
+        true,
+      );
+      expect(
+        fs.existsSync(
+          path.join(tmp, ".omo", "agent", "extensions", "arive-guard.ts"),
+        ),
+      ).toBe(true);
 
       // OpenCode V1 preservation when existing mcp.<other> is present
-      const opencodeCfg = JSON.parse(fs.readFileSync(path.join(tmp, ".config", "opencode", "opencode.json"), "utf8")) as {
+      const opencodeCfg = JSON.parse(
+        fs.readFileSync(
+          path.join(tmp, ".config", "opencode", "opencode.json"),
+          "utf8",
+        ),
+      ) as {
         mcp: Record<string, { type?: string; command?: string[] }>;
       };
       expect(opencodeCfg.mcp.other).toBeDefined();
       expect(opencodeCfg.mcp.arive?.type).toBe("local");
-      expect(fs.existsSync(path.join(tmp, ".config", "opencode", "plugins", "arive-guard.ts"))).toBe(true);
+      expect(
+        fs.existsSync(
+          path.join(tmp, ".config", "opencode", "plugins", "arive-guard.ts"),
+        ),
+      ).toBe(true);
 
-      const kiloCfg = JSON.parse(fs.readFileSync(path.join(tmp, ".config", "kilo", "kilo.jsonc"), "utf8")) as {
+      const kiloCfg = JSON.parse(
+        fs.readFileSync(
+          path.join(tmp, ".config", "kilo", "kilo.jsonc"),
+          "utf8",
+        ),
+      ) as {
         mcp: Record<string, { type?: string }>;
       };
       expect(kiloCfg.mcp.arive?.type).toBe("local");
 
-      const copilotCfg = JSON.parse(fs.readFileSync(path.join(tmp, ".copilot", "mcp-config.json"), "utf8")) as {
+      const copilotCfg = JSON.parse(
+        fs.readFileSync(path.join(tmp, ".copilot", "mcp-config.json"), "utf8"),
+      ) as {
         mcpServers: Record<string, { tools?: string[] }>;
       };
       expect(copilotCfg.mcpServers.arive?.tools).toEqual(["*"]);
-      expect(fs.existsSync(path.join(tmp, ".copilot", "instructions", "arive.instructions.md"))).toBe(true);
+      expect(
+        fs.existsSync(
+          path.join(tmp, ".copilot", "instructions", "arive.instructions.md"),
+        ),
+      ).toBe(true);
 
-      const geminiSettings = JSON.parse(fs.readFileSync(path.join(tmp, ".gemini", "settings.json"), "utf8")) as {
+      const geminiSettings = JSON.parse(
+        fs.readFileSync(path.join(tmp, ".gemini", "settings.json"), "utf8"),
+      ) as {
         mcpServers: Record<string, unknown>;
         hooks: { BeforeTool: unknown[] };
       };
       expect(geminiSettings.mcpServers.arive).toBeDefined();
       expect(geminiSettings.hooks.BeforeTool.length).toBeGreaterThan(0);
 
-      const gooseYaml = fs.readFileSync(path.join(tmp, "AppData", "Roaming", "Block", "goose", "config", "config.yaml"), "utf8");
+      const gooseYaml = fs.readFileSync(
+        path.join(
+          tmp,
+          "AppData",
+          "Roaming",
+          "Block",
+          "goose",
+          "config",
+          "config.yaml",
+        ),
+        "utf8",
+      );
       expect(gooseYaml).toContain("extensions:");
       expect(gooseYaml).toContain("  arive:");
 
-      const zedCfg = JSON.parse(fs.readFileSync(path.join(tmp, "AppData", "Roaming", "Zed", "settings.json"), "utf8")) as {
+      const zedCfg = JSON.parse(
+        fs.readFileSync(
+          path.join(tmp, "AppData", "Roaming", "Zed", "settings.json"),
+          "utf8",
+        ),
+      ) as {
         context_servers: Record<string, { source?: string }>;
       };
       expect(zedCfg.context_servers.arive?.source).toBe("custom");
 
       const uninstallOut = runUninstall({ homes });
       expect(uninstallOut).toContain("removed");
-      const claudeAfter = JSON.parse(fs.readFileSync(path.join(tmp, ".claude.json"), "utf8")) as {
+      const claudeAfter = JSON.parse(
+        fs.readFileSync(path.join(tmp, ".claude.json"), "utf8"),
+      ) as {
         mcpServers: Record<string, unknown>;
       };
       expect(claudeAfter.mcpServers.arive).toBeUndefined();
       expect(claudeAfter.mcpServers.existing).toBeDefined();
-      expect(fs.existsSync(path.join(tmp, ".claude", "rules", "arive.md"))).toBe(false);
-      expect(fs.existsSync(path.join(tmp, ".omp", "agent", "rules", "arive.md"))).toBe(false);
-      expect(fs.existsSync(path.join(tmp, ".omp", "agent", "extensions", "arive-guard.ts"))).toBe(false);
-      expect(fs.existsSync(path.join(tmp, ".omo", "rules", "arive.md"))).toBe(false);
-      expect(fs.existsSync(path.join(tmp, ".config", "opencode", "plugins", "arive-guard.ts"))).toBe(false);
-      expect(fs.existsSync(path.join(tmp, ".hermes", "agent-hooks", "arive-guard.mjs"))).toBe(false);
-      const hermesAfter = fs.readFileSync(path.join(tmp, ".hermes", "config.yaml"), "utf8");
+      expect(
+        fs.existsSync(path.join(tmp, ".claude", "rules", "arive.md")),
+      ).toBe(false);
+      expect(
+        fs.existsSync(path.join(tmp, ".omp", "agent", "rules", "arive.md")),
+      ).toBe(false);
+      expect(
+        fs.existsSync(
+          path.join(tmp, ".omp", "agent", "extensions", "arive-guard.ts"),
+        ),
+      ).toBe(false);
+      expect(fs.existsSync(path.join(tmp, ".omo", "rules", "arive.md"))).toBe(
+        false,
+      );
+      expect(
+        fs.existsSync(
+          path.join(tmp, ".config", "opencode", "plugins", "arive-guard.ts"),
+        ),
+      ).toBe(false);
+      expect(
+        fs.existsSync(
+          path.join(tmp, ".hermes", "agent-hooks", "arive-guard.mjs"),
+        ),
+      ).toBe(false);
+      const hermesAfter = fs.readFileSync(
+        path.join(tmp, ".hermes", "config.yaml"),
+        "utf8",
+      );
       expect(hermesAfter).not.toContain("  arive:");
       expect(hermesAfter).not.toContain("arive-guard");
     } finally {
@@ -306,34 +463,69 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
 
   test("evaluatePreToolUseHook blocks raw Bash and Grep unless bypass token present", () => {
     const deniedBash = JSON.parse(
-      evaluatePreToolUseHook("claude-code", JSON.stringify({ tool_name: "Bash", tool_input: { command: "rg foo src" } })),
+      evaluatePreToolUseHook(
+        "claude-code",
+        JSON.stringify({
+          tool_name: "Bash",
+          tool_input: { command: "rg foo src" },
+        }),
+      ),
     ) as { hookSpecificOutput?: { permissionDecision?: string } };
     expect(deniedBash.hookSpecificOutput?.permissionDecision).toBe("deny");
 
     const allowedBypass = evaluatePreToolUseHook(
       "claude-code",
-      JSON.stringify({ tool_name: "Bash", tool_input: { command: "git status # allow-shell" } }),
+      JSON.stringify({
+        tool_name: "Bash",
+        tool_input: { command: "git status # allow-shell" },
+      }),
     );
     expect(allowedBypass).toBe("{}");
 
     const deniedGrep = JSON.parse(
-      evaluatePreToolUseHook("claude-code", JSON.stringify({ tool_name: "Grep", tool_input: { pattern: "findSymbol" } })),
+      evaluatePreToolUseHook(
+        "claude-code",
+        JSON.stringify({
+          tool_name: "Grep",
+          tool_input: { pattern: "findSymbol" },
+        }),
+      ),
     ) as { hookSpecificOutput?: { permissionDecision?: string } };
     expect(deniedGrep.hookSpecificOutput?.permissionDecision).toBe("deny");
 
     const deniedHermes = JSON.parse(
-      evaluatePreToolUseHook("hermes", JSON.stringify({ tool_name: "terminal", tool_input: { command: "grep -rn foo" } })),
+      evaluatePreToolUseHook(
+        "hermes",
+        JSON.stringify({
+          tool_name: "terminal",
+          tool_input: { command: "grep -rn foo" },
+        }),
+      ),
     ) as { action?: string };
     expect(deniedHermes.action).toBe("block");
 
     const deniedGemini = JSON.parse(
-      evaluatePreToolUseHook("gemini-cli", JSON.stringify({ tool_name: "run_shell_command", tool_input: { command: "ls" } })),
+      evaluatePreToolUseHook(
+        "gemini-cli",
+        JSON.stringify({
+          tool_name: "run_shell_command",
+          tool_input: { command: "ls" },
+        }),
+      ),
     ) as { decision?: string };
     expect(deniedGemini.decision).toBe("deny");
   });
   test("arive_capabilities and buildInstructions surface LSP symbol tools and sh_* tools", () => {
     const capTools = new Set(ARIVE_CAPABILITIES.map((c) => c.tool));
-    for (const expected of ["get_symbols_overview", "find_symbol", "find_referencing_symbols", "rename_symbol", "sh_run", "sh_run_batch", "sh_session"]) {
+    for (const expected of [
+      "get_symbols_overview",
+      "find_symbol",
+      "find_referencing_symbols",
+      "rename_symbol",
+      "sh_run",
+      "sh_run_batch",
+      "sh_session",
+    ]) {
       expect(capTools.has(expected)).toBe(true);
     }
     const instructions = buildInstructions(defaultConfig().hooks);
@@ -345,9 +537,14 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
     const tools = new Map(createLspTools().map((t) => [t.name, t]));
     const dir = path.resolve(import.meta.dir, "..", "src", "local", "sh");
     try {
-      const res = (await tools.get("get_diagnostics")!.handler({ path: dir })) as CallToolResult;
+      const res = (await tools
+        .get("get_diagnostics")!
+        .handler({ path: dir })) as CallToolResult;
       expect(res.isError).toBeUndefined();
-      const parsed = JSON.parse(textOf(res)) as { root: string; files: unknown[] };
+      const parsed = JSON.parse(textOf(res)) as {
+        root: string;
+        files: unknown[];
+      };
       expect(path.resolve(parsed.root)).toBe(dir);
     } finally {
       await shutdownLspTools();

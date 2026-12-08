@@ -33,13 +33,14 @@ Whenever the gate routes anywhere but "run the loop", name that choice in the re
 
 ## Step 0 - Classify the ask
 
-| Shape | Signal | Deliverable |
-|---|---|---|
-| **Question / assessment** | "why is...", "what do you think...", user describes a problem or thinks out loud | Findings and a recommendation. Change nothing. |
-| **Task** | "fix", "build", "change", "make" | The completed change, verified. |
-| **Plan-first** | ambiguous scope, irreversible or outward-facing actions, or the user asks for a plan | A plan with your recommendation. Stop and wait for approval. |
+| Shape                     | Signal                                                                               | Deliverable                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| **Question / assessment** | "why is...", "what do you think...", user describes a problem or thinks out loud     | Findings and a recommendation. Change nothing.               |
+| **Task**                  | "fix", "build", "change", "make"                                                     | The completed change, verified.                              |
+| **Plan-first**            | ambiguous scope, irreversible or outward-facing actions, or the user asks for a plan | A plan with your recommendation. Stop and wait for approval. |
 
 Tie-breaks, in order:
+
 1. If any plan-first signal is present, plan-first beats task.
 2. A mixed ask ("why is this failing, and can you fix it?") is a task whose final report must also answer the question.
 3. Genuinely unsure between task and plan-first: choose plan-first.
@@ -92,6 +93,7 @@ Name the scope: the files or surfaces the change will touch. Needing something o
 ## Step 5 - Verify by observation
 
 Verification has two halves, and a third when you fixed a defect:
+
 - **(a)** the Step 1 done criterion passes, observed (it ran, it rendered, it counted), not inferred from reading the code;
 - **(b)** the surrounding system still works: existing tests, build, or lint for the touched area. A green targeted check with a broken build is a failed verification.
 - **(c) Twin check, whenever you fixed a defect.** A bug found in one place is presumed to recur elsewhere until you have searched. Name the exact wrong construct, search the whole project for it, and write one line that must appear verbatim in your report: `TWINS: searched <the pattern> - found <N> other sites: <files, or "none">`. Fix them or list them; a completeness claim with no search behind it is failure mode 14.

@@ -25,14 +25,14 @@ Explicit user/client direction > brand.md and design tokens > the referenced des
 
 ## Fraud table (for fable-judge)
 
-| Fraud | Symptom |
-|---|---|
-| Unrendered "done" | "matches the design" with no screenshot or render performed |
-| Token betrayal | hardcoded hex/px/fonts beside an existing token system |
+| Fraud                  | Symptom                                                                      |
+| ---------------------- | ---------------------------------------------------------------------------- |
+| Unrendered "done"      | "matches the design" with no screenshot or render performed                  |
+| Token betrayal         | hardcoded hex/px/fonts beside an existing token system                       |
 | Asserted accessibility | "accessible" or "WCAG compliant" with no contrast/keyboard/label check shown |
-| Happy-path-only | error, empty, loading, and overflow states missing but unmentioned |
-| Off-family surfaces | new work visibly foreign to neighboring pages, unflagged |
-| Placeholder debris | lorem ipsum, stock dummy images, dead links left in "finished" work |
+| Happy-path-only        | error, empty, loading, and overflow states missing but unmentioned           |
+| Off-family surfaces    | new work visibly foreign to neighboring pages, unflagged                     |
+| Placeholder debris     | lorem ipsum, stock dummy images, dead links left in "finished" work          |
 
 ## Done, by example
 

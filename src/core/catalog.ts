@@ -13,8 +13,16 @@ export interface NamespaceInfo {
 }
 
 export const NAMESPACE_INFO: Record<Namespace, NamespaceInfo> = {
-  think: { prefix: "think", summary: "sequential thinking", compressible: true },
-  mem: { prefix: "mem", summary: "spatial memory (SQLite)", compressible: true },
+  think: {
+    prefix: "think",
+    summary: "sequential thinking",
+    compressible: true,
+  },
+  mem: {
+    prefix: "mem",
+    summary: "spatial memory (SQLite)",
+    compressible: true,
+  },
   lsp: {
     prefix: "lsp",
     summary: "language-server diagnostics and speculation",
@@ -23,12 +31,14 @@ export const NAMESPACE_INFO: Record<Namespace, NamespaceInfo> = {
   dap: { prefix: "dap", summary: "debugger inspection", compressible: true },
   search: {
     prefix: "search",
-    summary: "ripgrep search and file listing (use symbol/RAG tools for identifiers and concepts)",
+    summary:
+      "ripgrep search and file listing (use symbol/RAG tools for identifiers and concepts)",
     compressible: true,
   },
   sh: {
     prefix: "sh",
-    summary: "fast cached POSIX runner, parallel DAG batches, background sessions, and structural web fetch",
+    summary:
+      "fast cached POSIX runner, parallel DAG batches, background sessions, and structural web fetch",
     compressible: false,
   },
   context: {
@@ -64,7 +74,10 @@ export function namespaceOfTool(name: string): Namespace | undefined {
 function guardSection(hooks: HooksConfig): string {
   if (!hooks.enabled || hooks.guards.length === 0) return "";
   const rules = hooks.guards
-    .map((rule) => `${rule.id} (${rule.scope}) — ${rule.description ?? rule.guidance}`)
+    .map(
+      (rule) =>
+        `${rule.id} (${rule.scope}) — ${rule.description ?? rule.guidance}`,
+    )
     .join("; ");
   return (
     `Guard rules are enforced before every tool call: a call matching a rule returns that rule's guidance instead of executing, so fix the arguments and retry. Rules: ${rules}. ` +
