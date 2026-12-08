@@ -553,30 +553,45 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
   }, 120_000);
 
   test("runUpdate supports dry-run, branch selection, and error propagation", async () => {
-    const dry = await runUpdate({ dryRun: true, channel: "beta" });
-    expect(dry).toContain("dry-run");
-    expect(dry).toContain("bun add -g --no-cache github:sixtysixx/ARIVE#beta");
+    const fakeRunner = async (cmd: string[]) => {
+      if (cmd[0] === "git" && cmd[1] === "ls-remote") {
+        return { exitCode: 0, stdout: "deadbeef1234567\trefs/heads/beta\n", stderr: "" };
+      }
+      return { exitCode: 0, stdout: "installed arive-mcp@3.3.0", stderr: "" };
+    };
 
-    const dryMaster = await runUpdate({ dryRun: true, channel: "master" });
-    expect(dryMaster).toContain("bun add -g --no-cache github:sixtysixx/ARIVE#master");
+    const dry = await runUpdate({ dryRun: true, channel: "beta", runner: fakeRunner });
+    expect(dry).toContain("dry-run");
+    expect(dry).toContain("bun add -g --no-cache github:sixtysixx/ARIVE#deadbeef1234567");
+
+    const dryMaster = await runUpdate({ dryRun: true, channel: "master", runner: fakeRunner });
+    expect(dryMaster).toContain("bun add -g --no-cache github:sixtysixx/ARIVE#deadbeef1234567");
+
     const calls: string[][] = [];
     const ok = await runUpdate({
       runner: async (cmd) => {
         calls.push(cmd);
+        if (cmd[0] === "git") return { exitCode: 1, stdout: "", stderr: "" };
         return { exitCode: 0, stdout: "installed arive-mcp@3.3.0", stderr: "" };
       },
     });
-    expect(calls).toEqual([["bun", "add", "-g", "--no-cache", "github:sixtysixx/ARIVE"]]);
+    expect(calls).toEqual([
+      ["git", "ls-remote", "https://github.com/sixtysixx/ARIVE.git", "HEAD"],
+      ["bun", "add", "-g", "--no-cache", "github:sixtysixx/ARIVE"],
+    ]);
     expect(ok).toContain("arive update");
     expect(ok).toContain("installed arive-mcp@3.3.0");
 
     await expect(
       runUpdate({
-        runner: async () => ({
-          exitCode: 1,
-          stdout: "",
-          stderr: "network error",
-        }),
+        runner: async (cmd) => {
+          if (cmd[0] === "git") return { exitCode: 1, stdout: "", stderr: "" };
+          return {
+            exitCode: 1,
+            stdout: "",
+            stderr: "network error",
+          };
+        },
       }),
     ).rejects.toThrow("arive update failed: network error");
   });

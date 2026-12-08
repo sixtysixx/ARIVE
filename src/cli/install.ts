@@ -2166,10 +2166,31 @@ async function defaultUpdateRunner(
   return { exitCode, stdout, stderr };
 }
 
+export async function resolveRemoteCommit(
+  target?: string,
+  runner: (
+    cmd: string[],
+  ) => Promise<{ exitCode: number; stdout: string; stderr: string }> = defaultUpdateRunner,
+): Promise<string | undefined> {
+  const ref = target ? `refs/heads/${target}` : "HEAD";
+  const res = await runner([
+    "git",
+    "ls-remote",
+    "https://github.com/sixtysixx/ARIVE.git",
+    ref,
+  ]);
+  if (res.exitCode !== 0) return undefined;
+  const sha = res.stdout.trim().split(/\s+/)[0];
+  return sha && /^[0-9a-f]{7,40}$/i.test(sha) ? sha : undefined;
+}
+
 export async function runUpdate(options: UpdateOptions = {}): Promise<string> {
   const target = options.branch ?? options.channel;
-  const pkgSpec = target
-    ? `github:sixtysixx/ARIVE#${target}`
+  const runner = options.runner ?? defaultUpdateRunner;
+  const resolvedSha = await resolveRemoteCommit(target, runner);
+  const ref = resolvedSha ?? target;
+  const pkgSpec = ref
+    ? `github:sixtysixx/ARIVE#${ref}`
     : "github:sixtysixx/ARIVE";
   const cmd = ["bun", "add", "-g", "--no-cache", pkgSpec];
 
@@ -2180,7 +2201,6 @@ export async function runUpdate(options: UpdateOptions = {}): Promise<string> {
     ].join("\n");
   }
 
-  const runner = options.runner ?? defaultUpdateRunner;
   const result = await runner(cmd);
   if (result.exitCode !== 0) {
     const detail = result.stderr.trim() || result.stdout.trim() || `exit code ${result.exitCode}`;
