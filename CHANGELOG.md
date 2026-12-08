@@ -6,6 +6,7 @@
 
 - **`sh_*` namespace (in-process).** Added `sh_run`, `sh_run_batch`, and `sh_session` for fast POSIX shell execution, DAG batching, persistent sessions, and SSRF-guarded cached web digest (`src/local/sh/*`).
 - **Multi-agent CLI installer and hooks.** Added `arive install`, `arive uninstall`, `arive hook`, and `arive doctor` in `src/cli/install.ts`, supporting Claude, Codex, Antigravity, Gemini CLI, Hermes, OMP, OMO, OpenCode, Kilo Code, Copilot CLI, VS Code, Cline, Roo Code, Factory Droid, Amp, Kiro, Goose, Zed, Grok, Muse, Junie, Kimi Code, Mastra Code, Pi, ZCode, and DSH.
+- **`arive update`.** Added `arive update [--master | --beta | --branch <name>] [--dry-run]` to update the global install via `bun add -g github:sixtysixx/ARIVE` (defaulting to the latest branch, with `master` or `beta` channel selection).
 - **Tests.** Added `tests/sh-and-install.test.ts`.
 
 ### Changed

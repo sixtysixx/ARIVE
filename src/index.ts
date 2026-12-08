@@ -39,6 +39,7 @@ import {
   runDoctor,
   runInstall,
   runUninstall,
+  runUpdate,
   type HookHost,
 } from "./cli/install.js";
 type CliAction =
@@ -53,6 +54,7 @@ type CliAction =
   | { kind: "uninstall"; dryRun: boolean }
   | { kind: "hook"; host: string }
   | { kind: "doctor" }
+  | { kind: "update"; dryRun: boolean; branch?: string }
   | { kind: "help" };
 
 function readArgs(argv: string[]): CliAction {
@@ -79,6 +81,18 @@ function readArgs(argv: string[]): CliAction {
   }
   if (first === "doctor") {
     return { kind: "doctor" };
+  }
+  if (first === "update") {
+    let dryRun = false;
+    let branch: string | undefined;
+    for (let i = 1; i < argv.length; i++) {
+      const a = argv[i];
+      if (a === "--dry-run") dryRun = true;
+      else if (a === "--master") branch = "master";
+      else if (a === "--beta") branch = "beta";
+      else if (a === "--branch" || a === "-b") branch = argv[++i];
+    }
+    return { kind: "update", dryRun, branch };
   }
   if (first === "--help" || first === "-h" || first === "help") {
     return { kind: "help" };
@@ -144,6 +158,7 @@ async function main(): Promise<void> {
         "  arive uninstall [--dry-run]",
         "  arive hook <antigravity|claude-code|gemini-cli|hermes|zcode>",
         "  arive doctor",
+        "  arive update [--master | --beta | --branch <name>] [--dry-run]",
       ].join("\n") + "\n",
     );
     return;
@@ -191,6 +206,13 @@ async function main(): Promise<void> {
   }
   if (parsed.kind === "doctor") {
     process.stdout.write((await runDoctor()) + "\n");
+    return;
+  }
+  if (parsed.kind === "update") {
+    process.stdout.write(
+      (await runUpdate({ branch: parsed.branch, dryRun: parsed.dryRun })) +
+        "\n",
+    );
     return;
   }
   if (parsed.error) throw new Error(parsed.error);

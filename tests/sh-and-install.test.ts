@@ -8,6 +8,7 @@ import {
   evaluatePreToolUseHook,
   runInstall,
   runUninstall,
+  runUpdate,
   type HomePaths,
 } from "../src/cli/install.js";
 import { buildInstructions } from "../src/core/catalog.js";
@@ -550,4 +551,33 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
       await shutdownLspTools();
     }
   }, 120_000);
+
+  test("runUpdate supports dry-run, branch selection, and error propagation", async () => {
+    const dry = await runUpdate({ dryRun: true, channel: "beta" });
+    expect(dry).toContain("dry-run");
+    expect(dry).toContain("bun add -g github:sixtysixx/ARIVE#beta");
+
+    const dryMaster = await runUpdate({ dryRun: true, channel: "master" });
+    expect(dryMaster).toContain("bun add -g github:sixtysixx/ARIVE#master");
+    const calls: string[][] = [];
+    const ok = await runUpdate({
+      runner: async (cmd) => {
+        calls.push(cmd);
+        return { exitCode: 0, stdout: "installed arive-mcp@3.3.0", stderr: "" };
+      },
+    });
+    expect(calls).toEqual([["bun", "add", "-g", "github:sixtysixx/ARIVE"]]);
+    expect(ok).toContain("arive update");
+    expect(ok).toContain("installed arive-mcp@3.3.0");
+
+    await expect(
+      runUpdate({
+        runner: async () => ({
+          exitCode: 1,
+          stdout: "",
+          stderr: "network error",
+        }),
+      }),
+    ).rejects.toThrow("arive update failed: network error");
+  });
 });

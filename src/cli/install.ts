@@ -2138,3 +2138,57 @@ export async function runDoctor(): Promise<string> {
     `Total check:     ${totalMs}ms`,
   ].join("\n");
 }
+
+
+export type UpdateChannel = "master" | "beta";
+
+export interface UpdateOptions {
+  branch?: string;
+  channel?: UpdateChannel;
+  dryRun?: boolean;
+  runner?: (
+    cmd: string[],
+  ) => Promise<{ exitCode: number; stdout: string; stderr: string }>;
+}
+
+async function defaultUpdateRunner(
+  cmd: string[],
+): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+  const proc = Bun.spawn(cmd, {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  return { exitCode, stdout, stderr };
+}
+
+export async function runUpdate(options: UpdateOptions = {}): Promise<string> {
+  const target = options.branch ?? options.channel;
+  const pkgSpec = target
+    ? `github:sixtysixx/ARIVE#${target}`
+    : "github:sixtysixx/ARIVE";
+  const cmd = ["bun", "add", "-g", pkgSpec];
+
+  if (options.dryRun) {
+    return [
+      "arive update (dry-run — no changes made)",
+      `  Would run: ${cmd.join(" ")}`,
+    ].join("\n");
+  }
+
+  const runner = options.runner ?? defaultUpdateRunner;
+  const result = await runner(cmd);
+  if (result.exitCode !== 0) {
+    const detail = result.stderr.trim() || result.stdout.trim() || `exit code ${result.exitCode}`;
+    throw new Error(`arive update failed: ${detail}`);
+  }
+
+  const lines = ["arive update", `  ✔ ${cmd.join(" ")}`];
+  const out = result.stdout.trim();
+  if (out) lines.push(out);
+  return lines.join("\n");
+}
