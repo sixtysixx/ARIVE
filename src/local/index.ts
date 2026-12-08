@@ -10,6 +10,7 @@ import { createMemoryTools, MemoryStore } from "./memory.js";
 import { RagStore } from "./rag/store.js";
 import { createRagTools } from "./rag/tools.js";
 import { createSearchTools } from "./search.js";
+import { createShTools } from "./sh/tools.js";
 import { createSkillsTools } from "./skills.js";
 
 export interface LocalToolOptions {
@@ -28,6 +29,7 @@ export function createLocalTools(options: LocalToolOptions): LocalTool[] {
     ...createSearchTools(options.config.search.maxResults),
     ...createMemoryTools(options.memory),
     ...createRagTools(options.rag),
+    ...createShTools(),
     ...createSkillsTools(),
     ...createLspTools(),
   ];

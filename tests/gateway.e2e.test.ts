@@ -56,7 +56,7 @@ beforeAll(async () => {
       compression: { thresholdTokens: 25 },
       memory: { dbPath: path.join(tempDir, "memory.db") },
       rag: { dbPath: path.join(tempDir, "rag.db") },
-      downstreams: NAMESPACES.filter((namespace) => namespace !== "fable").map(
+      downstreams: NAMESPACES.filter((namespace) => namespace !== "fable" && namespace !== "sh").map(
         (namespace) => ({
           namespace,
           enabled: namespace === "lsp" || namespace === "lh",

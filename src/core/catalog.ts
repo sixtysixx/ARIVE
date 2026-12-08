@@ -23,8 +23,13 @@ export const NAMESPACE_INFO: Record<Namespace, NamespaceInfo> = {
   dap: { prefix: "dap", summary: "debugger inspection", compressible: true },
   search: {
     prefix: "search",
-    summary: "ripgrep search and file listing",
+    summary: "ripgrep search and file listing (use symbol/RAG tools for identifiers and concepts)",
     compressible: true,
+  },
+  sh: {
+    prefix: "sh",
+    summary: "fast cached POSIX runner, parallel DAG batches, background sessions, and structural web fetch",
+    compressible: false,
   },
   context: {
     prefix: "context",
@@ -77,14 +82,14 @@ export function buildInstructions(
   ).join(", ");
 
   const toolSelection =
-    "These tools are a semantic layer, not a replacement for your file tools. Prefer them whenever your intent is about a symbol - \"rename this function\", \"what calls this\", \"what's in this file\". Fall back to ordinary file tools when your intent is about text or position - \"change line 12\", \"add a header\", \"fix this string literal\". The signal is in your own phrasing: if you can name the thing, use a symbol tool; if you can only point at it, use a file tool. Before editing any symbol that is referenced elsewhere, call find_referencing_symbols first. This is not optional - it is the difference between a change that works and a change that compiles but breaks callers.";
+    "Prefer ARIVE semantic tools over built-in grep/file search whenever your intent is about a symbol or concept: use get_symbols_overview to inspect a file/directory outline, find_symbol for definitions/bodies, find_referencing_symbols before changing or deleting a symbol, get_diagnostics after edits, replace_symbol_body / insert_before_symbol / insert_after_symbol / rename_symbol for symbol-addressed edits, rag_query for conceptual search, and mem_recall for prior decisions. Only fall back to search_query or raw grep when searching for literal strings, comments, or config keys; if you can name the symbol, use an LSP symbol tool. Before editing any symbol referenced elsewhere, call find_referencing_symbols first.";
 
   const sentences = [
-    `ARIVE gateway. Every tool is namespaced: ${namespaces}.`,
+    `ARIVE gateway. Every tool is namespaced or semantic: ${namespaces}, plus LSP symbol tools (get_symbols_overview, find_symbol, find_referencing_symbols, get_diagnostics, replace_symbol_body, insert_before_symbol, insert_after_symbol, rename_symbol).`,
     "Oversized outputs are replaced by an envelope containing a ctx: reference; call context_retrieve with that ref to recover the original losslessly.",
     "Use arive_reasoned_debug for reflection plus debugger inspection.",
     "Call arive_status to see which namespaces are live before relying on a downstream tool.",
-    "Route by job: search_query/search_files to locate code, rag_index+rag_query to retrieve from a corpus, mem_remember/mem_recall for durable decisions, fable_method before non-trivial work, fable_plan to produce a plan artifact, fable_judge before reporting any work as done, lh_start_run for long unattended runs (poll lh_run_status, steer with lh_inject_feedback, stop with lh_stop_run), and arive_capabilities for the live job-to-tool map.",
+    "Route by job: get_symbols_overview/find_symbol/find_referencing_symbols for code symbols and callers (prefer over grep), rag_index+rag_query to retrieve concepts from a corpus, mem_remember/mem_recall for durable decisions, sh_run/sh_run_batch/sh_session for fast cached shell commands, parallel batches, and web docs, search_query/search_files only for raw literal strings/patterns or file enumeration, fable_method before non-trivial work, fable_plan to produce a plan artifact, fable_judge before reporting any work as done, lh_start_run for long unattended runs (poll lh_run_status, steer with lh_inject_feedback, stop with lh_stop_run), and arive_capabilities for the live job-to-tool map.",
     toolSelection,
     "Downstream tools are discovered after startup; the gateway emits notifications/tools/list_changed when the tool list changes.",
   ];

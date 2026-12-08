@@ -9,12 +9,12 @@ export const NAMESPACES = [
   "lsp",
   "dap",
   "search",
+  "sh",
   "context",
   "rag",
   "lh",
   "fable",
 ] as const;
-
 export type Namespace = (typeof NAMESPACES)[number];
 
 export interface DownstreamConfig {
@@ -149,7 +149,7 @@ const DEFAULT_DOWNSTREAMS: DownstreamConfig[] = [
   },
   // The rest are served in-process by local adapters. Enable a downstream
   // entry only if you want to override the adapter with a real server; `fable`
-  // has no downstream at all, so it has no entry here.
+  // and `sh` have no downstream at all, so they have no entry here.
   {
     namespace: "search",
     enabled: false,
@@ -252,7 +252,7 @@ const DEFAULT_CONFIG: AriveConfig = {
         tool: ".",
         title: "ARIVE capabilities",
         once: true,
-        text: "ARIVE gateway: search_query/search_files locate code; rag_index+rag_query retrieve passages from a corpus; mem_remember/mem_recall persist decisions; context_retrieve recovers a ctx: reference; fable_method loads the step-by-step loop, its deep references, and the eight domain adapters; fable_plan builds a plan artifact before non-trivial work; fable_judge verdicts each 'done' claim before you report it; lh_start_run hands a multi-round or unattended task to a manager/executor/auditor run (poll lh_run_status, steer with lh_inject_feedback, stop with lh_stop_run). Call arive_capabilities for the live job-to-tool map.",
+        text: "ARIVE gateway: prefer semantic LSP tools (get_symbols_overview, find_symbol, find_referencing_symbols, rename_symbol, replace_symbol_body, get_diagnostics) over grep when locating or editing code symbols; rag_index+rag_query retrieve passages by concept; mem_remember/mem_recall persist decisions; search_query/search_files are only for literal strings, comments, config keys, or file lists; context_retrieve recovers a ctx: reference; fable_method loads the step-by-step loop, its deep references, and the eight domain adapters; fable_plan builds a plan artifact before non-trivial work; fable_judge verdicts each 'done' claim before you report it; lh_start_run hands a multi-round or unattended task to a manager/executor/auditor run (poll lh_run_status, steer with lh_inject_feedback, stop with lh_stop_run). Call arive_capabilities for the live job-to-tool map.",
       },
       {
         id: "lh-driver",

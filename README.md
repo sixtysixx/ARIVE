@@ -30,12 +30,12 @@ Every exposed tool carries a strict prefix, so a server can never collide with a
 | `lsp_*`     | `agent-lsp`, spawned                                        | dynamic (language-server diagnostics and speculation)   |
 | `dap_*`     | `dap-mcp`, spawned                                          | dynamic (debugger operations)                           |
 | `search_*`  | **in-process** ripgrep adapter                              | `search_query`, `search_files`                          |
+| `sh_*`      | **in-process** fast POSIX shell, DAG batch & web fetch      | `sh_run`, `sh_run_batch`, `sh_session`                  |
 | `mem_*`     | **in-process** SQLite spatial memory                        | `mem_remember`, `mem_recall`, `mem_forget`, `mem_stats` |
 | `context_*` | **in-process** reversible compressor                        | `context_compress`, `context_retrieve`, `context_stats` |
 | `rag_*`     | **in-process** SQLite FTS5 retrieval, optional embeddings   | `rag_index`, `rag_query`, `rag_stats`, `rag_forget`     |
 | `lh_*`      | **LongHorizon-Harness** MCP server, built by `uvx` from the pinned commit | `lh_start_run`, `lh_run_status`, `lh_stop_run`, `lh_resume_run`, `lh_inject_feedback` |
 | `fable_*`   | **in-process** fable-method ruleset + judge                 | `fable_method`, `fable_plan`, `fable_judge`             |
-
 Several upstream projects in this lineage are libraries or rulesets rather than installable MCP servers. Spawning a command that does not exist would be worse than useless, so those capabilities are implemented locally with the same semantics (reversible compression, ripgrep search, spatial memory, hybrid retrieval, the fable-method ruleset). The four real MCP packages are spawned over stdio and their full tool surface is aggregated.
 
 Local adapters win name collisions. Everything else from a downstream server is exposed as `<namespace>_<sanitized tool name>`, with routing back to the original tool name preserved.
@@ -317,4 +317,4 @@ See [CREDITS.md](./CREDITS.md).
 
 ## Acknowledgements
 
-Symbol-level tooling inspired by [Serena](https://github.com/oraios/serena) — see [CREDITS.md](./CREDITS.md).
+Symbol-level tooling inspired by [Serena](https://github.com/oraios/serena) and fast cached Windows shell/web fetch tooling inspired by [fastsh](https://github.com/QwinkleTee/fastsh) — see [CREDITS.md](./CREDITS.md).

@@ -720,36 +720,41 @@ export function createLspTools(): LocalTool[] {
           const raw = strArg(args, "path");
           const caveat =
             "Results are only as fresh as the language server index; a clean result seconds after a broken edit may mean the index is stale, not that the code is fine. Diagnostics do not prove correctness — run tests.";
+          let walkRoot: string | undefined;
           if (raw) {
             const abs = path.resolve(raw);
             if (!fs.existsSync(abs)) return errorResult(`Path not found: ${abs}.`);
-            const { session } = await sessionForFile(abs);
-            const { items, fresh } = await diagnosticsForFile(session, abs);
-            if (!fresh && languageForPath(abs) === "typescript") {
-              const byFile = await compilerDiagnosticsForRoot(projectRootFor(abs, "typescript"));
-              // A completed compile means the file was checked: absent key = clean.
-              const compilerDiags = byFile === null ? null : (byFile.get(looseKey(abs)) ?? []);
-              if (compilerDiags !== null) {
-                return textResult({
-                  path: abs,
-                  diagnostics: compilerDiags,
-                  indexed: true,
-                  source: "tsc --noEmit",
-                  note: "Language server published no diagnostics for this file; results came from the TypeScript compiler instead.",
-                  caveat:
-                    "Results come from a fresh `tsc --noEmit` run over the project (the LSP publishes no diagnostics here), not from the language server index — they reflect current file contents. Diagnostics do not prove correctness — run tests.",
-                });
+            if (fs.statSync(abs).isDirectory()) {
+              walkRoot = abs;
+            } else {
+              const { session } = await sessionForFile(abs);
+              const { items, fresh } = await diagnosticsForFile(session, abs);
+              if (!fresh && languageForPath(abs) === "typescript") {
+                const byFile = await compilerDiagnosticsForRoot(projectRootFor(abs, "typescript"));
+                // A completed compile means the file was checked: absent key = clean.
+                const compilerDiags = byFile === null ? null : (byFile.get(looseKey(abs)) ?? []);
+                if (compilerDiags !== null) {
+                  return textResult({
+                    path: abs,
+                    diagnostics: compilerDiags,
+                    indexed: true,
+                    source: "tsc --noEmit",
+                    note: "Language server published no diagnostics for this file; results came from the TypeScript compiler instead.",
+                    caveat:
+                      "Results come from a fresh `tsc --noEmit` run over the project (the LSP publishes no diagnostics here), not from the language server index — they reflect current file contents. Diagnostics do not prove correctness — run tests.",
+                  });
+                }
               }
+              return textResult({
+                path: abs,
+                diagnostics: items,
+                indexed: fresh,
+                ...(fresh ? {} : { note: "Language server has not published diagnostics for this file yet — results may be incomplete." }),
+                caveat,
+              });
             }
-            return textResult({
-              path: abs,
-              diagnostics: items,
-              indexed: fresh,
-              ...(fresh ? {} : { note: "Language server has not published diagnostics for this file yet — results may be incomplete." }),
-              caveat,
-            });
           }
-          const root = genericRoot(process.cwd());
+          const root = walkRoot ?? genericRoot(process.cwd());
           const files = walkSourceFiles(root);
           const results: { file: string; diagnostics: LspDiagnostic[]; indexed?: boolean; source?: string }[] = [];
           const skipped: { language: string; reason: string }[] = [];

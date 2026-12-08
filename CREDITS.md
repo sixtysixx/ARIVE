@@ -27,3 +27,7 @@ Note on licensing: Serena is licensed per component. Its LSP abstraction layer
 implementation is independently written against the Language Server Protocol and
 does not vendor Serena source, but the design debt is real and is acknowledged
 here.
+
+## Fast cached shell & structural web fetch
+
+The in-process POSIX runner (`sh_run`, `sh_run_batch`, `sh_session`), 64 MB workspace file cache, 150 ms orphan-pipe drain, structural web fetch distillation, and `arive install --with-rules` host integration are inspired by [fastsh](https://github.com/QwinkleTee/fastsh) (MIT).
