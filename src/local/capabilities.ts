@@ -205,6 +205,26 @@ export const ARIVE_CAPABILITIES: CapabilityEntry[] = [
     useWhen:
       "poll a run; steer it with lh_inject_feedback and stop it with lh_stop_run",
   },
+  {
+    tool: "list_patterns",
+    useWhen: "list available prompt patterns from the vendored patterns library",
+  },
+  {
+    tool: "render_pattern",
+    useWhen: "render a pattern's system.md content for a given pattern name",
+  },
+  {
+    tool: "list_strategies",
+    useWhen: "list available reasoning strategies",
+  },
+  {
+    tool: "apply_strategy",
+    useWhen: "get a strategy's prompt text to prepend to a request",
+  },
+  {
+    tool: "suggest_pattern",
+    useWhen: "suggest appropriate patterns for a task description",
+  },
 ];
 
 export function createCapabilityTool(deps: {
