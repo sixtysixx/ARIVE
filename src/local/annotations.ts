@@ -115,6 +115,8 @@ export const LOCAL_ANNOTATIONS: Record<string, ToolAnnotations> = {
     destructiveHint: true,
     openWorldHint: false,
   },
+  web_search: { readOnlyHint: true, idempotentHint: true, destructiveHint: false, openWorldHint: true },
+  read_url: { readOnlyHint: true, idempotentHint: true, destructiveHint: false, openWorldHint: true },
 };
 
 export function annotationsFor(name: string): ToolAnnotations | undefined {

@@ -13,6 +13,7 @@ import { createRagTools } from "./rag/tools.js";
 import { createSearchTools } from "./search.js";
 import { createShTools } from "./sh/tools.js";
 import { createSkillsTools } from "./skills.js";
+import { createWebTools } from "./web/tools.js";
 
 export interface LocalToolOptions {
   config: AriveConfig;
@@ -28,6 +29,7 @@ export function createLocalTools(options: LocalToolOptions): LocalTool[] {
     ...createGuardTools(options.hooks),
     ...createContextTools(options.compressor),
     ...createSearchTools(options.config.search.maxResults),
+    ...createWebTools(options.config.web),
     ...createMemoryTools(options.memory),
     ...createRagTools(options.rag),
     ...createShTools(),

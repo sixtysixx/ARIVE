@@ -105,6 +105,18 @@ export interface HooksConfig {
   guards: GuardRuleConfig[];
   docs: DocHookConfig[];
 }
+export interface WebConfig {
+  keyless: boolean;
+  chain: string[];
+  timeoutMs: number;
+  googleBrowser: boolean;
+}
+export const KNOWN_WEB_PROVIDERS: readonly string[] = ["keenable","parallel","hackernews","exa","firecrawl","perplexity","duckduckgo","startpage","mojeek","ecosia","google"];
+export const DEFAULT_WEB_CHAIN: string[] = ["keenable","duckduckgo","startpage","mojeek","ecosia","hackernews","parallel"];
+function validateWebChain(chain: string[]): string[] {
+  for (const id of chain) if (!KNOWN_WEB_PROVIDERS.includes(id)) throw new Error(`Unknown web provider "${id}"; valid providers: ${KNOWN_WEB_PROVIDERS.join(", ")}`);
+  return chain;
+}
 
 export interface AriveConfig {
   server: { name: string; version: string };
@@ -114,6 +126,7 @@ export interface AriveConfig {
   rag: RagConfig;
   hooks: HooksConfig;
   downstreams: DownstreamConfig[];
+  web: WebConfig;
 }
 
 const DEFAULT_DOWNSTREAMS: DownstreamConfig[] = [
@@ -223,6 +236,7 @@ const DEFAULT_CONFIG: AriveConfig = {
   },
   memory: { dbPath: ".arive/memory.db", maxItems: 50_000 },
   search: { maxResults: 50 },
+  web: { keyless: true, chain: [...DEFAULT_WEB_CHAIN], timeoutMs: 8000, googleBrowser: false },
   rag: {
     dbPath: ".arive/rag.db",
     chunkChars: 1200,
@@ -495,6 +509,16 @@ export function mergeConfig(raw: unknown): AriveConfig {
   if (isRecord(raw.search) && typeof raw.search.maxResults === "number") {
     base.search.maxResults = raw.search.maxResults;
   }
+  if (isRecord(raw.web)) {
+    const w = raw.web;
+    if (typeof w.keyless === "boolean") base.web.keyless = w.keyless;
+    if (typeof w.googleBrowser === "boolean") base.web.googleBrowser = w.googleBrowser;
+    if (Array.isArray(w.chain)) {
+      const chain = w.chain.filter((c): c is string => typeof c === "string").map((c) => c.trim()).filter(Boolean);
+      if (chain.length) base.web.chain = validateWebChain(chain);
+    }
+    if (typeof w.timeoutMs === "number") base.web.timeoutMs = w.timeoutMs;
+  }
 
   if (isRecord(raw.rag)) {
     const r = raw.rag;
@@ -655,6 +679,15 @@ function applyEnvOverrides(config: AriveConfig): void {
   const searchMax = Number(process.env.ARIVE_SEARCH_MAX_RESULTS);
   if (Number.isFinite(searchMax) && searchMax > 0)
     config.search.maxResults = searchMax;
+  const wk = process.env.WEB_KEYLESS;
+  if (wk === "false" || wk === "0") config.web.keyless = false;
+  else if (wk === "true" || wk === "1") config.web.keyless = true;
+  if (process.env.WEB_SEARCH_CHAIN) {
+    const chain = process.env.WEB_SEARCH_CHAIN.split(",").map((s) => s.trim()).filter(Boolean);
+    if (chain.length) config.web.chain = validateWebChain(chain);
+  }
+  const wt = Number(process.env.WEB_SEARCH_TIMEOUT_MS);
+  if (Number.isFinite(wt) && wt > 0) config.web.timeoutMs = wt;
 }
 
 function validate(config: AriveConfig): void {
@@ -685,6 +718,8 @@ function validate(config: AriveConfig): void {
   ) {
     throw new Error("search.maxResults must be an integer >= 1");
   }
+  if (!Number.isFinite(config.web.timeoutMs) || config.web.timeoutMs < 1) throw new Error("web.timeoutMs must be a positive number");
+  if (!config.web.chain.length) throw new Error("web.chain must not be empty");
   if (
     !Number.isInteger(config.hooks.maxScanChars) ||
     config.hooks.maxScanChars < 1

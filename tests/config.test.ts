@@ -218,3 +218,19 @@ describe("config", () => {
     );
   });
 });
+
+describe("web config", () => {
+  test("defaults", () => {
+    const c = defaultConfig();
+    expect(c.web.keyless).toBe(true); expect(c.web.timeoutMs).toBe(8000);
+    expect(c.web.chain).toEqual(["keenable","duckduckgo","startpage","mojeek","ecosia","hackernews","parallel"]);
+  });
+  test("mergeConfig chain override + unknown throws", () => {
+    expect(mergeConfig({ web: { chain: ["exa"] } }).web.chain).toEqual(["exa"]);
+    expect(() => mergeConfig({ web: { chain: ["bogus"] } })).toThrow(/bogus/);
+  });
+  test("env WEB_SEARCH_CHAIN override", () => {
+    process.env.WEB_SEARCH_CHAIN = "exa,duckduckgo";
+    try { expect(loadConfig(writeConfig({})).web.chain).toEqual(["exa","duckduckgo"]); } finally { delete process.env.WEB_SEARCH_CHAIN; }
+  });
+});

@@ -158,6 +158,14 @@ export const ARIVE_CAPABILITIES: CapabilityEntry[] = [
     useWhen: "enumerate files before deciding what to read",
   },
   {
+    tool: "web_search",
+    useWhen: "search the public web (keyless providers with fallback) for current/external information",
+  },
+  {
+    tool: "read_url",
+    useWhen: "fetch a known http(s) URL and return clean Markdown (Jina Reader, local fallback)",
+  },
+  {
     tool: "sh_run",
     useWhen:
       "run a shell command or cached web fetch (`fetch <url>`) in-process without spawning PowerShell/Bash",
