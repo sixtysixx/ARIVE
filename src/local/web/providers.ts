@@ -22,10 +22,17 @@ function map(
       title,
       url,
       snippet:
-        str(r.snippet) || str(r.description) || str(r.excerpt) || str(r.text),
+        str(r.snippet) ||
+        str(r.description) ||
+        str(r.excerpt) ||
+        str(r.text) ||
+        str(asArray(r.excerpts)[0]).slice(0, 500),
       source: id,
-      ...(str(r.publishedDate) || str(r.published_date)
-        ? { publishedDate: str(r.publishedDate) || str(r.published_date) }
+      ...(str(r.publishedDate) || str(r.published_date) || str(r.publish_date)
+        ? {
+            publishedDate:
+              str(r.publishedDate) || str(r.published_date) || str(r.publish_date),
+          }
         : {}),
     });
     if (out.length >= q.maxResults) break;
@@ -37,13 +44,14 @@ export const keenableProvider: SearchProvider = {
   keyless: true,
   configured: () => true,
   async search(q, ctx) {
-    const url = `https://keenable.com/v1/search/public?q=${encodeURIComponent(q.query)}&limit=${q.maxResults}`;
+    // Verified live 2026-12-13: api.keenable.ai, query/max_results params, X-Keenable-Title required for token-less requests.
+    const url = `https://api.keenable.ai/v1/search/public?query=${encodeURIComponent(q.query)}&max_results=${q.maxResults}`;
     const data = asRecord(
       await fetchJson(url, {
         timeoutMs: ctx.timeoutMs,
         fetchFn: ctx.fetchFn,
         headers: {
-          "X-Title": "arive-mcp",
+          "X-Keenable-Title": "arive-mcp",
           "User-Agent": "arive-mcp/1.0 (web_search)",
         },
       }),
@@ -87,8 +95,10 @@ export const parallelProvider: SearchProvider = {
     };
     let data: Record<string, unknown>;
     try {
+      // Verified live 2026-12-13: web_search requires objective + search_queries; response text is JSON {results:[{url,title,publish_date,excerpts[]}]}.
       data = await tryCall("tools/call", {
-        query: q.query,
+        objective: q.query,
+        search_queries: [q.query],
         max_results: q.maxResults,
       });
     } catch (e) {
