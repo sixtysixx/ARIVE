@@ -59,7 +59,9 @@ export const PROMPTS: PromptDef[] = [
   {
     name: "arive-suggest-pattern",
     description: "Suggest a prompt pattern for a task.",
-    arguments: [{ name: "task", description: "Task description", required: true }],
+    arguments: [
+      { name: "task", description: "Task description", required: true },
+    ],
     render: (a) => [
       {
         role: "user",
@@ -137,8 +139,14 @@ export function createPromptTools(): LocalTool[] {
         type: "object",
         properties: {
           search: { type: "string", description: "Filter by name substring" },
-          limit: { type: "number", description: "Max results (default 25, max 50)" },
-          offset: { type: "number", description: "Pagination offset (default 0)" },
+          limit: {
+            type: "number",
+            description: "Max results (default 25, max 50)",
+          },
+          offset: {
+            type: "number",
+            description: "Pagination offset (default 0)",
+          },
         },
       },
       handler: async (args) => {
@@ -147,7 +155,10 @@ export function createPromptTools(): LocalTool[] {
           MAX_LIST,
           Math.max(1, Math.floor(optionalNumber(args, "limit") ?? 25)),
         );
-        const offset = Math.max(0, Math.floor(optionalNumber(args, "offset") ?? 0));
+        const offset = Math.max(
+          0,
+          Math.floor(optionalNumber(args, "offset") ?? 0),
+        );
         const all = patternNames().filter(
           (n) => !search || n.toLowerCase().includes(search),
         );

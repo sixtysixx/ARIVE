@@ -18,7 +18,15 @@
   },
   "web": {
     "keyless": true,
-    "chain": ["keenable", "duckduckgo", "startpage", "mojeek", "ecosia", "hackernews", "parallel"],
+    "chain": [
+      "keenable",
+      "duckduckgo",
+      "startpage",
+      "mojeek",
+      "ecosia",
+      "hackernews",
+      "parallel"
+    ],
     "timeoutMs": 8000,
     "googleBrowser": false
   },

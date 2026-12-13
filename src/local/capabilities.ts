@@ -159,11 +159,13 @@ export const ARIVE_CAPABILITIES: CapabilityEntry[] = [
   },
   {
     tool: "web_search",
-    useWhen: "search the public web (keyless providers with fallback) for current/external information",
+    useWhen:
+      "search the public web (keyless providers with fallback) for current/external information",
   },
   {
     tool: "read_url",
-    useWhen: "fetch a known http(s) URL and return clean Markdown (Jina Reader, local fallback)",
+    useWhen:
+      "fetch a known http(s) URL and return clean Markdown (Jina Reader, local fallback)",
   },
   {
     tool: "sh_run",
@@ -215,7 +217,8 @@ export const ARIVE_CAPABILITIES: CapabilityEntry[] = [
   },
   {
     tool: "list_patterns",
-    useWhen: "list available prompt patterns from the vendored patterns library",
+    useWhen:
+      "list available prompt patterns from the vendored patterns library",
   },
   {
     tool: "render_pattern",

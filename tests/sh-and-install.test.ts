@@ -555,17 +555,33 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
   test("runUpdate supports dry-run, branch selection, and error propagation", async () => {
     const fakeRunner = async (cmd: string[]) => {
       if (cmd[0] === "git" && cmd[1] === "ls-remote") {
-        return { exitCode: 0, stdout: "deadbeef1234567\trefs/heads/beta\n", stderr: "" };
+        return {
+          exitCode: 0,
+          stdout: "deadbeef1234567\trefs/heads/beta\n",
+          stderr: "",
+        };
       }
       return { exitCode: 0, stdout: "installed arive-mcp@3.4.0", stderr: "" };
     };
 
-    const dry = await runUpdate({ dryRun: true, channel: "beta", runner: fakeRunner });
+    const dry = await runUpdate({
+      dryRun: true,
+      channel: "beta",
+      runner: fakeRunner,
+    });
     expect(dry).toContain("dry-run");
-    expect(dry).toContain("bun add -g --no-cache github:sixtysixx/ARIVE#deadbeef1234567");
+    expect(dry).toContain(
+      "bun add -g --no-cache github:sixtysixx/ARIVE#deadbeef1234567",
+    );
 
-    const dryMaster = await runUpdate({ dryRun: true, channel: "master", runner: fakeRunner });
-    expect(dryMaster).toContain("bun add -g --no-cache github:sixtysixx/ARIVE#deadbeef1234567");
+    const dryMaster = await runUpdate({
+      dryRun: true,
+      channel: "master",
+      runner: fakeRunner,
+    });
+    expect(dryMaster).toContain(
+      "bun add -g --no-cache github:sixtysixx/ARIVE#deadbeef1234567",
+    );
 
     const calls: string[][] = [];
     const ok = await runUpdate({

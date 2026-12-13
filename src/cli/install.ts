@@ -2139,7 +2139,6 @@ export async function runDoctor(): Promise<string> {
   ].join("\n");
 }
 
-
 export type UpdateChannel = "master" | "beta";
 
 export interface UpdateOptions {
@@ -2170,7 +2169,11 @@ export async function resolveRemoteCommit(
   target?: string,
   runner: (
     cmd: string[],
-  ) => Promise<{ exitCode: number; stdout: string; stderr: string }> = defaultUpdateRunner,
+  ) => Promise<{
+    exitCode: number;
+    stdout: string;
+    stderr: string;
+  }> = defaultUpdateRunner,
 ): Promise<string | undefined> {
   const ref = target ? `refs/heads/${target}` : "HEAD";
   const res = await runner([
@@ -2203,7 +2206,10 @@ export async function runUpdate(options: UpdateOptions = {}): Promise<string> {
 
   const result = await runner(cmd);
   if (result.exitCode !== 0) {
-    const detail = result.stderr.trim() || result.stdout.trim() || `exit code ${result.exitCode}`;
+    const detail =
+      result.stderr.trim() ||
+      result.stdout.trim() ||
+      `exit code ${result.exitCode}`;
     throw new Error(`arive update failed: ${detail}`);
   }
 
