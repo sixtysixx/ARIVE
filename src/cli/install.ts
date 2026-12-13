@@ -2167,9 +2167,7 @@ async function defaultUpdateRunner(
 
 export async function resolveRemoteCommit(
   target?: string,
-  runner: (
-    cmd: string[],
-  ) => Promise<{
+  runner: (cmd: string[]) => Promise<{
     exitCode: number;
     stdout: string;
     stderr: string;
