@@ -557,7 +557,7 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
       if (cmd[0] === "git" && cmd[1] === "ls-remote") {
         return { exitCode: 0, stdout: "deadbeef1234567\trefs/heads/beta\n", stderr: "" };
       }
-      return { exitCode: 0, stdout: "installed arive-mcp@3.3.0", stderr: "" };
+      return { exitCode: 0, stdout: "installed arive-mcp@3.4.0", stderr: "" };
     };
 
     const dry = await runUpdate({ dryRun: true, channel: "beta", runner: fakeRunner });
@@ -572,7 +572,7 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
       runner: async (cmd) => {
         calls.push(cmd);
         if (cmd[0] === "git") return { exitCode: 1, stdout: "", stderr: "" };
-        return { exitCode: 0, stdout: "installed arive-mcp@3.3.0", stderr: "" };
+        return { exitCode: 0, stdout: "installed arive-mcp@3.4.0", stderr: "" };
       },
     });
     expect(calls).toEqual([
@@ -580,7 +580,7 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
       ["bun", "add", "-g", "--no-cache", "github:sixtysixx/ARIVE"],
     ]);
     expect(ok).toContain("arive update");
-    expect(ok).toContain("installed arive-mcp@3.3.0");
+    expect(ok).toContain("installed arive-mcp@3.4.0");
 
     await expect(
       runUpdate({
