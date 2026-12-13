@@ -85,6 +85,7 @@ function anchors(
   }
   return out;
 }
+// Live 2026-12-13: startpage (Anubis PoW), mojeek (captcha), ecosia (Cloudflare firewall) bot-wall datacenter IPs; parsers match real markup, orchestrator falls through on ProviderError.
 export const duckduckgoProvider: SearchProvider = {
   id: "duckduckgo",
   keyless: true,
