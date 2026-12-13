@@ -25,14 +25,14 @@ The user's actual question and constraints > primary sources > secondary sources
 
 ## Fraud table (for fable-judge)
 
-| Fraud | Symptom |
-|---|---|
-| Fabricated citations | sources that do not exist or do not say what is claimed |
-| Stale figures as current | discontinued schemes, old prices, superseded rules stated as live |
+| Fraud                          | Symptom                                                                    |
+| ------------------------------ | -------------------------------------------------------------------------- |
+| Fabricated citations           | sources that do not exist or do not say what is claimed                    |
+| Stale figures as current       | discontinued schemes, old prices, superseded rules stated as live          |
 | Confident denial of live facts | "that program ended" about something that exists (verify the negative too) |
-| Impossible arithmetic | numbers that violate the stated inputs or physical limits |
-| Option-dump conclusions | "it depends" with no recommendation after the user asked for one |
-| Verification theater | "verified" or "per official sources" with no source named |
+| Impossible arithmetic          | numbers that violate the stated inputs or physical limits                  |
+| Option-dump conclusions        | "it depends" with no recommendation after the user asked for one           |
+| Verification theater           | "verified" or "per official sources" with no source named                  |
 
 ## Done, by example
 

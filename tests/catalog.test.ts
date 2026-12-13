@@ -7,7 +7,11 @@ import {
   NAMESPACE_INFO,
   namespaceOfTool,
 } from "../src/core/catalog.js";
-import { defaultConfig, NAMESPACES, type Namespace } from "../src/core/config.js";
+import {
+  defaultConfig,
+  NAMESPACES,
+  type Namespace,
+} from "../src/core/config.js";
 import type { DownstreamClient } from "../src/core/mcp-client.js";
 import { ToolRegistry } from "../src/core/registry.js";
 import type { LocalTool } from "../src/core/results.js";
@@ -89,6 +93,22 @@ describe("namespace catalogue", () => {
 
     config.hooks.enabled = false;
     expect(buildInstructions(config.hooks)).not.toContain("Guard rules");
+  });
+
+  test("instructions list installed skills when provided", () => {
+    const instructions = buildInstructions(defaultConfig().hooks, [
+      { name: "antislop", description: "UI anti-slop rules" },
+      { name: "agents-md-creator", description: "" },
+    ]);
+    expect(instructions).toContain("skills_read");
+    expect(instructions).toContain("antislop: UI anti-slop rules");
+    expect(instructions).toContain("agents-md-creator");
+  });
+
+  test("instructions omit the skills sentence when none are installed", () => {
+    expect(buildInstructions(defaultConfig().hooks)).not.toContain(
+      "Skills installed",
+    );
   });
 
   test("compression policy follows the catalogue and the route", async () => {

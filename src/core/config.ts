@@ -9,12 +9,12 @@ export const NAMESPACES = [
   "lsp",
   "dap",
   "search",
+  "sh",
   "context",
   "rag",
   "lh",
   "fable",
 ] as const;
-
 export type Namespace = (typeof NAMESPACES)[number];
 
 export interface DownstreamConfig {
@@ -105,6 +105,42 @@ export interface HooksConfig {
   guards: GuardRuleConfig[];
   docs: DocHookConfig[];
 }
+export interface WebConfig {
+  keyless: boolean;
+  chain: string[];
+  timeoutMs: number;
+  googleBrowser: boolean;
+}
+export const KNOWN_WEB_PROVIDERS: readonly string[] = [
+  "keenable",
+  "parallel",
+  "hackernews",
+  "exa",
+  "firecrawl",
+  "perplexity",
+  "duckduckgo",
+  "startpage",
+  "mojeek",
+  "ecosia",
+  "google",
+];
+export const DEFAULT_WEB_CHAIN: string[] = [
+  "keenable",
+  "duckduckgo",
+  "startpage",
+  "mojeek",
+  "ecosia",
+  "hackernews",
+  "parallel",
+];
+function validateWebChain(chain: string[]): string[] {
+  for (const id of chain)
+    if (!KNOWN_WEB_PROVIDERS.includes(id))
+      throw new Error(
+        `Unknown web provider "${id}"; valid providers: ${KNOWN_WEB_PROVIDERS.join(", ")}`,
+      );
+  return chain;
+}
 
 export interface AriveConfig {
   server: { name: string; version: string };
@@ -114,6 +150,7 @@ export interface AriveConfig {
   rag: RagConfig;
   hooks: HooksConfig;
   downstreams: DownstreamConfig[];
+  web: WebConfig;
 }
 
 const DEFAULT_DOWNSTREAMS: DownstreamConfig[] = [
@@ -149,7 +186,7 @@ const DEFAULT_DOWNSTREAMS: DownstreamConfig[] = [
   },
   // The rest are served in-process by local adapters. Enable a downstream
   // entry only if you want to override the adapter with a real server; `fable`
-  // has no downstream at all, so it has no entry here.
+  // and `sh` have no downstream at all, so they have no entry here.
   {
     namespace: "search",
     enabled: false,
@@ -223,6 +260,12 @@ const DEFAULT_CONFIG: AriveConfig = {
   },
   memory: { dbPath: ".arive/memory.db", maxItems: 50_000 },
   search: { maxResults: 50 },
+  web: {
+    keyless: true,
+    chain: [...DEFAULT_WEB_CHAIN],
+    timeoutMs: 8000,
+    googleBrowser: false,
+  },
   rag: {
     dbPath: ".arive/rag.db",
     chunkChars: 1200,
@@ -252,7 +295,7 @@ const DEFAULT_CONFIG: AriveConfig = {
         tool: ".",
         title: "ARIVE capabilities",
         once: true,
-        text: "ARIVE gateway: search_query/search_files locate code; rag_index+rag_query retrieve passages from a corpus; mem_remember/mem_recall persist decisions; context_retrieve recovers a ctx: reference; fable_method loads the step-by-step loop, its deep references, and the eight domain adapters; fable_plan builds a plan artifact before non-trivial work; fable_judge verdicts each 'done' claim before you report it; lh_start_run hands a multi-round or unattended task to a manager/executor/auditor run (poll lh_run_status, steer with lh_inject_feedback, stop with lh_stop_run). Call arive_capabilities for the live job-to-tool map.",
+        text: "ARIVE gateway: prefer semantic LSP tools (get_symbols_overview, find_symbol, find_referencing_symbols, rename_symbol, replace_symbol_body, get_diagnostics) over grep when locating or editing code symbols; rag_index+rag_query retrieve passages by concept; mem_remember/mem_recall persist decisions; search_query/search_files are only for literal strings, comments, config keys, or file lists; context_retrieve recovers a ctx: reference; fable_method loads the step-by-step loop, its deep references, and the eight domain adapters; fable_plan builds a plan artifact before non-trivial work; fable_judge verdicts each 'done' claim before you report it; lh_start_run hands a multi-round or unattended task to a manager/executor/auditor run (poll lh_run_status, steer with lh_inject_feedback, stop with lh_stop_run). Call arive_capabilities for the live job-to-tool map.",
       },
       {
         id: "lh-driver",
@@ -282,9 +325,8 @@ function isNamespace(value: unknown): value is Namespace {
 
 const HOOK_SCOPES: readonly HookScope[] = ["args", "text", "both"];
 const HOOK_ACTIONS: readonly HookAction[] = ["block", "warn"];
-const AST_STRICTNESS: readonly NonNullable<
-  AstConditionConfig["strictness"]
->[] = ["cst", "smart", "ast", "relaxed", "signature", "template"];
+const AST_STRICTNESS: readonly NonNullable<AstConditionConfig["strictness"]>[] =
+  ["cst", "smart", "ast", "relaxed", "signature", "template"];
 const GUARD_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const MAX_DOC_TEXT_CHARS = 8_000;
 
@@ -293,7 +335,11 @@ function nonEmptyString(value: unknown): string | undefined {
 }
 
 /** Compiles an author-supplied pattern, naming the field that is wrong. */
-function compileHookPattern(source: unknown, field: string, index: number): RegExp {
+function compileHookPattern(
+  source: unknown,
+  field: string,
+  index: number,
+): RegExp {
   if (typeof source !== "string" || source.trim() === "") {
     throw new Error(
       `Invalid hooks.guards[${index}]: ${field} must be a non-empty string`,
@@ -308,10 +354,7 @@ function compileHookPattern(source: unknown, field: string, index: number): RegE
   }
 }
 
-function parseAstCondition(
-  value: unknown,
-  index: number,
-): AstConditionConfig {
+function parseAstCondition(value: unknown, index: number): AstConditionConfig {
   if (!isRecord(value)) {
     throw new Error(
       `Invalid hooks.guards[${index}]: astCondition must be an object`,
@@ -451,9 +494,7 @@ function parseDocHook(value: unknown, index: number): DocHookConfig {
   }
   const title = nonEmptyString(value.title);
   if (value.once !== undefined && typeof value.once !== "boolean") {
-    throw new Error(
-      `Invalid hooks.docs[${index}]: once must be a boolean`,
-    );
+    throw new Error(`Invalid hooks.docs[${index}]: once must be a boolean`);
   }
   return {
     id,
@@ -497,6 +538,20 @@ export function mergeConfig(raw: unknown): AriveConfig {
   if (isRecord(raw.search) && typeof raw.search.maxResults === "number") {
     base.search.maxResults = raw.search.maxResults;
   }
+  if (isRecord(raw.web)) {
+    const w = raw.web;
+    if (typeof w.keyless === "boolean") base.web.keyless = w.keyless;
+    if (typeof w.googleBrowser === "boolean")
+      base.web.googleBrowser = w.googleBrowser;
+    if (Array.isArray(w.chain)) {
+      const chain = w.chain
+        .filter((c): c is string => typeof c === "string")
+        .map((c) => c.trim())
+        .filter(Boolean);
+      if (chain.length) base.web.chain = validateWebChain(chain);
+    }
+    if (typeof w.timeoutMs === "number") base.web.timeoutMs = w.timeoutMs;
+  }
 
   if (isRecord(raw.rag)) {
     const r = raw.rag;
@@ -507,11 +562,9 @@ export function mergeConfig(raw: unknown): AriveConfig {
     if (typeof r.maxFileBytes === "number")
       base.rag.maxFileBytes = r.maxFileBytes;
     if (typeof r.maxFiles === "number") base.rag.maxFiles = r.maxFiles;
-    if (typeof r.defaultTopK === "number")
-      base.rag.defaultTopK = r.defaultTopK;
+    if (typeof r.defaultTopK === "number") base.rag.defaultTopK = r.defaultTopK;
     if (typeof r.maxTopK === "number") base.rag.maxTopK = r.maxTopK;
-    if (typeof r.maxPerFile === "number")
-      base.rag.maxPerFile = r.maxPerFile;
+    if (typeof r.maxPerFile === "number") base.rag.maxPerFile = r.maxPerFile;
     if (typeof r.maxVectorScan === "number")
       base.rag.maxVectorScan = r.maxVectorScan;
 
@@ -659,6 +712,17 @@ function applyEnvOverrides(config: AriveConfig): void {
   const searchMax = Number(process.env.ARIVE_SEARCH_MAX_RESULTS);
   if (Number.isFinite(searchMax) && searchMax > 0)
     config.search.maxResults = searchMax;
+  const wk = process.env.WEB_KEYLESS;
+  if (wk === "false" || wk === "0") config.web.keyless = false;
+  else if (wk === "true" || wk === "1") config.web.keyless = true;
+  if (process.env.WEB_SEARCH_CHAIN) {
+    const chain = process.env.WEB_SEARCH_CHAIN.split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (chain.length) config.web.chain = validateWebChain(chain);
+  }
+  const wt = Number(process.env.WEB_SEARCH_TIMEOUT_MS);
+  if (Number.isFinite(wt) && wt > 0) config.web.timeoutMs = wt;
 }
 
 function validate(config: AriveConfig): void {
@@ -683,9 +747,15 @@ function validate(config: AriveConfig): void {
   if (!Number.isInteger(config.memory.maxItems) || config.memory.maxItems < 1) {
     throw new Error("memory.maxItems must be an integer >= 1");
   }
-  if (!Number.isInteger(config.search.maxResults) || config.search.maxResults < 1) {
+  if (
+    !Number.isInteger(config.search.maxResults) ||
+    config.search.maxResults < 1
+  ) {
     throw new Error("search.maxResults must be an integer >= 1");
   }
+  if (!Number.isFinite(config.web.timeoutMs) || config.web.timeoutMs < 1)
+    throw new Error("web.timeoutMs must be a positive number");
+  if (!config.web.chain.length) throw new Error("web.chain must not be empty");
   if (
     !Number.isInteger(config.hooks.maxScanChars) ||
     config.hooks.maxScanChars < 1

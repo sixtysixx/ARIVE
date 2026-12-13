@@ -113,7 +113,8 @@ export function createRagTools(store: RagStore): LocalTool[] {
     },
     {
       name: "rag_forget",
-      description: "[RAG] Drop a file or directory subtree from the retrieval index.",
+      description:
+        "[RAG] Drop a file or directory subtree from the retrieval index.",
       inputSchema: {
         type: "object",
         properties: {

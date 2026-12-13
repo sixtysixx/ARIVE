@@ -52,7 +52,9 @@ function stripFrontmatter(text: string): string {
 function read(relativePath: string): string {
   const cached = cache.get(relativePath);
   if (cached !== undefined) return cached;
-  const file = fileURLToPath(new URL(`./content/${relativePath}`, import.meta.url));
+  const file = fileURLToPath(
+    new URL(`./content/${relativePath}`, import.meta.url),
+  );
   let text: string;
   try {
     // A Windows checkout hands back CRLF; the rules are the same either way,

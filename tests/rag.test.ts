@@ -26,7 +26,10 @@ function jsonOf(result: CallToolResult): Record<string, unknown> {
   return JSON.parse(block.text) as Record<string, unknown>;
 }
 
-function ragConfig(dbPath: string, overrides: Partial<RagConfig> = {}): RagConfig {
+function ragConfig(
+  dbPath: string,
+  overrides: Partial<RagConfig> = {},
+): RagConfig {
   return {
     dbPath,
     chunkChars: 1200,
@@ -63,10 +66,7 @@ function tempDir(prefix: string): string {
   return dir;
 }
 
-function openStore(
-  config: RagConfig,
-  provider?: EmbeddingProvider,
-): RagStore {
+function openStore(config: RagConfig, provider?: EmbeddingProvider): RagStore {
   const store = new RagStore(config, provider);
   stores.push(store);
   return store;
@@ -202,7 +202,9 @@ describe("index lifecycle", () => {
       Buffer.from([0x00, 0x01, 0x02, 0x03, 0x00, 0x04]),
     );
     fs.writeFileSync(path.join(fixtureDir, "huge.txt"), "x".repeat(600));
-    store = openStore(ragConfig(path.join(root, "rag.db"), { maxFileBytes: 500 }));
+    store = openStore(
+      ragConfig(path.join(root, "rag.db"), { maxFileBytes: 500 }),
+    );
   });
 
   test("indexes scannable files and skips binaries and oversized files", async () => {
@@ -300,23 +302,21 @@ describe("index lifecycle", () => {
          indexed_at TEXT NOT NULL
        )`,
     );
-    legacy.run("CREATE TABLE rag_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+    legacy.run(
+      "CREATE TABLE rag_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    );
     legacy.run(
       `INSERT INTO rag_files (path, mtime_ms, size, sha256, indexed_at)
        VALUES (?, ?, ?, ?, ?)`,
-      [
-        path.join(root, "old.ts"),
-        1,
-        1,
-        "sha",
-        "2024-01-01T00:00:00.000Z",
-      ],
+      [path.join(root, "old.ts"), 1, 1, "sha", "2024-01-01T00:00:00.000Z"],
     );
     legacy.close();
 
     const store = openStore(ragConfig(dbPath));
     const columns = (
-      new Database(dbPath).prepare("PRAGMA table_info(rag_files)").all() as Array<{
+      new Database(dbPath)
+        .prepare("PRAGMA table_info(rag_files)")
+        .all() as Array<{
         name: string;
       }>
     ).map((column) => column.name);
@@ -330,6 +330,18 @@ describe("index lifecycle", () => {
     const result = await store.query({ query: 'foo" OR "bar NEAR( baz*' });
     expect(result).toHaveProperty("results");
     expect(Array.isArray(result.results)).toBe(true);
+  });
+
+  test("refuses to serve a half-reindexed corpus while an index is running", async () => {
+    const internals = store as unknown as { indexing: boolean };
+    internals.indexing = true;
+    try {
+      await expect(store.query({ query: "CompressPayload" })).rejects.toThrow(
+        /already running/,
+      );
+    } finally {
+      internals.indexing = false;
+    }
   });
 });
 
@@ -396,9 +408,9 @@ describe("vector search", () => {
 
     // Simulate an index written before the dimensions key existed.
     const raw = new Database(dbPath);
-    raw.prepare("DELETE FROM rag_meta WHERE key = ?").run(
-      "embedding.dimensions",
-    );
+    raw
+      .prepare("DELETE FROM rag_meta WHERE key = ?")
+      .run("embedding.dimensions");
     raw.close();
 
     const widened: EmbeddingProvider = {
@@ -672,7 +684,10 @@ describe("embedding providers", () => {
       port: 0,
       async fetch(request) {
         const body = (await request.json()) as { input: string[] };
-        requests.push({ path: new URL(request.url).pathname, input: body.input });
+        requests.push({
+          path: new URL(request.url).pathname,
+          input: body.input,
+        });
         return Response.json({
           embeddings: body.input.map(() => [3, 4]),
         });
@@ -702,8 +717,11 @@ describe("embedding providers", () => {
   });
 
   test("openai sends auth and respects response ordering", async () => {
-    let captured: { path: string; authorization: string | null; model: string } =
-      { path: "", authorization: null, model: "" };
+    let captured: {
+      path: string;
+      authorization: string | null;
+      model: string;
+    } = { path: "", authorization: null, model: "" };
     const server = Bun.serve({
       port: 0,
       async fetch(request) {
@@ -755,7 +773,9 @@ describe("embedding providers", () => {
         batchSize: 8,
         timeoutMs: 5000,
       })!;
-      await expect(provider.embed(["x"])).rejects.toThrow(/requires OPENAI_API_KEY/);
+      await expect(provider.embed(["x"])).rejects.toThrow(
+        /requires OPENAI_API_KEY/,
+      );
     } finally {
       if (previous !== undefined) process.env.OPENAI_API_KEY = previous;
     }

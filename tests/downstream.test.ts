@@ -24,6 +24,35 @@ afterAll(async () => {
   await client.close();
 });
 
+describe("retry gating on declared idempotency", () => {
+  function stubbedClient(): DownstreamClient & { invokes: number } {
+    const client = new DownstreamClient(config) as any;
+    let invokes = 0;
+    Object.defineProperty(client, "invokes", { get: () => invokes });
+    (client as any).connect = async () => {};
+    (client as any).invoke = async () => {
+      invokes += 1;
+      throw new Error('downstream "lsp" transport closed');
+    };
+    return client;
+  }
+
+  test("does not retry a non-idempotent tool after a lost response", async () => {
+    const client = stubbedClient();
+    await expect(
+      client.callTool("die", {}, { idempotent: false }),
+    ).rejects.toThrow();
+    expect((client as any).invokes).toBe(1);
+  });
+
+  test("retries a tool with unknown or explicit idempotency", async () => {
+    const client = stubbedClient();
+    await expect(client.callTool("die", {})).rejects.toThrow();
+    // One failed invoke plus one retried invoke after the repair.
+    expect((client as any).invokes).toBe(2);
+  });
+});
+
 describe("downstream multiplexing", () => {
   test("connects to a real stdio server and lists its tools", async () => {
     const tools = await client.listTools();
@@ -60,7 +89,10 @@ describe("downstream multiplexing", () => {
   }, 20_000);
 
   test("reports a tools/list failure while still connected", async () => {
-    const late = new DownstreamClient({ ...config, env: { FAKE_LIST_FAIL: "1" } });
+    const late = new DownstreamClient({
+      ...config,
+      env: { FAKE_LIST_FAIL: "1" },
+    });
     await expect(late.listTools()).rejects.toThrow(/list failed/);
 
     const status = late.status();
@@ -111,7 +143,9 @@ describe("downstream multiplexing", () => {
           );
         }
       }
-      expect(results.some((result) => result.status === "fulfilled")).toBe(true);
+      expect(results.some((result) => result.status === "fulfilled")).toBe(
+        true,
+      );
       expect(repairs).toBe(1);
 
       const later = await crashy.callTool("echo", { text: "c" });

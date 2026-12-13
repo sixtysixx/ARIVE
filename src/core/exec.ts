@@ -18,11 +18,7 @@ export interface ExecOptions {
 
 /** Why the process ended. Exactly one applies, so the cases cannot drift apart. */
 export type ExecOutcome =
-  | "exited"
-  | "timeout"
-  | "stopped"
-  | "capExceeded"
-  | "spawnError";
+  "exited" | "timeout" | "stopped" | "capExceeded" | "spawnError";
 
 export interface ExecResult {
   code: number | null;
@@ -140,14 +136,18 @@ export function runCommand(
       child.stdin?.end();
     }
 
-    const finish = (code: number | null, signal: string | null = null): void => {
+    const finish = (
+      code: number | null,
+      signal: string | null = null,
+    ): void => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       if (killedBy !== "callback" && killedBy !== "cap") drain(true);
       // A child that exited 0 in the same tick the deadline fired answered in
       // time; the flag alone cannot tell those apart.
-      const timedOut = killedBy === "timeout" && !(code === 0 && signal === null);
+      const timedOut =
+        killedBy === "timeout" && !(code === 0 && signal === null);
       const outcome: ExecOutcome = spawnFailed
         ? "spawnError"
         : timedOut

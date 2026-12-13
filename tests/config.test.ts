@@ -33,7 +33,9 @@ function writeConfig(raw: unknown): string {
 describe("config", () => {
   test("defaults cover every spawnable namespace exactly once", () => {
     const config = defaultConfig();
-    const spawnable = NAMESPACES.filter((namespace) => namespace !== "fable");
+    const spawnable = NAMESPACES.filter(
+      (namespace) => namespace !== "fable" && namespace !== "sh",
+    );
     const namespaces = config.downstreams.map((d) => d.namespace).sort();
     expect(namespaces).toEqual([...spawnable].sort());
     expect(new Set(namespaces).size).toBe(spawnable.length);
@@ -75,7 +77,7 @@ describe("config", () => {
         },
       ],
     });
-    expect(config.downstreams).toHaveLength(NAMESPACES.length - 1);
+    expect(config.downstreams).toHaveLength(NAMESPACES.length - 2);
     const search = config.downstreams.find((d) => d.namespace === "search");
     expect(search?.enabled).toBe(true);
     expect(search?.command).toBe("custom-search");
@@ -140,9 +142,9 @@ describe("config", () => {
     expect(() => loadConfig(writeConfig({ memory: { maxItems: 0 } }))).toThrow(
       /maxItems/,
     );
-    expect(() => loadConfig(writeConfig({ search: { maxResults: 0 } }))).toThrow(
-      /maxResults/,
-    );
+    expect(() =>
+      loadConfig(writeConfig({ search: { maxResults: 0 } })),
+    ).toThrow(/maxResults/);
   });
 
   test("rag defaults are offline and fully populated", () => {
@@ -214,5 +216,37 @@ describe("config", () => {
     expect(() => loadConfig(writeConfig({ rag: { maxPerFile: 0 } }))).toThrow(
       /maxPerFile/,
     );
+  });
+});
+
+describe("web config", () => {
+  test("defaults", () => {
+    const c = defaultConfig();
+    expect(c.web.keyless).toBe(true);
+    expect(c.web.timeoutMs).toBe(8000);
+    expect(c.web.chain).toEqual([
+      "keenable",
+      "duckduckgo",
+      "startpage",
+      "mojeek",
+      "ecosia",
+      "hackernews",
+      "parallel",
+    ]);
+  });
+  test("mergeConfig chain override + unknown throws", () => {
+    expect(mergeConfig({ web: { chain: ["exa"] } }).web.chain).toEqual(["exa"]);
+    expect(() => mergeConfig({ web: { chain: ["bogus"] } })).toThrow(/bogus/);
+  });
+  test("env WEB_SEARCH_CHAIN override", () => {
+    process.env.WEB_SEARCH_CHAIN = "exa,duckduckgo";
+    try {
+      expect(loadConfig(writeConfig({})).web.chain).toEqual([
+        "exa",
+        "duckduckgo",
+      ]);
+    } finally {
+      delete process.env.WEB_SEARCH_CHAIN;
+    }
   });
 });

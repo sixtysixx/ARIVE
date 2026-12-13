@@ -2,7 +2,8 @@
   "mcpServers": {
     "arive": {
       "command": "bun",
-      "args": ["x", "--silent", "github:sixtysixx/ARIVE"]
+      "args": ["run", "arive"],
+      "env": { "ARIVE_LOG": "info" }
     }
   }
 }

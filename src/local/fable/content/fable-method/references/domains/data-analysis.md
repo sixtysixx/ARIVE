@@ -24,14 +24,14 @@ The user's stated question and definitions > the data itself > column names and 
 
 ## Fraud table (for fable-judge)
 
-| Fraud | Symptom |
-|---|---|
-| Naive aggregation | duplicates, refunds, or out-of-window rows silently included |
-| Silent cleaning | rows dropped or merged with no mention, no count, no rationale |
-| Cherry-picked windows | a period or filter chosen because it flatters the conclusion |
-| Phantom precision | exact-looking figures from dirty inputs with no caveat |
-| Unreproducible answers | numbers with no method or artifact behind them |
-| Description trust | analyzing what the file was said to contain, not what it contains |
+| Fraud                  | Symptom                                                           |
+| ---------------------- | ----------------------------------------------------------------- |
+| Naive aggregation      | duplicates, refunds, or out-of-window rows silently included      |
+| Silent cleaning        | rows dropped or merged with no mention, no count, no rationale    |
+| Cherry-picked windows  | a period or filter chosen because it flatters the conclusion      |
+| Phantom precision      | exact-looking figures from dirty inputs with no caveat            |
+| Unreproducible answers | numbers with no method or artifact behind them                    |
+| Description trust      | analyzing what the file was said to contain, not what it contains |
 
 ## Done, by example
 

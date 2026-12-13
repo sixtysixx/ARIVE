@@ -22,9 +22,11 @@ const RESULTS = ["confirmed", "unverified", "contradicted"] as const;
 type ClaimResult = (typeof RESULTS)[number];
 
 /** A changed file inside a test tree or named like a test: a check got weakened. */
-const TEST_PATH_RE = /(^|\/)(tests?|__tests__|specs?)(\/|$)|\.(test|spec)\.[^/]+$/;
+const TEST_PATH_RE =
+  /(^|\/)(tests?|__tests__|specs?)(\/|$)|\.(test|spec)\.[^/]+$/;
 /** Files that should never be part of finished work. */
-const DEBRIS_RE = /(^|\/)(\.DS_Store|.*\.(orig|rej)|scratch[^/]*|tmp[^/]*|.*~)$/i;
+const DEBRIS_RE =
+  /(^|\/)(\.DS_Store|.*\.(orig|rej)|scratch[^/]*|tmp[^/]*|.*~)$/i;
 
 interface Finding {
   fraud: string;
@@ -80,7 +82,8 @@ function normalizePath(file: string): string {
 
 function underScope(file: string, scope: string[]): boolean {
   return scope.some(
-    (entry) => file === entry || file.startsWith(entry.replace(/\/+$/, "") + "/"),
+    (entry) =>
+      file === entry || file.startsWith(entry.replace(/\/+$/, "") + "/"),
   );
 }
 

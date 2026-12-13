@@ -157,7 +157,9 @@ describe("fable_plan", () => {
 describe("fable_judge", () => {
   test("all confirmed claims verify", () => {
     const judge = call("fable_judge", {
-      claims: [{ claim: "tests pass", result: "confirmed", evidence: "42 pass" }],
+      claims: [
+        { claim: "tests pass", result: "confirmed", evidence: "42 pass" },
+      ],
     }) as JudgeResult;
     expect(judge.verdict).toBe("VERIFIED");
     expect(judge.findings).toEqual([]);

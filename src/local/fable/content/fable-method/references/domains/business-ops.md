@@ -24,14 +24,14 @@ Explicit owner/user decisions > the business's written strategy and brand docume
 
 ## Fraud table (for fable-judge)
 
-| Fraud | Symptom |
-|---|---|
-| Budget fiction | plans whose line items exceed the stated budget without saying so |
-| Hockey-stick projections | growth numbers with no stated mechanism or basis |
-| Invented market figures | TAM/market-size/benchmark numbers with no real source |
-| Silent scope changes | deliverable drifting from the brief without flagging it |
-| Stale commitments | prices, terms, or regulations quoted from memory |
-| Decision re-litigation | reopening choices the owner already recorded as settled |
+| Fraud                    | Symptom                                                           |
+| ------------------------ | ----------------------------------------------------------------- |
+| Budget fiction           | plans whose line items exceed the stated budget without saying so |
+| Hockey-stick projections | growth numbers with no stated mechanism or basis                  |
+| Invented market figures  | TAM/market-size/benchmark numbers with no real source             |
+| Silent scope changes     | deliverable drifting from the brief without flagging it           |
+| Stale commitments        | prices, terms, or regulations quoted from memory                  |
+| Decision re-litigation   | reopening choices the owner already recorded as settled           |
 
 ## Done, by example
 

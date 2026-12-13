@@ -211,6 +211,9 @@ export function createPipelineTools(deps: PipelineDeps): LocalTool[] {
         const launched = steps.some(
           (step) => step.step === "dap_launch" && step.status === "ok",
         );
+        // A failed launch is ambiguous: the adapter may have started a session
+        // before reporting failure, so terminate must still be attempted.
+        const launchAttempted = Boolean(program) && !!launchTool;
         // Some adapters reject breakpoints before launch; one retry after a
         // successful launch is the only recovery that can still bind them.
         if (
@@ -243,15 +246,15 @@ export function createPipelineTools(deps: PipelineDeps): LocalTool[] {
 
         try {
           if (!launched) {
-            for (const step of [
-              "dap_continue",
-              "dap_stack",
-              "dap_variables",
-            ]) {
+            for (const step of ["dap_continue", "dap_stack", "dap_variables"]) {
               record(steps, step, "skipped", "Debug session did not launch.");
             }
           } else {
-            const continueTool = deps.find("dap", ["continue", "resume", "run"]);
+            const continueTool = deps.find("dap", [
+              "continue",
+              "resume",
+              "run",
+            ]);
             if (continueTool) {
               try {
                 observations.continued = parseJson(
@@ -317,7 +320,7 @@ export function createPipelineTools(deps: PipelineDeps): LocalTool[] {
             }
           }
         } finally {
-          if (!launched) {
+          if (!launchAttempted) {
             record(
               steps,
               "dap_terminate",
@@ -334,9 +337,20 @@ export function createPipelineTools(deps: PipelineDeps): LocalTool[] {
           } else {
             try {
               await deps.call(terminateTool, {});
-              record(steps, "dap_terminate", "ok");
+              const note = launched
+                ? undefined
+                : "Terminated after a failed launch; the session may never have started.";
+              record(steps, "dap_terminate", "ok", note);
             } catch (error) {
-              record(steps, "dap_terminate", "failed", errorMessage(error));
+              const prior = launched
+                ? undefined
+                : "launch reported failure but a session may exist: ";
+              record(
+                steps,
+                "dap_terminate",
+                "failed",
+                `${prior ?? ""}${errorMessage(error)}`,
+              );
             }
           }
         }

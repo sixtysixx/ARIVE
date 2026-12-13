@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { dot, fromBlob, toBlob, vectorLength } from "../src/local/rag/vectors.js";
+import {
+  dot,
+  fromBlob,
+  toBlob,
+  vectorLength,
+} from "../src/local/rag/vectors.js";
 
 describe("vector codec", () => {
   test("round-trips an aligned blob", () => {

@@ -1,5 +1,42 @@
 # Changelog
 
+## 3.4.0
+
+### Added
+
+- **`web_search` / `read_url` (in-process).** Keyless multi-provider web search with sequential fallback (Keenable, DuckDuckGo, Startpage, Mojeek, Ecosia, Hacker News, Parallel) plus credentialed Exa, Firecrawl, and Perplexity providers and a gated Google browser provider (`src/local/web/*`). `read_url` returns clean Markdown via Jina Reader with a local HTML fallback and SSRF guard. Configured by the new `web` config section (`keyless`, `chain`, `timeoutMs`, `googleBrowser`) and env vars `WEB_KEYLESS`, `WEB_SEARCH_CHAIN`, `WEB_SEARCH_TIMEOUT_MS`, `EXA_API_KEY`, `FIRECRAWL_API_KEY`, `FIRECRAWL_BASE_URL`, `PERPLEXITY_API_KEY`, `PARALLEL_API_KEY`, `JINA_API_KEY`, `WEB_GOOGLE_BROWSER_PATH`. No new dependencies.
+- **Prompts library.** Vendored prompt patterns and strategies served by token-capped `list_patterns` / `render_pattern` / `list_strategies` / `apply_strategy` / `suggest_pattern` tools.
+
+### Fixed
+
+- **`arive update`.** Resolves the remote commit SHA to bypass the pinned global lockfile, handles `--help` in subcommands, and bypasses the Bun cache.
+
+### Tests
+
+- Added `tests/web-search.test.ts`, `tests/web-read.test.ts`, and web config cases in `tests/config.test.ts` (mocked fetch, no network).
+
+## 3.3.0 — 2026-12-08
+
+### Added
+
+- **`sh_*` namespace (in-process).** Added `sh_run`, `sh_run_batch`, and `sh_session` for fast POSIX shell execution, DAG batching, persistent sessions, and SSRF-guarded cached web digest (`src/local/sh/*`).
+- **Multi-agent CLI installer and hooks.** Added `arive install`, `arive uninstall`, `arive hook`, and `arive doctor` in `src/cli/install.ts`, supporting Claude, Codex, Antigravity, Gemini CLI, Hermes, OMP, OMO, OpenCode, Kilo Code, Copilot CLI, VS Code, Cline, Roo Code, Factory Droid, Amp, Kiro, Goose, Zed, Grok, Muse, Junie, Kimi Code, Mastra Code, Pi, ZCode, and DSH.
+- **`arive update`.** Added `arive update [--master | --beta | --branch <name>] [--dry-run]` to update the global install via `bun add -g github:sixtysixx/ARIVE` (defaulting to the latest branch, with `master` or `beta` channel selection).
+- **Tests.** Added `tests/sh-and-install.test.ts`.
+
+### Changed
+
+- **LSP diagnostics & capability steering.** Improved directory diagnostics handling in `src/local/lsp/tools.ts`, updated server-side capability steering in `src/local/capabilities.ts` and `src/index.ts`, and updated the `AGENTS.md` bootstrap template.
+
+## 3.2.0 — 2026-12-04
+
+### Added
+
+- `skills` namespace: `skills_list`, `skills_read`, `skills_search`, `skills_fetch` for discovering and installing agent skills from disk/GitHub.
+- `AGENTS.md` with ARIVE-first and online-research directives.
+- `CREDITS.md` consolidating project credits and inspiration.
+- `agents-md-creator` and `implicit-state-machine-finder` skills.
+
 ## 3.1.0 — 2026-11-27
 
 Two new namespaces, an active-use router, and one-shot doc hooks. `NAMESPACES` grows to nine (`lh`, `fable`), the gateway gains one tool (`arive_capabilities`), and every client now receives an awareness snippet after its first successful call. Minor, not major: every change adds to the 3.0.0 surface — no existing tool, response field, or config key changed meaning. The one difference a client can observe in ordinary use is the default doc snippet described under Changed, and `"docs": []` restores the undecorated result.

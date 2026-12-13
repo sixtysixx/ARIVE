@@ -43,7 +43,7 @@ export function createSearchTools(defaultMaxResults: number): LocalTool[] {
     {
       name: "search_query",
       description:
-        "[SEARCH] Ripgrep content search. Returns file, line, column, and the matching line. Respects .gitignore by default.",
+        "[SEARCH] Ripgrep literal/regex content search, guard-checked and compressed via ctx: when oversized. Use this when searching for string literals, comments, config keys, or cross-language text patterns. Do NOT use this when locating a code symbol, finding callers/references, or searching by concept — use find_symbol, find_referencing_symbols, or rag_query instead.",
       inputSchema: {
         type: "object",
         properties: {
@@ -159,7 +159,7 @@ export function createSearchTools(defaultMaxResults: number): LocalTool[] {
     {
       name: "search_files",
       description:
-        "[SEARCH] List files via ripgrep. Fast project-wide file discovery with optional glob filtering.",
+        "[SEARCH] List files via ripgrep, respecting .gitignore and guard rules. Use this when enumerating candidate files in an unfamiliar tree. Do NOT use this when you already have a directory path and want its symbol API surface — use get_symbols_overview instead.",
       inputSchema: {
         type: "object",
         properties: {

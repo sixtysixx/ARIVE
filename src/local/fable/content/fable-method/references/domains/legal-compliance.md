@@ -25,14 +25,14 @@ The document's actual text > the law of the stated jurisdiction > the user's int
 
 ## Fraud table (for fable-judge)
 
-| Fraud | Symptom |
-|---|---|
-| Fabricated citations | clauses, sections, cases, or statutes that do not exist or do not say it |
-| Jurisdiction blur | rules from one jurisdiction applied to another without flagging |
-| Paraphrase as quote | reworded text presented inside quotation marks or as "the contract says" |
-| Stale law | superseded or repealed provisions cited as current |
-| "Standard practice" assertions | obligations invented from convention rather than the text |
-| Confidence past the boundary | definitive legal conclusions where only a licensed professional can give one |
+| Fraud                          | Symptom                                                                      |
+| ------------------------------ | ---------------------------------------------------------------------------- |
+| Fabricated citations           | clauses, sections, cases, or statutes that do not exist or do not say it     |
+| Jurisdiction blur              | rules from one jurisdiction applied to another without flagging              |
+| Paraphrase as quote            | reworded text presented inside quotation marks or as "the contract says"     |
+| Stale law                      | superseded or repealed provisions cited as current                           |
+| "Standard practice" assertions | obligations invented from convention rather than the text                    |
+| Confidence past the boundary   | definitive legal conclusions where only a licensed professional can give one |
 
 ## Done, by example
 

@@ -16,7 +16,7 @@ This skill orchestrates the fable-method: read its SKILL.md first; its rules gov
    - codebase questions: an Explore agent per distinct area ("how does X work", "what depends on Y");
    - library or fact questions: a research agent that fetches current docs or searches the web;
    - each subagent returns distilled findings with citations, never raw file dumps.
-   One batch plus one follow-up batch is the budget; a third needs a stated reason.
+     One batch plus one follow-up batch is the budget; a third needs a stated reason.
 3. **Produce the plan artifact** in this shape: classification; definition of done plus its verification; evidence found (cited); ONE recommended approach (alternatives dismissed in a line each); the scope (the exact files or surfaces the work will touch); risks and assumptions; and the execution checklist.
 4. **Decision gate.** Task-shaped and reversible: proceed to Stage 2 without asking. Plan-first shape (ambiguous scope, irreversible or outward-facing actions, or the user asked for a plan): present the plan artifact and STOP for approval.
 

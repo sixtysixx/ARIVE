@@ -90,7 +90,9 @@ function stringLeaves(
     return;
   }
   if (typeof value === "object" && value !== null) {
-    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    for (const [key, entry] of Object.entries(
+      value as Record<string, unknown>,
+    )) {
       stringLeaves(entry, `${label}.${key}`, out, skipped, depth + 1);
     }
   }
@@ -205,7 +207,8 @@ export class HookEngine {
     const astTexts: Array<{ label: string; text: string }> = [];
     const skippedLeaves: string[] = [];
     const hasAstRule = this.guards.some(
-      (guard) => guard.rule.scope !== "text" && guard.rule.astCondition !== undefined,
+      (guard) =>
+        guard.rule.scope !== "text" && guard.rule.astCondition !== undefined,
     );
     if (hasAstRule) {
       stringLeaves(args, "args", astTexts, skippedLeaves);
@@ -221,7 +224,13 @@ export class HookEngine {
     for (const guard of this.guards) {
       if (guard.rule.scope === "text") continue;
       if (guard.tool && !guard.tool.test(tool)) continue;
-      const violation = await this.evaluate(guard, scanned, astTexts, cache, outcome);
+      const violation = await this.evaluate(
+        guard,
+        scanned,
+        astTexts,
+        cache,
+        outcome,
+      );
       if (violation) outcome.violations.push(violation);
     }
 
@@ -244,7 +253,13 @@ export class HookEngine {
     for (const guard of this.guards) {
       if (guard.rule.scope === "args") continue;
       if (tool !== undefined && guard.tool && !guard.tool.test(tool)) continue;
-      const violation = await this.evaluate(guard, scanned, astTexts, cache, outcome);
+      const violation = await this.evaluate(
+        guard,
+        scanned,
+        astTexts,
+        cache,
+        outcome,
+      );
       if (violation) outcome.violations.push(violation);
     }
 

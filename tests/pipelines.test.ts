@@ -163,7 +163,9 @@ describe("reasoned debug pipeline", () => {
     }>;
     const byStep = Object.fromEntries(steps.map((s) => [s.step, s.status]));
     expect(byStep.dap_breakpoints).toBe("ok");
-    expect(steps.find((s) => s.step === "dap_breakpoints")?.detail).toBeUndefined();
+    expect(
+      steps.find((s) => s.step === "dap_breakpoints")?.detail,
+    ).toBeUndefined();
     expect(breakpointCalls).toBe(2);
     expect(result.ok).toBe(true);
   });
@@ -194,11 +196,7 @@ describe("reasoned debug pipeline", () => {
     expect(byStep.dap_launch).toBe("failed");
     // Breakpoints are attempted before launch, so this one still ran.
     expect(byStep.dap_breakpoints).toBe("ok");
-    for (const step of [
-      "dap_continue",
-      "dap_stack",
-      "dap_variables",
-    ]) {
+    for (const step of ["dap_continue", "dap_stack", "dap_variables"]) {
       expect(byStep[step]).toBe("skipped");
     }
     expect(result.ok).toBe(false);

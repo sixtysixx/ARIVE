@@ -95,9 +95,7 @@ export class MemoryStore {
       throw new Error("content exceeds 100k characters");
 
     const digest = createHash("sha256")
-      .update(
-        `${input.hall}\x00${input.wing}\x00${input.room}\x00${content}`,
-      )
+      .update(`${input.hall}\x00${input.wing}\x00${input.room}\x00${content}`)
       .digest("hex")
       .slice(0, 16);
     const drawerId = `mem:${digest}`;
@@ -113,7 +111,9 @@ export class MemoryStore {
     try {
       const parsed = JSON.parse(prior?.tags ?? "[]") as unknown;
       if (Array.isArray(parsed)) {
-        priorTags = parsed.filter((tag): tag is string => typeof tag === "string");
+        priorTags = parsed.filter(
+          (tag): tag is string => typeof tag === "string",
+        );
       }
     } catch {
       priorTags = [];

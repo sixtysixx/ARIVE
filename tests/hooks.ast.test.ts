@@ -37,7 +37,10 @@ const NO_REQUIRE = {
   guidance: "Use ESM import instead.",
 };
 
-function engine(rawHooks: unknown, deps?: { run?: typeof runCommand }): HookEngine {
+function engine(
+  rawHooks: unknown,
+  deps?: { run?: typeof runCommand },
+): HookEngine {
   return new HookEngine(mergeConfig({ hooks: rawHooks }).hooks, deps);
 }
 
@@ -87,14 +90,22 @@ describe.skipIf(!hasSg)("ast-grep conditions", () => {
 
   test("degrades an unusable pattern instead of passing silently", async () => {
     const skip = engine({
-      guards: [{ ...NO_REQUIRE, id: "bad", astCondition: { pattern: "require(", lang: "ts" } }],
+      guards: [
+        {
+          ...NO_REQUIRE,
+          id: "bad",
+          astCondition: { pattern: "require(", lang: "ts" },
+        },
+      ],
     });
     const skipped = await skip.checkCall("lsp_edit", {
       code: 'const fs = require("fs");',
     });
     expect(skipped.blocked).toBe(false);
     expect(skipped.degraded.length).toBeGreaterThan(0);
-    expect(skipped.degraded[0]).toContain("ast-grep failed for guard rule \"bad\"");
+    expect(skipped.degraded[0]).toContain(
+      'ast-grep failed for guard rule "bad"',
+    );
     // The reason must be the diagnosis: `sg` wrappers prepend a banner that
     // used to be the first line.
     expect(skipped.degraded[0]).toContain("ERROR node");
@@ -103,7 +114,13 @@ describe.skipIf(!hasSg)("ast-grep conditions", () => {
 
     const blocked = engine({
       onAstError: "block",
-      guards: [{ ...NO_REQUIRE, id: "bad", astCondition: { pattern: "require(", lang: "ts" } }],
+      guards: [
+        {
+          ...NO_REQUIRE,
+          id: "bad",
+          astCondition: { pattern: "require(", lang: "ts" },
+        },
+      ],
     });
     const closed = await blocked.checkCall("lsp_edit", {
       code: 'const fs = require("fs");',
@@ -269,7 +286,11 @@ describe("degraded evaluations", () => {
         // The default doc hooks would append a block after the reminder.
         docs: [],
         guards: [
-          { ...NO_REQUIRE, id: "bad", astCondition: { pattern: "require(", lang: "ts" } },
+          {
+            ...NO_REQUIRE,
+            id: "bad",
+            astCondition: { pattern: "require(", lang: "ts" },
+          },
         ],
       },
       {

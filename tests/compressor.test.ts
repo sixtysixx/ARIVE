@@ -135,7 +135,9 @@ describe("ContextCompressor", () => {
 
       expect(compressor.retrieve("ctx:../../arive-escape")).toBeNull();
       expect(compressor.retrieve("ctx:")).toBeNull();
-      expect(compressor.retrieve("ctx:0123456789abcdef0123456789abcdef")).toBeNull();
+      expect(
+        compressor.retrieve("ctx:0123456789abcdef0123456789abcdef"),
+      ).toBeNull();
 
       const stored = compressor.compressText("k".repeat(200), "test", true);
       expect(compressor.retrieve(stored.ref!)).toBe("k".repeat(200));
@@ -175,9 +177,9 @@ describe("ContextCompressor", () => {
       });
 
       expect(fs.existsSync(staleFile)).toBe(false);
-      expect(fs.existsSync(path.join(storeDir, `${freshRef.ref!.slice(4)}.txt`))).toBe(
-        true,
-      );
+      expect(
+        fs.existsSync(path.join(storeDir, `${freshRef.ref!.slice(4)}.txt`)),
+      ).toBe(true);
       expect(second.retrieve(freshRef.ref!)).toBe(freshText);
       expect(second.retrieve(staleRef.ref!)).toBeNull();
     } finally {
@@ -243,7 +245,11 @@ describe("ContextCompressor envelope", () => {
     hint: string;
     omitted?: string[];
   } {
-    return JSON.parse(text) as { durable: boolean; hint: string; omitted?: string[] };
+    return JSON.parse(text) as {
+      durable: boolean;
+      hint: string;
+      omitted?: string[];
+    };
   }
 
   test("a ref without storeDir is marked memory-only", () => {
@@ -254,7 +260,7 @@ describe("ContextCompressor envelope", () => {
     expect(envelope.hint).toContain("memory only");
   });
 
-  test("a ref with storeDir is marked durable", async () => {
+  test("a ref with storeDir is durable only after the write settles", async () => {
     const storeDir = fs.mkdtempSync(path.join(os.tmpdir(), "arive-store-"));
     try {
       const compressor = new ContextCompressor({
@@ -264,11 +270,21 @@ describe("ContextCompressor envelope", () => {
         previewChars: 40,
         storeDir,
       });
-      const result = compressor.compressText("x".repeat(5000), "lsp", true);
-      const envelope = envelopeOf(result.text);
-      expect(envelope.durable).toBe(true);
-      expect(envelope.hint).toContain("on disk");
+      const text = "x".repeat(5000);
+      // The write is queued, not done: the envelope must not claim disk retention yet.
+      const pendingEnvelope = envelopeOf(
+        compressor.compressText(text, "lsp", true).text,
+      );
+      expect(pendingEnvelope.durable).toBe(false);
+      expect(pendingEnvelope.hint).toContain("not yet durable");
+
       await compressor.flush();
+      // Cache-hit path, no new write: the settled ref claims disk retention now.
+      const settledEnvelope = envelopeOf(
+        compressor.compressText(text, "lsp", true).text,
+      );
+      expect(settledEnvelope.durable).toBe(true);
+      expect(settledEnvelope.hint).toContain("on disk");
     } finally {
       fs.rmSync(storeDir, { recursive: true, force: true });
     }

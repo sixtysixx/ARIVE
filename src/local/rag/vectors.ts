@@ -16,7 +16,11 @@ export function toBlob(vector: Float32Array): Uint8Array {
 
 export function fromBlob(bytes: Uint8Array): Float32Array {
   if (bytes.byteOffset % 4 === 0) {
-    return new Float32Array(bytes.buffer, bytes.byteOffset, vectorLength(bytes));
+    return new Float32Array(
+      bytes.buffer,
+      bytes.byteOffset,
+      vectorLength(bytes),
+    );
   }
   // A shared buffer can hand out a view at an odd offset; Float32Array rejects
   // that, so those rare blobs keep the copy path.

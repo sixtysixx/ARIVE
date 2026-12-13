@@ -4,6 +4,11 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
+  ListResourcesRequestSchema,
+  ReadResourceRequestSchema,
+  ListResourceTemplatesRequestSchema,
+  ListPromptsRequestSchema,
+  GetPromptRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { ContextCompressor } from "./core/compressor.js";
@@ -21,15 +26,86 @@ import {
 } from "./core/results.js";
 import { createLocalTools } from "./local/index.js";
 import { createCapabilityTool } from "./local/capabilities.js";
+import { buildResources } from "./local/resources.js";
+import { PROMPTS } from "./local/prompts.js";
+import { listSkillSummaries } from "./local/skills.js";
 import { MemoryStore } from "./local/memory.js";
 import { RagStore } from "./local/rag/store.js";
+import { shutdownShTools } from "./local/sh/tools.js";
+import { shutdownLspTools } from "./local/lsp/tools.js";
 import { createPipelineTools } from "./pipelines/index.js";
+import {
+  evaluatePreToolUseHook,
+  runDoctor,
+  runInstall,
+  runUninstall,
+  runUpdate,
+  type HookHost,
+} from "./cli/install.js";
+type CliAction =
+  | { kind: "mcp"; configPath?: string; verbose: boolean; error?: string }
+  | {
+      kind: "install";
+      dryRun: boolean;
+      root?: string;
+      withRules: boolean;
+      noHooks: boolean;
+    }
+  | { kind: "uninstall"; dryRun: boolean }
+  | { kind: "hook"; host: string }
+  | { kind: "doctor" }
+  | { kind: "update"; dryRun: boolean; branch?: string }
+  | { kind: "help" };
+function readArgs(argv: string[]): CliAction {
+  const first = argv[0];
+  if (
+    first === "--help" ||
+    first === "-h" ||
+    first === "help" ||
+    argv.includes("--help") ||
+    argv.includes("-h")
+  ) {
+    return { kind: "help" };
+  }
+  if (first === "install") {
+    let dryRun = false;
+    let withRules = false;
+    let noHooks = false;
+    let root: string | undefined;
+    for (let i = 1; i < argv.length; i++) {
+      const a = argv[i];
+      if (a === "--dry-run") dryRun = true;
+      else if (a === "--with-rules") withRules = true;
+      else if (a === "--no-hooks") noHooks = true;
+      else if (a === "--root") root = argv[++i];
+    }
+    return { kind: "install", dryRun, root, withRules, noHooks };
+  }
+  if (first === "uninstall") {
+    return { kind: "uninstall", dryRun: argv.includes("--dry-run") };
+  }
+  if (first === "hook") {
+    return { kind: "hook", host: argv[1] ?? "" };
+  }
+  if (first === "doctor") {
+    return { kind: "doctor" };
+  }
+  if (first === "update") {
+    let dryRun = false;
+    let branch: string | undefined;
+    for (let i = 1; i < argv.length; i++) {
+      const a = argv[i];
+      if (a === "--dry-run") dryRun = true;
+      else if (a === "--master") branch = "master";
+      else if (a === "--beta") branch = "beta";
+      else if (a === "--branch" || a === "-b") branch = argv[++i];
+    }
+    return { kind: "update", dryRun, branch };
+  }
+  if (first === "--help" || first === "-h" || first === "help") {
+    return { kind: "help" };
+  }
 
-function readArgs(argv: string[]): {
-  configPath?: string;
-  verbose: boolean;
-  error?: string;
-} {
   let configPath: string | undefined;
   let verbose = false;
   for (let i = 0; i < argv.length; i++) {
@@ -38,7 +114,12 @@ function readArgs(argv: string[]): {
       // A trailing `--config` would otherwise start the gateway on defaults,
       // silently ignoring the path the user meant to pass.
       if (argv[i + 1] === undefined) {
-        return { configPath, verbose, error: "--config requires a path" };
+        return {
+          kind: "mcp",
+          configPath,
+          verbose,
+          error: "--config requires a path",
+        };
       }
       configPath = argv[i + 1];
       i += 1;
@@ -46,16 +127,104 @@ function readArgs(argv: string[]): {
       verbose = true;
     }
   }
-  return { configPath, verbose };
+  return { kind: "mcp", configPath, verbose };
 }
 
 const parsed = readArgs(process.argv.slice(2));
-if (parsed.verbose) process.env.ARIVE_LOG = "debug";
+if (parsed.kind === "mcp" && parsed.verbose) process.env.ARIVE_LOG = "debug";
+
+function matchTemplate(
+  template: string,
+  uri: string,
+): Record<string, string> | null {
+  const re = new RegExp(
+    "^" +
+      template
+        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        .replace(/\{([^}]+)\}/g, "([^/]+)") +
+      "$",
+  );
+  const m = uri.match(re);
+  if (!m) return null;
+  const keys = [...template.matchAll(/\{([^}]+)\}/g)].map((x) => x[1]);
+  const out: Record<string, string> = {};
+  keys.forEach((k, i) => {
+    out[k] = m[i + 1];
+  });
+  return out;
+}
 
 async function main(): Promise<void> {
+  if (parsed.kind === "help") {
+    process.stdout.write(
+      [
+        "arive — ARIVE MCP gateway & fast local runner",
+        "",
+        "Usage:",
+        "  arive [--config <path>] [--verbose]       Start MCP stdio server",
+        "  arive install [--dry-run] [--with-rules] [--no-hooks] [--root <dir>]",
+        "  arive uninstall [--dry-run]",
+        "  arive hook <antigravity|claude-code|gemini-cli|hermes|zcode>",
+        "  arive doctor",
+        "  arive update [--master | --beta | --branch <name>] [--dry-run]",
+      ].join("\n") + "\n",
+    );
+    return;
+  }
+  if (parsed.kind === "install") {
+    process.stdout.write(
+      runInstall({
+        dryRun: parsed.dryRun,
+        root: parsed.root,
+        withRules: parsed.withRules,
+        noHooks: parsed.noHooks,
+      }) + "\n",
+    );
+    return;
+  }
+  if (parsed.kind === "uninstall") {
+    process.stdout.write(runUninstall({ dryRun: parsed.dryRun }) + "\n");
+    return;
+  }
+  if (parsed.kind === "hook") {
+    const hostRaw = parsed.host.trim().toLowerCase();
+    const host: HookHost =
+      hostRaw === "antigravity" || hostRaw === "agy"
+        ? "antigravity"
+        : hostRaw === "claude-code" || hostRaw === "claude"
+          ? "claude-code"
+          : hostRaw === "gemini-cli" || hostRaw === "gemini"
+            ? "gemini-cli"
+            : hostRaw === "hermes" || hostRaw === "hermes-agent"
+              ? "hermes"
+              : hostRaw === "zcode" || hostRaw === "zcode-cli"
+                ? "zcode"
+                : (() => {
+                    throw new Error(
+                      `Unsupported hook host '${parsed.host}' (expected antigravity, claude-code, gemini-cli, hermes, or zcode)`,
+                    );
+                  })();
+    const chunks: Buffer[] = [];
+    for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+    process.stdout.write(
+      evaluatePreToolUseHook(host, Buffer.concat(chunks).toString("utf8")) +
+        "\n",
+    );
+    return;
+  }
+  if (parsed.kind === "doctor") {
+    process.stdout.write((await runDoctor()) + "\n");
+    return;
+  }
+  if (parsed.kind === "update") {
+    process.stdout.write(
+      (await runUpdate({ branch: parsed.branch, dryRun: parsed.dryRun })) +
+        "\n",
+    );
+    return;
+  }
   if (parsed.error) throw new Error(parsed.error);
   const config = loadConfig(parsed.configPath);
-
   const compressor = new ContextCompressor(config.compression);
   const hooks = new HookEngine(config.hooks);
   const memory = new MemoryStore(config.memory);
@@ -74,14 +243,18 @@ async function main(): Promise<void> {
 
   // The same routing text is advertised at handshake and served by
   // arive_capabilities, so a reconnecting client cannot see two versions.
-  const instructions = buildInstructions(config.hooks);
+  const instructions = buildInstructions(config.hooks, listSkillSummaries());
 
   // The server exists before the registry so discovery can announce late
   // arrivals through notifications/tools/list_changed.
   const server = new Server(
     { name: config.server.name, version: config.server.version },
     {
-      capabilities: { tools: { listChanged: true } },
+      capabilities: {
+        tools: { listChanged: true },
+        resources: {},
+        prompts: {},
+      },
       instructions,
     },
   );
@@ -126,20 +299,77 @@ async function main(): Promise<void> {
     clients,
     [...localTools, ...pipelines, statusTool, capabilityTool],
     () => {
-      void server
-        .sendToolListChanged()
-        .catch((error: unknown) =>
-          log("warn", "tools/list_changed failed", {
-            error: errorMessage(error),
-          }),
-        );
+      void server.sendToolListChanged().catch((error: unknown) =>
+        log("warn", "tools/list_changed failed", {
+          error: errorMessage(error),
+        }),
+      );
     },
   );
 
   server.setRequestHandler(ListToolsRequestSchema, async () => {
-    const tools = await registry.listTools();
+    // Mid-drain discovery would spawn downstreams that are being torn down:
+    // serve the cached route table instead.
+    const tools = shuttingDown
+      ? registry.staticListTools()
+      : await registry.listTools();
     log("debug", `tools/list -> ${tools.length} tools`);
     return { tools };
+  });
+
+  const { resources, templates } = buildResources(instructions, () =>
+    JSON.stringify({
+      namespaces: registry.namespaceSummary(),
+      discovery: registry.discoveryState,
+    }),
+  );
+  server.setRequestHandler(ListResourcesRequestSchema, async () => ({
+    resources: resources.map((r) => ({
+      uri: r.uri,
+      name: r.name,
+      description: r.description,
+      mimeType: r.mimeType,
+    })),
+  }));
+  server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => ({
+    resourceTemplates: templates.map((t) => ({
+      uriTemplate: t.uriTemplate,
+      name: t.name,
+      description: t.description,
+      mimeType: t.mimeType,
+    })),
+  }));
+  server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
+    const r = resources.find((x) => x.uri === request.params.uri);
+    if (r)
+      return {
+        contents: [{ uri: r.uri, mimeType: r.mimeType, text: r.read() }],
+      };
+    // try templates
+    for (const t of templates) {
+      const m = matchTemplate(t.uriTemplate, request.params.uri);
+      if (m)
+        return {
+          contents: [
+            { uri: request.params.uri, mimeType: t.mimeType, text: t.read(m) },
+          ],
+        };
+    }
+    throw new Error(`Unknown resource ${request.params.uri}`);
+  });
+
+  server.setRequestHandler(ListPromptsRequestSchema, async () => ({
+    prompts: PROMPTS.map((p) => ({
+      name: p.name,
+      description: p.description,
+      arguments: p.arguments,
+    })),
+  }));
+  server.setRequestHandler(GetPromptRequestSchema, async (request) => {
+    const p = PROMPTS.find((x) => x.name === request.params.name);
+    if (!p) throw new Error(`Unknown prompt ${request.params.name}`);
+    const args = (request.params.arguments ?? {}) as Record<string, string>;
+    return { messages: p.render(args) as any };
   });
 
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
@@ -159,6 +389,10 @@ async function main(): Promise<void> {
       return hooks.annotate(name, applyCompression(name, result), outcome);
     } catch (error) {
       log("error", `tool ${name} failed`, { error: errorMessage(error) });
+      // An abandoned call must not surface a raw SQLite/store error from stores
+      // that were closed beneath it during shutdown.
+      if (shuttingDown)
+        return errorResult("gateway is shutting down", { tool: name });
       return errorResult(errorMessage(error), { tool: name });
     } finally {
       inFlight -= 1;
@@ -210,6 +444,10 @@ async function main(): Promise<void> {
         log("warn", `compression flush failed: ${errorMessage(error)}`);
       }
       await Promise.allSettled(clients.map((client) => client.close()));
+      shutdownShTools();
+      await shutdownLspTools().catch((error: unknown) =>
+        log("warn", `lsp shutdown failed: ${errorMessage(error)}`),
+      );
       try {
         memory.close();
       } catch (error) {

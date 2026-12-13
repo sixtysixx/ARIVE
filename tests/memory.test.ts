@@ -225,7 +225,10 @@ describe("memory adapter", () => {
     const recalled = jsonOf(
       await tools.mem_recall!.handler({ wing: "My Wing", limit: 10 }),
     );
-    const results = recalled.results as Array<{ content: string; wing: string }>;
+    const results = recalled.results as Array<{
+      content: string;
+      wing: string;
+    }>;
     expect(results).toHaveLength(1);
     expect(results[0]!.wing).toBe("my-wing");
     expect(results[0]!.content).toContain("wing normalization works");
@@ -237,9 +240,7 @@ describe("memory adapter", () => {
       hall: "findings",
     });
 
-    const literal = jsonOf(
-      await tools.mem_recall!.handler({ query: "100%" }),
-    );
+    const literal = jsonOf(await tools.mem_recall!.handler({ query: "100%" }));
     expect((literal.results as unknown[]).length).toBe(0);
 
     const spelled = jsonOf(

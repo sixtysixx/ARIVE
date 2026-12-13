@@ -1,7 +1,7 @@
 {
   "server": {
     "name": "arive",
-    "version": "3.1.0"
+    "version": "3.4.0"
   },
   "compression": {
     "enabled": true,
@@ -15,6 +15,20 @@
   },
   "search": {
     "maxResults": 50
+  },
+  "web": {
+    "keyless": true,
+    "chain": [
+      "keenable",
+      "duckduckgo",
+      "startpage",
+      "mojeek",
+      "ecosia",
+      "hackernews",
+      "parallel"
+    ],
+    "timeoutMs": 8000,
+    "googleBrowser": false
   },
   "rag": {
     "dbPath": ".arive/rag.db",
