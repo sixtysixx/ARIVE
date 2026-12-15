@@ -247,7 +247,7 @@ export function createCapabilityTool(deps: {
     name: "arive_capabilities",
     compressible: false,
     description:
-      "[ARIVE] Start here in a new session: the job-to-tool map for this gateway, each entry's use-when trigger, and whether its namespace is live right now.",
+      "[ARIVE] Job-to-tool map: each tool's use-when trigger + live namespace availability. Start here in a new session.",
     inputSchema: {
       type: "object",
       properties: {

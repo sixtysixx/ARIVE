@@ -14,7 +14,7 @@ export function createGuardTools(hooks: HookEngine): LocalTool[] {
       // The answer is the point: an envelope would hide the abort decision.
       compressible: false,
       description:
-        "[ARIVE] Evaluate guard rules against generated text before submitting or committing it. Returns abort:true with the rule's guidance when a text-scope guard matches; pass includeRules:true to receive the rule set.",
+        "[ARIVE] Check generated text against guard rules; abort:true + guidance on match. includeRules:true returns the rule set.",
       inputSchema: {
         type: "object",
         properties: {

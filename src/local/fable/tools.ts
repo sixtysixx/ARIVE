@@ -92,7 +92,7 @@ function fableMethodTool(): LocalTool {
     name: "fable_method",
     compressible: false,
     description:
-      "[FABLE] Load the fable-method rules: the classify → define done → gather evidence → decide → act → verify → report loop, its deep references, the orchestrated loop/judge/domain skills, or one of eight domain adapters.",
+      "[FABLE] Load fable-method rules (classify→done→evidence→decide→act→verify→report), deep references, loop/judge/domain skills, or a domain adapter.",
     inputSchema: {
       type: "object",
       properties: {
@@ -128,7 +128,7 @@ function fablePlanTool(): LocalTool {
     name: "fable_plan",
     compressible: false,
     description:
-      "[FABLE] Turn a classified ask into the method's plan artifact: definition of done with its named verification, cited evidence, one recommendation, declared scope, and a checklist. Validation failures return the artifact plus the missing fields; nothing is written.",
+      "[FABLE] Build a plan artifact for a classified ask: done definition, verification, evidence, recommendation, scope, checklist. Writes nothing.",
     inputSchema: {
       type: "object",
       properties: {
@@ -286,7 +286,7 @@ function fableJudgeTool(): LocalTool {
     name: "fable_judge",
     compressible: false,
     description:
-      "[FABLE] Adversarial judge for finished work. Pass each claim with what you actually observed; returns VERIFIED / VERIFIED WITH CAVEATS / REFUTED, the frauds visible in the facts you supply, and the report lines the method requires. The gateway executes nothing.",
+      "[FABLE] Adversarially judge finished work from caller-supplied claims+evidence: VERIFIED / WITH CAVEATS / REFUTED + frauds + required report lines. Executes nothing.",
     inputSchema: {
       type: "object",
       properties: {

@@ -31,7 +31,7 @@ export function createShTools(): LocalTool[] {
     {
       name: "sh_run",
       description:
-        "[SH] Run a single POSIX/bash command in-process (rg, grep, fd, find, ls, cat, head, tail, wc, sort, uniq, sed, diff, cut, tr, awk, jq, xargs, tee, nl, stat, du, outline, slice, fetch, mkdir, rm, cp, mv, compact) with a 64 MB file cache, or an isolated external process with 150ms orphan-pipe closing. Prefer this over spawning PowerShell/Bash shells on Windows; do NOT use it instead of LSP symbol tools (find_symbol, find_referencing_symbols, rename_symbol) for code symbol lookup or refactors.",
+        "[SH] Run one POSIX/bash command in-process (cached) or isolated external process. Prefer over spawning PowerShell/Bash. Do NOT use for symbol lookup/refactors — use LSP tools.",
       annotations: {
         readOnlyHint: false,
         idempotentHint: false,
@@ -84,7 +84,7 @@ export function createShTools(): LocalTool[] {
     {
       name: "sh_run_batch",
       description:
-        "[SH] Run N shell commands in parallel (or DAG `after` order using $OUT_<id> / $FILE_<id>) in one call with a compact total output budget (default 8800 B). Use this when running 2+ independent checks, searches, or web fetches instead of sequential shell calls.",
+        "[SH] Run N commands in parallel or DAG `after` order ($OUT_<id>/$FILE_<id>), one compact call. Use for 2+ independent checks instead of sequential calls.",
       annotations: {
         readOnlyHint: false,
         idempotentHint: false,
@@ -207,7 +207,7 @@ export function createShTools(): LocalTool[] {
     {
       name: "sh_session",
       description:
-        "[SH] Manage long-running background servers, watchers, or REPL sessions (`start`, `read`, `write`, `kill`) with optional `wait_for` regex or `port:<N>` readiness check.",
+        "[SH] Manage background servers/watchers/REPLs (start/read/write/kill) with wait_for regex or port readiness.",
       annotations: {
         readOnlyHint: false,
         idempotentHint: false,

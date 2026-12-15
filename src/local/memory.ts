@@ -303,7 +303,7 @@ export function createMemoryTools(store: MemoryStore): LocalTool[] {
     {
       name: "mem_remember",
       description:
-        "[MEM] Store a durable fact, decision, or finding in the spatial memory hierarchy (wing/room/hall). Idempotent per (wing, room, hall, content); re-writing the same drawer merges tags and updates importance.",
+        "[MEM] Store a durable fact/decision/finding in the spatial memory hierarchy (wing/room/hall); idempotent per (wing,room,hall,content).",
       inputSchema: {
         type: "object",
         properties: {

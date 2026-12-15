@@ -231,7 +231,7 @@ export function createPromptTools(): LocalTool[] {
       name: "suggest_pattern",
       compressible: true,
       description:
-        "Return the suggest_pattern meta-prompt for a task (system prompt + task). Large by design; only returned on explicit call and ctx-compressible.",
+        "Return the suggest_pattern meta-prompt (system+task) for a task. Large; explicit call only, ctx-compressible.",
       inputSchema: {
         type: "object",
         properties: { task: { type: "string" } },

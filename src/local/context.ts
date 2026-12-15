@@ -12,7 +12,7 @@ export function createContextTools(compressor: ContextCompressor): LocalTool[] {
     {
       name: "context_compress",
       description:
-        "[CONTEXT] Compress an oversized payload into a reversible ctx: reference. The original is retained losslessly and can be recovered with context_retrieve.",
+        "[CONTEXT] Compress an oversized payload to a reversible ctx: ref (lossless; recover via context_retrieve).",
       inputSchema: {
         type: "object",
         properties: {
