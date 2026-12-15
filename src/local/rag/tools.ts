@@ -14,7 +14,7 @@ export function createRagTools(store: RagStore): LocalTool[] {
     {
       name: "rag_index",
       description:
-        "[RAG] Build or refresh the local retrieval index over a file tree (incremental by mtime+hash). Chunks are line-ranged and searchable immediately; embeddings are added when rag.embeddings.provider is configured.",
+        "[RAG] Build/refresh the local retrieval index over a file tree (incremental mtime+hash, line-ranged chunks; embeddings if configured).",
       inputSchema: {
         type: "object",
         properties: {
@@ -61,7 +61,7 @@ export function createRagTools(store: RagStore): LocalTool[] {
     {
       name: "rag_query",
       description:
-        "[RAG] Hybrid retrieval: BM25 over code-aware identifiers fused with cosine similarity when embeddings exist. Returns ranked chunks with path:line citations.",
+        "[RAG] Hybrid BM25+vector retrieval over the indexed corpus; ranked chunks with path:line citations.",
       inputSchema: {
         type: "object",
         properties: {

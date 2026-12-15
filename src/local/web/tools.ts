@@ -23,7 +23,7 @@ export function createWebTools(
     {
       name: "web_search",
       description:
-        "[WEB] Search the public web (keyless providers with sequential fallback) for external/current information. Use this for web search; use read_url for a known URL. Not for local files/code — use read/search_query.",
+        "[WEB] Search the public web (keyless providers, sequential fallback) for current/external info. Known URL → read_url; local files/code → read/search_query.",
       inputSchema: {
         type: "object",
         properties: {
@@ -76,7 +76,7 @@ export function createWebTools(
     {
       name: "read_url",
       description:
-        "[WEB] Fetch a known http(s) URL and return clean Markdown (Jina Reader, local fallback). Use this for a known URL; use web_search to discover URLs. Not for local files/code — use read/search_query.",
+        "[WEB] Fetch a known http(s) URL as clean Markdown (Jina Reader, local fallback). Discovering URLs → web_search; local files → read.",
       inputSchema: {
         type: "object",
         properties: {
