@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { ToolRegistry, sanitizeToolName } from "../src/core/registry.js";
+import {
+  ToolRegistry,
+  sanitizeToolName,
+  shortToolDescription,
+  withCanonicalDescriptionMeta,
+} from "../src/core/registry.js";
 import type { LocalTool } from "../src/core/results.js";
 import type { DownstreamConfig } from "../src/core/config.js";
 import { DownstreamClient } from "../src/core/mcp-client.js";
@@ -246,5 +251,94 @@ describe("registry coverage extras", () => {
     expect(() =>
       registry.registerLocal({ ...localTool, name: "arive_second" }),
     ).not.toThrow();
+  });
+});
+
+describe("tool description optimization", () => {
+  test("shortToolDescription keeps short text and clips long text under 80 chars", () => {
+    expect(shortToolDescription("  short   text  ")).toBe("short text");
+    const withSpaces =
+      "This is a deliberately long tool description that should be clipped at a word boundary rather than mid-word.";
+    const clipped = shortToolDescription(withSpaces);
+    expect(clipped.length).toBeLessThan(80);
+    expect(clipped.endsWith("…")).toBe(true);
+    expect(withSpaces.startsWith(clipped.slice(0, -1))).toBe(true);
+
+    const noSpaces = "x".repeat(120);
+    const hard = shortToolDescription(noSpaces);
+    expect(hard.length).toBe(79);
+    expect(hard.endsWith("…")).toBe(true);
+  });
+
+  test("withCanonicalDescriptionMeta merges existing metadata", () => {
+    expect(withCanonicalDescriptionMeta(undefined, "canon")).toEqual({
+      arive: { description: "canon" },
+    });
+    expect(
+      withCanonicalDescriptionMeta(
+        { other: 1, arive: { suggest: [] } },
+        "canon",
+      ),
+    ).toEqual({
+      other: 1,
+      arive: { suggest: [], description: "canon" },
+    });
+    expect(
+      withCanonicalDescriptionMeta({ arive: "not-an-object" }, "canon"),
+    ).toEqual({ arive: { description: "canon" } });
+  });
+
+  test("local tools keep the canonical description in _meta", () => {
+    const canonical =
+      "A very long canonical description for the local tool that exceeds the eighty character budget by a wide margin.";
+    const registry = new ToolRegistry([], [
+      {
+        ...localTool,
+        description: "Short local description.",
+        canonicalDescription: canonical,
+      },
+    ]);
+    const listed = registry.staticListTools();
+    const tool = listed.find((t) => t.name === "arive_local_tool")!;
+    expect(tool.description).toBe("Short local description.");
+    expect(tool._meta).toEqual({ arive: { description: canonical } });
+  });
+
+  test("local tools without a canonical description omit _meta", () => {
+    const registry = new ToolRegistry([], [localTool]);
+    const tool = registry
+      .staticListTools()
+      .find((t) => t.name === "arive_local_tool")!;
+    expect(tool._meta).toBeUndefined();
+  });
+
+  test("downstream descriptions are clipped with the canonical text in _meta", async () => {
+    const longDesc =
+      "This downstream tool does a great many things including thing one, thing two, and thing three with extensive detail.";
+    const client = fakeClient({
+      listTools: async () => [
+        tool("long", {
+          description: longDesc,
+          _meta: { keep: true, arive: { existing: "yes" } },
+        }),
+        tool("short", { description: "Short remote description." }),
+      ],
+    });
+    const registry = new ToolRegistry([client], []);
+    await registry.refresh();
+    const tools = registry.staticListTools();
+    const long = tools.find((t) => t.name === "think_long")!;
+    expect(long.description!.length).toBeLessThan(80);
+    expect(long.description!.endsWith("…")).toBe(true);
+    expect(long._meta).toEqual({
+      keep: true,
+      arive: {
+        existing: "yes",
+        description: `[THINK] ${longDesc}`,
+      },
+    });
+    const short = tools.find((t) => t.name === "think_short")!;
+    expect(short.description).toBe("[THINK] Short remote description.");
+    expect(short._meta).toBeUndefined();
   });
 });

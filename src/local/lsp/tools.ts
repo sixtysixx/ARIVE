@@ -646,19 +646,34 @@ function balancedCode(code: string): boolean {
 }
 
 const OVERVIEW_DESC =
+  "Outline file/dir symbols; Do NOT use this when you know the symbol.";
+const OVERVIEW_CANON =
   "Outline a file/dir: symbols, kinds, qualified names, lines — no bodies. First call on an unseen file. Do NOT use this when you know the exact symbol (find_symbol) or the file is tiny (read it).";
 const FIND_DESC =
+  "Fetch a symbol by name; Do NOT use this when the file is unknown.";
+const FIND_CANON =
   "Fetch one symbol by name (signature; body with include_body) without reading its file. Do NOT use this when you don't know the file yet — get_symbols_overview first.";
 const REFS_DESC =
+  "Find symbol usages project-wide; Do NOT use this when searching text.";
+const REFS_CANON =
   "Find every use of a symbol project-wide (path:line + snippet). Use before changing/deleting a symbol. Do NOT use this when searching text/concepts — identifiers only.";
 const DIAG_DESC =
+  "LSP type/compile errors; Do NOT use this when checking behavior.";
+const DIAG_CANON =
   "LSP compile/type errors for a file or project. Use after edits. Do NOT use this when checking correctness — type/syntax only, not logic; run tests for behavior.";
 const REPLACE_DESC =
+  "Replace a function body by symbol; Do NOT use this when edits are small.";
+const REPLACE_CANON =
   "Replace a named function's whole body by symbol name (no line numbers). Do NOT use this when the edit is small/surgical — use your file-edit tool.";
 function insertDesc(position: "before" | "after"): string {
+  return `Insert code ${position} a symbol; Do NOT use this when anchoring to lines.`;
+}
+function insertCanon(position: "before" | "after"): string {
   return `Insert code immediately ${position} a named symbol (sibling, not child). Do NOT use this when anchoring to a line/file edge — use your file-edit tool.`;
 }
 const RENAME_DESC =
+  "Scope-aware symbol rename; Do NOT use this when renaming strings/keys.";
+const RENAME_CANON =
   "Scope-aware rename of a symbol everywhere referenced; strings/comments untouched. Do NOT use this when the name is a string/config key, not a symbol (search text).";
 
 function strArg(
@@ -685,6 +700,7 @@ export function createLspTools(deps: LspToolDeps = {}): LocalTool[] {
     {
       name: "get_symbols_overview",
       description: OVERVIEW_DESC,
+      canonicalDescription: OVERVIEW_CANON,
       annotations: readOnly,
       inputSchema: {
         type: "object",
@@ -749,6 +765,7 @@ export function createLspTools(deps: LspToolDeps = {}): LocalTool[] {
     {
       name: "find_symbol",
       description: FIND_DESC,
+      canonicalDescription: FIND_CANON,
       annotations: readOnly,
       inputSchema: {
         type: "object",
@@ -813,6 +830,7 @@ export function createLspTools(deps: LspToolDeps = {}): LocalTool[] {
     {
       name: "find_referencing_symbols",
       description: REFS_DESC,
+      canonicalDescription: REFS_CANON,
       annotations: readOnly,
       inputSchema: {
         type: "object",
@@ -903,6 +921,7 @@ export function createLspTools(deps: LspToolDeps = {}): LocalTool[] {
     {
       name: "get_diagnostics",
       description: DIAG_DESC,
+      canonicalDescription: DIAG_CANON,
       annotations: readOnly,
       inputSchema: {
         type: "object",
@@ -1038,6 +1057,7 @@ export function createLspTools(deps: LspToolDeps = {}): LocalTool[] {
     {
       name: "replace_symbol_body",
       description: REPLACE_DESC,
+      canonicalDescription: REPLACE_CANON,
       annotations: {
         readOnlyHint: false,
         idempotentHint: false,
@@ -1109,6 +1129,7 @@ export function createLspTools(deps: LspToolDeps = {}): LocalTool[] {
     {
       name: "insert_before_symbol",
       description: insertDesc("before"),
+      canonicalDescription: insertCanon("before"),
       annotations: {
         readOnlyHint: false,
         idempotentHint: false,
@@ -1132,6 +1153,7 @@ export function createLspTools(deps: LspToolDeps = {}): LocalTool[] {
     {
       name: "insert_after_symbol",
       description: insertDesc("after"),
+      canonicalDescription: insertCanon("after"),
       annotations: {
         readOnlyHint: false,
         idempotentHint: false,
@@ -1155,6 +1177,7 @@ export function createLspTools(deps: LspToolDeps = {}): LocalTool[] {
     {
       name: "rename_symbol",
       description: RENAME_DESC,
+      canonicalDescription: RENAME_CANON,
       annotations: {
         readOnlyHint: false,
         idempotentHint: false,

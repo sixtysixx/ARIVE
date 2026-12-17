@@ -267,8 +267,8 @@ export function createGateway(config: AriveConfig): Gateway {
     name: "arive_status",
     // Health stays readable: an envelope would hide the report being asked for.
     compressible: false,
-    description:
-      "[ARIVE] Gateway health: per-namespace tool counts, downstream connection state, and compression store usage.",
+    description: "[ARIVE] Gateway health, namespaces, downstreams, and compression.",
+      canonicalDescription: "[ARIVE] Gateway health: per-namespace tool counts, downstream connection state, and compression store usage.",
     inputSchema: { type: "object", properties: {} },
     suggest: {
       useWhen: "gateway health: per-namespace tool counts, downstream connection state, and compression store usage",

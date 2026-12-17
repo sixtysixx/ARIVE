@@ -302,8 +302,8 @@ export function createMemoryTools(store: MemoryStore): LocalTool[] {
   return [
     {
       name: "mem_remember",
-      description:
-        "[MEM] Store a durable fact/decision/finding in the spatial memory hierarchy (wing/room/hall); idempotent per (wing,room,hall,content).",
+      description: "[MEM] Store a durable fact/decision/finding in memory (idempotent).",
+        canonicalDescription: "[MEM] Store a durable fact/decision/finding in the spatial memory hierarchy (wing/room/hall); idempotent per (wing,room,hall,content).",
       inputSchema: {
         type: "object",
         properties: {
@@ -342,8 +342,8 @@ export function createMemoryTools(store: MemoryStore): LocalTool[] {
     },
     {
       name: "mem_recall",
-      description:
-        "[MEM] Search the memory hierarchy by free text and/or wing, room, hall. Returns the most recently accessed matches.",
+      description: "[MEM] Search memory by text/wing/room/hall; returns recent matches.",
+        canonicalDescription: "[MEM] Search the memory hierarchy by free text and/or wing, room, hall. Returns the most recently accessed matches.",
       inputSchema: {
         type: "object",
         properties: {

@@ -197,8 +197,8 @@ export function createPromptTools(deps: PromptToolDeps = {}): LocalTool[] {
     {
       name: "list_patterns",
       compressible: true,
-      description:
-        "List prompt patterns (name + 1-line description), paginated. Use search/limit; never returns all ~270 at once.",
+      description: "List prompt patterns (name + summary), paginated; use search/limit.",
+        canonicalDescription: "List prompt patterns (name + 1-line description), paginated. Use search/limit; never returns all ~270 at once.",
       inputSchema: {
         type: "object",
         properties: {
@@ -299,8 +299,8 @@ export function createPromptTools(deps: PromptToolDeps = {}): LocalTool[] {
     {
       name: "suggest_pattern",
       compressible: true,
-      description:
-        "Return the suggest_pattern meta-prompt (system+task) for a task. Large; explicit call only, ctx-compressible.",
+      description: "Return the suggest_pattern meta-prompt for a task; large, explicit.",
+        canonicalDescription: "Return the suggest_pattern meta-prompt (system+task) for a task. Large; explicit call only, ctx-compressible.",
       inputSchema: {
         type: "object",
         properties: { task: { type: "string" } },

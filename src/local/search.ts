@@ -45,8 +45,8 @@ export function createSearchTools(
   return [
     {
       name: "search_query",
-      description:
-        "[SEARCH] Ripgrep literal/regex search (guard-checked, ctx-compressed when oversized). For literals/comments/config keys. Do NOT use for symbols/concepts — find_symbol/rag_query.",
+      description: "[SEARCH] Ripgrep literal/regex search; Do NOT use for symbols/concepts.",
+        canonicalDescription: "[SEARCH] Ripgrep literal/regex search (guard-checked, ctx-compressed when oversized). For literals/comments/config keys. Do NOT use for symbols/concepts — find_symbol/rag_query.",
       inputSchema: {
         type: "object",
         properties: {
@@ -164,8 +164,8 @@ export function createSearchTools(
     },
     {
       name: "search_files",
-      description:
-        "[SEARCH] List files via ripgrep (.gitignore-respecting). For enumerating an unfamiliar tree. Do NOT use for a known dir's API surface — get_symbols_overview.",
+      description: "[SEARCH] List files via ripgrep; Do NOT use for a known API surface.",
+        canonicalDescription: "[SEARCH] List files via ripgrep (.gitignore-respecting). For enumerating an unfamiliar tree. Do NOT use for a known dir's API surface — get_symbols_overview.",
       inputSchema: {
         type: "object",
         properties: {

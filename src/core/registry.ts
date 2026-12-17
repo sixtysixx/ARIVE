@@ -43,6 +43,34 @@ export function sanitizeToolName(name: string): string {
   return name.replace(/[^A-Za-z0-9_-]/g, "_");
 }
 
+/** Maximum length of an exposed tool description (strictly under 80 chars). */
+export const MAX_TOOL_DESCRIPTION_CHARS = 79;
+
+/** Collapses whitespace and clips a tool description under 80 characters. */
+export function shortToolDescription(text: string): string {
+  const oneLine = text.replace(/\s+/g, " ").trim();
+  if (oneLine.length <= MAX_TOOL_DESCRIPTION_CHARS) return oneLine;
+  const clipped = oneLine.slice(0, MAX_TOOL_DESCRIPTION_CHARS - 1);
+  const lastSpace = clipped.lastIndexOf(" ");
+  const base = (lastSpace > 40 ? clipped.slice(0, lastSpace) : clipped).replace(
+    /[\s,;:.—-]+$/,
+    "",
+  );
+  return `${base}…`;
+}
+
+/** Merges the canonical description into a tool's `_meta.arive` record. */
+export function withCanonicalDescriptionMeta(
+  existing: Tool["_meta"] | undefined,
+  canonical: string,
+): Tool["_meta"] {
+  const arive =
+    existing && typeof existing.arive === "object" && existing.arive !== null
+      ? (existing.arive as Record<string, unknown>)
+      : {};
+  return { ...(existing ?? {}), arive: { ...arive, description: canonical } };
+}
+
 export class ToolRegistry {
   private readonly routes = new Map<string, Route>();
   private readonly clients: DownstreamClient[];
@@ -375,9 +403,15 @@ export class ToolRegistry {
     const tools: Tool[] = [];
     for (const [name, route] of this.routes) {
       if (route.kind === "local" && route.local) {
+        const canonical =
+          route.local.canonicalDescription ?? route.local.description;
+        const description = shortToolDescription(route.local.description);
         tools.push({
           name,
-          description: route.local.description,
+          description,
+          ...(description !== canonical
+            ? { _meta: { arive: { description: canonical } } }
+            : {}),
           inputSchema: route.local
             .inputSchema as unknown as Tool["inputSchema"],
           annotations: route.local.annotations ??
@@ -386,14 +420,26 @@ export class ToolRegistry {
         continue;
       }
       if (route.kind !== "downstream" || !route.remoteTool) continue;
+      const canonical = `[${route.namespace?.toUpperCase()}] ${
+        route.remoteTool.description ??
+        route.remoteTool.title ??
+        route.remoteTool.name
+      }`
+        .replace(/\s+/g, " ")
+        .trim();
+      const description = shortToolDescription(canonical);
       tools.push({
         ...route.remoteTool,
         name,
-        description: `[${route.namespace?.toUpperCase()}] ${
-          route.remoteTool.description ??
-          route.remoteTool.title ??
-          route.remoteTool.name
-        }`,
+        description,
+        ...(description !== canonical
+          ? {
+              _meta: withCanonicalDescriptionMeta(
+                route.remoteTool._meta,
+                canonical,
+              ),
+            }
+          : {}),
         ...(route.remoteTool.annotations
           ? { annotations: route.remoteTool.annotations }
           : {}),

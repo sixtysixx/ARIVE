@@ -15,7 +15,13 @@ export interface JsonSchemaObject {
 
 export interface LocalTool {
   name: string;
+  /** Concise tool description kept under 80 characters. */
   description: string;
+  /**
+   * Full single-line description preserved in `_meta.arive.description` when
+   * `description` is abbreviated for compact tool listings.
+   */
+  canonicalDescription?: string;
   inputSchema: JsonSchemaObject;
   handler: (args: JsonObject) => Promise<CallToolResult> | CallToolResult;
   /** Set false to keep this tool's payload out of a `ctx:` envelope. */

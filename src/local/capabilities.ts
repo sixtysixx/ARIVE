@@ -100,8 +100,8 @@ export function createCapabilityTool(deps: {
   return {
     name: "arive_capabilities",
     compressible: false,
-    description:
-      "[ARIVE] Job-to-tool map: each tool's use-when trigger + live namespace availability. Start here in a new session.",
+    description: "[ARIVE] Job-to-tool map with live availability; start here.",
+      canonicalDescription: "[ARIVE] Job-to-tool map: each tool's use-when trigger + live namespace availability. Start here in a new session.",
     inputSchema: {
       type: "object",
       properties: {

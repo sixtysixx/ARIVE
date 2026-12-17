@@ -135,6 +135,18 @@ describe("gateway end to end", () => {
     ]) {
       expect(names).toContain(expected);
     }
+    // Every exposed tool description stays under 80 characters.
+    for (const tool of tools) {
+      expect(typeof tool.description).toBe("string");
+      expect(tool.description!.length).toBeLessThan(80);
+    }
+    const overview = tools.find((tool) => tool.name === "get_symbols_overview");
+    expect(overview?._meta).toEqual({
+      arive: {
+        description:
+          "Outline a file/dir: symbols, kinds, qualified names, lines — no bodies. First call on an unseen file. Do NOT use this when you know the exact symbol (find_symbol) or the file is tiny (read it).",
+      },
+    });
     // The retired ruleset must not resurface as a tool.
     expect(names.some((name) => name.startsWith(`${["fa", "ble"].join("")}_`))).toBe(false);
     expect(names.every((name) => !name.startsWith("think_"))).toBe(true);
