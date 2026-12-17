@@ -18,9 +18,14 @@ export class WorkspaceCache {
   private totalBytes = 0;
   private tick = 0;
   private watchers = new Map<string, fs.FSWatcher>();
+  private readonly watch: typeof fs.watch;
 
-  constructor(maxBytes = DEFAULT_MAX_CACHE_BYTES) {
+  constructor(
+    maxBytes = DEFAULT_MAX_CACHE_BYTES,
+    watch: typeof fs.watch = fs.watch,
+  ) {
     this.maxBytes = maxBytes;
+    this.watch = watch;
   }
 
   get enabled(): boolean {
@@ -126,7 +131,7 @@ export class WorkspaceCache {
     const key = dir.toLowerCase();
     if (this.watchers.has(key)) return;
     try {
-      const watcher = fs.watch(
+      const watcher = this.watch(
         dir,
         { persistent: false },
         (_event, filename) => {

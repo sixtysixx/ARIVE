@@ -35,6 +35,10 @@ export function createGuardTools(hooks: HookEngine): LocalTool[] {
         },
         required: ["text"],
       },
+      suggest: {
+        useWhen: "check generated text against the configured guard rules",
+        next: ["arive_capabilities"],
+      },
       handler: async (args) => {
         const text = requireString(args, "text", "arive_guard");
         const tool = optionalString(args, "tool");

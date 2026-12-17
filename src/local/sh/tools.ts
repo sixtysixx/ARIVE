@@ -64,6 +64,9 @@ export function createShTools(): LocalTool[] {
         },
         required: ["cmd"],
       },
+      suggest: {
+        useWhen: "run a shell command or cached web fetch (`fetch <url>`) in-process without spawning PowerShell/Bash",
+      },
       handler: async (args) => {
         try {
           const cmd = requireString(args, "cmd", "sh_run");
@@ -144,6 +147,9 @@ export function createShTools(): LocalTool[] {
           },
         },
       },
+      suggest: {
+        useWhen: "run multiple shell commands or DAG steps in parallel within one compact call",
+      },
       handler: async (args) => {
         try {
           const defaultCwd = optionalString(args, "cwd");
@@ -213,6 +219,9 @@ export function createShTools(): LocalTool[] {
         idempotentHint: false,
         destructiveHint: false,
         openWorldHint: true,
+      },
+      suggest: {
+        useWhen: "start/read/write/kill background servers, watchers, or REPLs with wait_for readiness",
       },
       inputSchema: {
         type: "object",

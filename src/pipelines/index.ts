@@ -21,7 +21,7 @@ export interface PipelineStep {
 
 export interface PipelineDeps {
   call: (name: string, args: JsonObject) => Promise<CallToolResult>;
-  find: (namespace: Namespace, candidates: string[]) => string | undefined;
+  resolve: (role: string) => string | undefined;
   refresh: () => Promise<void>;
 }
 
@@ -91,6 +91,9 @@ export function createPipelineTools(deps: PipelineDeps): LocalTool[] {
         },
         required: ["symptom"],
       },
+      suggest: {
+        useWhen: "debug a failure with reflection plus debugger inspection",
+      },
       handler: async (args) => {
         await deps.refresh();
         const symptom = requireString(args, "symptom", "arive_reasoned_debug");
@@ -101,11 +104,7 @@ export function createPipelineTools(deps: PipelineDeps): LocalTool[] {
         );
         const thoughts: string[] = [];
 
-        const thinkTool = deps.find("think", [
-          "sequentialthinking",
-          "sequential_thinking",
-          "think",
-        ]);
+        const thinkTool = deps.resolve("think.step");
         if (!thinkTool) {
           record(
             steps,
@@ -144,18 +143,9 @@ export function createPipelineTools(deps: PipelineDeps): LocalTool[] {
           : [];
         const observations: JsonObject = {};
 
-        const launchTool = deps.find("dap", ["launch", "attach", "start"]);
-        const breakpointTool = deps.find("dap", [
-          "set_breakpoint",
-          "add_breakpoint",
-          "setbreakpoint",
-        ]);
-        const terminateTool = deps.find("dap", [
-          "terminate",
-          "disconnect",
-          "stop",
-          "close",
-        ]);
+        const launchTool = deps.resolve("dap.launch");
+        const breakpointTool = deps.resolve("dap.breakpoint");
+        const terminateTool = deps.resolve("dap.terminate");
 
         // Breakpoints must be configured before launch: adapters that bind
         // them during launch never see a breakpoint set afterwards.
@@ -250,11 +240,7 @@ export function createPipelineTools(deps: PipelineDeps): LocalTool[] {
               record(steps, step, "skipped", "Debug session did not launch.");
             }
           } else {
-            const continueTool = deps.find("dap", [
-              "continue",
-              "resume",
-              "run",
-            ]);
+            const continueTool = deps.resolve("dap.continue");
             if (continueTool) {
               try {
                 observations.continued = parseJson(
@@ -273,11 +259,7 @@ export function createPipelineTools(deps: PipelineDeps): LocalTool[] {
               );
             }
 
-            const stackTool = deps.find("dap", [
-              "stack_trace",
-              "get_stack_trace",
-              "stacktrace",
-            ]);
+            const stackTool = deps.resolve("dap.stack");
             if (stackTool) {
               try {
                 observations.stack = parseJson(
@@ -296,11 +278,7 @@ export function createPipelineTools(deps: PipelineDeps): LocalTool[] {
               );
             }
 
-            const variablesTool = deps.find("dap", [
-              "variables",
-              "get_variables",
-              "scopes",
-            ]);
+            const variablesTool = deps.resolve("dap.variables");
             if (variablesTool) {
               try {
                 observations.variables = parseJson(
@@ -355,8 +333,7 @@ export function createPipelineTools(deps: PipelineDeps): LocalTool[] {
           }
         }
 
-        const memTool = deps.find("mem", ["remember"]);
-        // Nothing observed and nothing reasoned is not a debug session: it is
+        const memTool = deps.resolve("mem.remember");
         // a run that stored its own empty summary.
         const evidence =
           thoughts.length > 0 || Object.keys(observations).length > 0;

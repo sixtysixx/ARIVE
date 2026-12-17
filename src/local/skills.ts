@@ -76,12 +76,23 @@ export function listSkillSummaries(): { name: string; description: string }[] {
   return discover().map((s) => ({ name: s.name, description: s.description }));
 }
 
-export function createSkillsTools(): LocalTool[] {
+export interface SkillsIo {
+  readFile(path: string): string;
+}
+
+const defaultSkillsIo: SkillsIo = {
+  readFile: (filePath: string) => fs.readFileSync(filePath, "utf8"),
+};
+
+export function createSkillsTools(io: SkillsIo = defaultSkillsIo): LocalTool[] {
   return [
     {
       name: "skills_list",
       description: "List available skills (name, description, version).",
       inputSchema: { type: "object", properties: {} },
+      suggest: {
+        useWhen: "list available skills (name, description, version)",
+      },
       handler: async () => {
         const skills = discover();
         if (skills.length === 0) return textResult("No skills found.");
@@ -100,12 +111,15 @@ export function createSkillsTools(): LocalTool[] {
         properties: { name: { type: "string" } },
         required: ["name"],
       },
+      suggest: {
+        useWhen: "read a skill's full SKILL.md content by name",
+      },
       handler: async (args) => {
         const name = String((args as { name?: unknown }).name ?? "");
         const skill = discover().find((s) => s.name === name);
         if (!skill) return errorResult(`Skill not found: ${name}`);
         try {
-          return textResult(fs.readFileSync(skill.path, "utf8"));
+          return textResult(io.readFile(skill.path));
         } catch (e) {
           return errorResult(`Failed to read skill: ${String(e)}`);
         }
@@ -119,6 +133,9 @@ export function createSkillsTools(): LocalTool[] {
         properties: { query: { type: "string" } },
         required: ["query"],
       },
+      suggest: {
+        useWhen: "search skill files for a query string",
+      },
       handler: async (args) => {
         const q = String((args as { query?: unknown }).query ?? "")
           .trim()
@@ -128,7 +145,7 @@ export function createSkillsTools(): LocalTool[] {
         for (const s of discover()) {
           let raw = "";
           try {
-            raw = fs.readFileSync(s.path, "utf8");
+            raw = io.readFile(s.path);
           } catch {
             continue;
           }
@@ -146,10 +163,14 @@ export function createSkillsTools(): LocalTool[] {
         properties: { url: { type: "string" }, name: { type: "string" } },
         required: ["url"],
       },
+      suggest: {
+        useWhen: "fetch/install a skill from a git URL into the local skills directory",
+      },
       handler: async (args) => {
-        const url = String((args as { url?: unknown }).url ?? "");
-        const name = String((args as { name?: unknown }).name ?? "").trim();
+        const url = String((args as { url?: unknown }).url ?? "")
+          .trim();
         const u = url.trim();
+        const name = String((args as { name?: unknown }).name ?? "").trim();
         if (!u) return errorResult("url is required");
         const lower = u.toLowerCase();
         if (

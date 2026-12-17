@@ -142,9 +142,17 @@ export class RagStore {
   private readonly db: Database;
   private readonly config: RagConfig;
   private readonly provider: EmbeddingProvider | undefined;
+  private readonly run: typeof runCommand;
+  private readonly readFile: typeof fs.readFileSync;
   private indexing = false;
 
-  constructor(config: RagConfig, provider?: EmbeddingProvider) {
+  constructor(
+    config: RagConfig,
+    provider?: EmbeddingProvider,
+    deps?: { run?: typeof runCommand; readFileSync?: typeof fs.readFileSync },
+  ) {
+    this.run = deps?.run ?? runCommand;
+    this.readFile = deps?.readFileSync ?? fs.readFileSync;
     const resolved = path.resolve(process.cwd(), config.dbPath);
     fs.mkdirSync(path.dirname(resolved), { recursive: true });
     this.config = config;
@@ -264,7 +272,7 @@ export class RagStore {
 
       let text: string;
       try {
-        text = fs.readFileSync(abs, "utf8");
+        text = this.readFile(abs, "utf8") as string;
       } catch {
         counts.skipped += 1;
         continue;
@@ -571,7 +579,7 @@ export class RagStore {
     if (glob) args.push("--glob", glob);
     args.push("--", root);
 
-    const result = await runCommand("rg", args, {
+    const result = await this.run("rg", args, {
       timeoutMs: 60_000,
       maxBytes: 8_000_000,
     });

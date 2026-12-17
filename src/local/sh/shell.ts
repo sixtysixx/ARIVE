@@ -313,6 +313,7 @@ async function runSimple(
   cmd: SimpleCmd,
   ctx: BuiltinCtx,
   timeoutMs: number,
+  fetch: typeof fetchUrl = fetchUrl,
 ): Promise<{
   stdout: string;
   stderr: string;
@@ -345,7 +346,7 @@ async function runSimple(
   if (lower === "fetch") {
     try {
       const opts = parseFetchArgs(rest, ctx);
-      const res = await fetchUrl(opts);
+      const res = await fetch(opts);
       if (opts.outFile && res.exitCode === 0)
         workspaceCache.invalidatePath(opts.outFile);
       return {
@@ -380,6 +381,7 @@ async function runSimple(
       { argv: [subBin, ...subArgs], redirects: [], envAssigns: {} },
       ctx,
       timeoutMs,
+      fetch,
     );
   }
 
@@ -465,6 +467,7 @@ export async function runShellCommand(
   timeoutMs = 30_000,
   rootRaw?: string,
   extraEnv?: Record<string, string>,
+  fetchImpl: typeof fetchUrl = fetchUrl,
 ): Promise<RunOutput> {
   const started = Date.now();
   const root = rootRaw ? resolveRootDir(rootRaw) : undefined;
@@ -508,6 +511,7 @@ export async function runShellCommand(
           onWriteFile: (abs) => workspaceCache.invalidatePath(abs),
         },
         timeoutMs,
+        fetchImpl,
       );
       if (res.usedBuiltin) usedBuiltin = true;
       if (res.usedExternal) usedExternal = true;

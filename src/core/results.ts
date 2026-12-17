@@ -1,3 +1,4 @@
+import type { Suggestion } from "./suggest.js";
 import type {
   CallToolResult,
   ToolAnnotations,
@@ -21,6 +22,16 @@ export interface LocalTool {
   compressible?: boolean;
   /** MCP tool annotations (hints). */
   annotations?: ToolAnnotations;
+  /** Routing contract: when to call this tool and what follows it. */
+  suggest: {
+    useWhen: string;
+    /** Role ids suggested after a successful call. */
+    next?: string[];
+    /** Role ids suggested after an error; defaults to arive_capabilities. */
+    onError?: string[];
+    /** Static arguments included with the suggestion. */
+    args?: JsonObject;
+  };
 }
 
 export function textResult(value: unknown): CallToolResult {
@@ -42,6 +53,24 @@ export function errorResult(
       },
     ],
   };
+}
+export function withSuggestions(
+  result: CallToolResult,
+  suggestions: readonly Suggestion[],
+): CallToolResult {
+  if (suggestions.length === 0) return result;
+  const meta = (result._meta ?? {}) as {
+    arive?: { suggest?: Suggestion[] };
+  };
+  const arive = meta.arive ?? {};
+  arive.suggest = suggestions.map((s) => ({
+    tool: s.tool,
+    reason: s.reason,
+    ...(s.args ? { args: s.args } : {}),
+  }));
+  meta.arive = arive;
+  result._meta = meta;
+  return result;
 }
 
 export function isTextBlock(

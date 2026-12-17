@@ -25,6 +25,9 @@ export function createContextTools(compressor: ContextCompressor): LocalTool[] {
         },
         required: ["content"],
       },
+      suggest: {
+        useWhen: "compress an oversized payload to a reversible ctx: ref",
+      },
       handler: (args) => {
         const content = requireString(args, "content", "context_compress");
         const force = optionalBoolean(args, "force") ?? false;
@@ -63,6 +66,9 @@ export function createContextTools(compressor: ContextCompressor): LocalTool[] {
         },
         required: ["ref"],
       },
+      suggest: {
+        useWhen: "recover a payload replaced by a ctx: reference",
+      },
       handler: (args) => {
         const ref = requireString(args, "ref", "context_retrieve");
         const original = compressor.retrieve(ref);
@@ -77,6 +83,9 @@ export function createContextTools(compressor: ContextCompressor): LocalTool[] {
     {
       name: "context_stats",
       description: "[CONTEXT] Report compression store usage and thresholds.",
+      suggest: {
+        useWhen: "report compression store usage and thresholds",
+      },
       inputSchema: { type: "object", properties: {} },
       handler: () => textResult(compressor.stats()),
     },

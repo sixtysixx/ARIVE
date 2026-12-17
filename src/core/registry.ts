@@ -5,6 +5,12 @@ import type { DownstreamClient } from "./mcp-client.js";
 import { errorResult, type JsonObject, type LocalTool } from "./results.js";
 import { annotationsFor } from "../local/annotations.js";
 import { errorMessage, log } from "./log.js";
+import {
+  DOWNSTREAM_SUGGESTIONS,
+  localSpecs,
+  SuggestionIndex,
+  type SuggestionRuntime,
+} from "./suggestions.js";
 
 interface Route {
   kind: "local" | "downstream";
@@ -45,6 +51,7 @@ export class ToolRegistry {
   private discovered = false;
   private discovering?: Promise<void>;
   private readonly discoveryErrors = new Map<Namespace, string>();
+  private readonly suggestionIndex = new SuggestionIndex();
 
   constructor(
     clients: DownstreamClient[],
@@ -57,6 +64,8 @@ export class ToolRegistry {
     // Local adapters are wireable synchronously, so they answer tools/list
     // before any downstream subprocess has finished spawning.
     this.installLocalRoutes();
+    this.suggestionIndex.add(localSpecs(this.locals));
+    this.suggestionIndex.add(DOWNSTREAM_SUGGESTIONS);
     // A downstream that dies between discoveries would otherwise keep serving
     // routes from a process that no longer exists.
     for (const client of clients) {
@@ -77,6 +86,43 @@ export class ToolRegistry {
       discovered: this.discovered,
       discovering: this.discovering !== undefined,
     };
+  }
+
+  get suggestions(): SuggestionIndex {
+    return this.suggestionIndex;
+  }
+
+  get suggestionRuntime(): SuggestionRuntime {
+    return this;
+  }
+
+  /** Resolves a downstream role's live tool name by alias within a namespace. */
+  resolveDynamic(
+    namespace: Namespace,
+    aliases: readonly string[],
+  ): string | undefined {
+    const lowered = aliases.map((a) => a.toLowerCase());
+    for (const [exposed, route] of this.routes) {
+      if (route.namespace !== namespace) continue;
+      const remote =
+        route.kind === "local" ? route.local?.name : route.remoteName;
+      if (!remote) continue;
+      const short = remote
+        .replace(new RegExp(`^${namespace}_`), "")
+        .toLowerCase();
+      if (lowered.includes(short) || lowered.includes(remote.toLowerCase())) {
+        return exposed;
+      }
+    }
+    return undefined;
+  }
+
+  /** Whether a routed tool can be called right now. */
+  isAvailable(tool: string): boolean {
+    const route = this.routes.get(tool);
+    if (!route) return false;
+    if (route.kind === "local") return true;
+    return route.client === undefined || route.client.status().connected;
   }
 
   /** Discovers every enabled downstream concurrently and rebuilds the route table. */
@@ -130,7 +176,6 @@ export class ToolRegistry {
         `Unknown tool "${name}". Did you mean one of: ${[...this.routes.keys()].slice(0, 5).join(", ")}? Use the exact namespaced name from tools/list (e.g. think_sequentialthinking).`,
         {
           namespaces: this.namespaceSummary(),
-          hint: "Call arive_capabilities for the live job-to-tool map.",
         },
       );
     }
@@ -311,6 +356,18 @@ export class ToolRegistry {
         local: tool,
       });
     }
+  }
+
+  /** Registers one additional local tool after construction (e.g. arive_capabilities). */
+  registerLocal(tool: LocalTool): void {
+    this.locals.push(tool);
+    this.routes.set(tool.name, {
+      kind: "local",
+      namespace: namespaceOfTool(tool.name),
+      local: tool,
+    });
+    this.suggestionIndex.add(localSpecs([tool]));
+    this.emitChanged();
   }
 
   /** Serves the current route table without touching any downstream. */

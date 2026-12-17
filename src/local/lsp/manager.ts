@@ -134,11 +134,7 @@ export function projectRootFor(filePath: string, language?: string): string {
   const fallback = dir;
   for (;;) {
     for (const marker of markers) {
-      try {
-        if (hasMarker(dir, marker)) return dir;
-      } catch {
-        // unreadable dir: keep walking up
-      }
+      if (hasMarker(dir, marker)) return dir;
     }
     const parent = path.dirname(dir);
     if (parent === dir) return fallback;

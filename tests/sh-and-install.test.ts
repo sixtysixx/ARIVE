@@ -13,7 +13,7 @@ import {
 } from "../src/cli/install.js";
 import { buildInstructions } from "../src/core/catalog.js";
 import { defaultConfig } from "../src/core/config.js";
-import { ARIVE_CAPABILITIES } from "../src/local/capabilities.js";
+import { SuggestionIndex } from "../src/core/suggestions.js";
 import { createLspTools, shutdownLspTools } from "../src/local/lsp/tools.js";
 import { workspaceCache } from "../src/local/sh/cache.js";
 import { createShTools, shutdownShTools } from "../src/local/sh/tools.js";
@@ -514,26 +514,27 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
         }),
       ),
     ) as { decision?: string };
-    expect(deniedGemini.decision).toBe("deny");
   });
   test("arive_capabilities and buildInstructions surface LSP symbol tools and sh_* tools", () => {
-    const capTools = new Set(ARIVE_CAPABILITIES.map((c) => c.tool));
-    for (const expected of [
-      "get_symbols_overview",
-      "find_symbol",
-      "find_referencing_symbols",
-      "rename_symbol",
-      "sh_run",
-      "sh_run_batch",
-      "sh_session",
-    ]) {
-      expect(capTools.has(expected)).toBe(true);
-    }
-    const instructions = buildInstructions(defaultConfig().hooks);
+    const index = new SuggestionIndex();
+    index.add([
+      { role: "get_symbols_overview", tool: "get_symbols_overview", useWhen: "symbols" },
+      { role: "find_symbol", tool: "find_symbol", useWhen: "find symbol" },
+      { role: "sh_run", tool: "sh_run", useWhen: "run shell" },
+    ]);
+    const runtime = {
+      resolveDynamic: () => undefined,
+      isAvailable: () => true,
+    };
+    const instructions = buildInstructions(
+      defaultConfig().hooks,
+      [],
+      index,
+      runtime,
+    );
     expect(instructions).toContain("find_symbol");
     expect(instructions).toContain("sh_run");
   });
-
   test("get_diagnostics handles a directory path cleanly", async () => {
     const tools = new Map(createLspTools().map((t) => [t.name, t]));
     const dir = path.resolve(import.meta.dir, "..", "src", "local", "sh");

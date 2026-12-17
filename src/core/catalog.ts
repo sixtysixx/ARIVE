@@ -1,5 +1,5 @@
 import { NAMESPACES, type HooksConfig, type Namespace } from "./config.js";
-
+import type { SuggestionIndex, SuggestionRuntime } from "./suggestions.js";
 /**
  * The one place a namespace's name, summary, and compression policy live.
  * The server instructions, the README table, and the compression exemptions all
@@ -56,11 +56,6 @@ export const NAMESPACE_INFO: Record<Namespace, NamespaceInfo> = {
     summary: "long-horizon manager/executor/auditor runs",
     compressible: false,
   },
-  fable: {
-    prefix: "fable",
-    summary: "fable method: loop, plan artifacts, adversarial judge",
-    compressible: false,
-  },
 };
 
 /** Resolves the namespace prefix of an exposed tool name, if it has one. */
@@ -89,23 +84,17 @@ function guardSection(hooks: HooksConfig): string {
 export function buildInstructions(
   hooks: HooksConfig,
   skills: readonly { name: string; description: string }[] = [],
+  index?: SuggestionIndex,
+  runtime?: SuggestionRuntime,
 ): string {
   const namespaces = NAMESPACES.map(
     (prefix) => `${prefix}_* (${NAMESPACE_INFO[prefix].summary})`,
   ).join(", ");
 
-  const toolSelection =
-    "Route by job: symbols/callers → get_symbols_overview/find_symbol/find_referencing_symbols (before editing a referenced symbol, call find_referencing_symbols first); edits → replace_symbol_body/insert_*/rename_symbol, diagnostics → get_diagnostics; concepts → rag_index+rag_query; decisions → mem_remember/mem_recall; shell/web → sh_run/sh_run_batch/sh_session; literals/patterns/files only → search_query/search_files; non-trivial work → fable_method/fable_plan, done claims → fable_judge; long runs → lh_start_run (poll/steer/stop); map → arive_capabilities.";
-
-  const sentences = [
-    `ARIVE gateway. Every tool is namespaced or semantic: ${namespaces}, plus LSP symbol tools (get_symbols_overview, find_symbol, find_referencing_symbols, get_diagnostics, replace_symbol_body, insert_before_symbol, insert_after_symbol, rename_symbol).`,
-    "Oversized outputs are replaced by an envelope containing a ctx: reference; call context_retrieve with that ref to recover the original losslessly.",
-    "Use arive_reasoned_debug for reflection plus debugger inspection.",
-    "Call arive_status to see which namespaces are live before relying on a downstream tool.",
-
-    toolSelection,
-    "Downstream tools are discovered after startup; the gateway emits notifications/tools/list_changed when the tool list changes.",
-  ];
+  const sentences: string[] = [
+    `Namespaces: ${namespaces}.`,
+    index && runtime ? index.instructions(runtime) : "",
+  ].filter(Boolean);
   if (skills.length > 0) {
     const list = skills
       .map((s) => {

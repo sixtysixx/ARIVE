@@ -40,6 +40,9 @@ export function createRagTools(store: RagStore): LocalTool[] {
           maxFiles: { type: "integer", minimum: 1 },
         },
       },
+      suggest: {
+        useWhen: "build a retrieval corpus over a large tree",
+      },
       handler: async (args) => {
         try {
           const glob = optionalString(args, "glob");
@@ -80,6 +83,10 @@ export function createRagTools(store: RagStore): LocalTool[] {
         },
         required: ["query"],
       },
+      suggest: {
+        useWhen: "recall passages by concept without knowing where they live",
+        next: ["arive_capabilities"],
+      },
       handler: async (args) => {
         try {
           const query = requireString(args, "query", "rag_query");
@@ -102,6 +109,9 @@ export function createRagTools(store: RagStore): LocalTool[] {
       name: "rag_stats",
       description:
         "[RAG] Report indexed file/chunk counts, embedding coverage, model, and database path.",
+      suggest: {
+        useWhen: "report indexed file/chunk counts, embedding coverage, model, and database path",
+      },
       inputSchema: { type: "object", properties: {} },
       handler: () => {
         try {
@@ -121,6 +131,9 @@ export function createRagTools(store: RagStore): LocalTool[] {
           path: { type: "string", description: "File or directory to forget." },
         },
         required: ["path"],
+      },
+      suggest: {
+        useWhen: "drop a file or directory subtree from the retrieval index",
       },
       handler: (args) => {
         try {

@@ -320,6 +320,9 @@ export function createMemoryTools(store: MemoryStore): LocalTool[] {
         },
         required: ["content"],
       },
+      suggest: {
+        useWhen: "persist a decision, rule, or finding across sessions",
+      },
       handler: (args) => {
         const content = requireString(args, "content", "mem_remember");
         const tags = Array.isArray(args.tags)
@@ -351,6 +354,9 @@ export function createMemoryTools(store: MemoryStore): LocalTool[] {
           limit: { type: "integer", default: 20 },
         },
       },
+      suggest: {
+        useWhen: "before re-deriving an earlier decision",
+      },
       handler: (args) => {
         const limit = Math.min(
           100,
@@ -377,6 +383,9 @@ export function createMemoryTools(store: MemoryStore): LocalTool[] {
         properties: { drawerId: { type: "string" } },
         required: ["drawerId"],
       },
+      suggest: {
+        useWhen: "delete a drawer by id",
+      },
       handler: (args) => {
         const drawerId = requireString(args, "drawerId", "mem_forget");
         return textResult(store.forget(drawerId));
@@ -385,6 +394,9 @@ export function createMemoryTools(store: MemoryStore): LocalTool[] {
     {
       name: "mem_stats",
       description: "[MEM] Report drawer, wing, room, and hall counts.",
+      suggest: {
+        useWhen: "report drawer, wing, room, and hall counts",
+      },
       inputSchema: { type: "object", properties: {} },
       handler: () => textResult(store.stats()),
     },

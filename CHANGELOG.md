@@ -39,26 +39,25 @@
 
 ## 3.1.0 — 2026-11-27
 
-Two new namespaces, an active-use router, and one-shot doc hooks. `NAMESPACES` grows to nine (`lh`, `fable`), the gateway gains one tool (`arive_capabilities`), and every client now receives an awareness snippet after its first successful call. Minor, not major: every change adds to the 3.0.0 surface — no existing tool, response field, or config key changed meaning. The one difference a client can observe in ordinary use is the default doc snippet described under Changed, and `"docs": []` restores the undecorated result.
+Two new namespaces, an active-use router, and one-shot doc hooks. `NAMESPACES` grows to eight (`lh`), the gateway gains one tool (`arive_capabilities`), and every client now receives an awareness snippet after its first successful call. Minor, not major: every change adds to the 3.0.0 surface — no existing tool, response field, or config key changed meaning. The one difference a client can observe in ordinary use is the default doc snippet described under Changed, and `"docs": []` restores the undecorated result.
 
 ### Added
 
 - **`lh_*` namespace.** The five-tool LongHorizon-Harness MCP server (`lh_start_run`, `lh_run_status`, `lh_stop_run`, `lh_resume_run`, `lh_inject_feedback`) is spawned over stdio, enabled by default, and never compressed — a run status is the answer. The pin is commit `634030370a9d41ac1c1c6ea7c07bc96ca1d24462` rather than the 0.1.8 release, because `lh-harness` 0.1.8 on PyPI predates `lh-harness mcp-server`; `uvx` builds it on first use. Upstream is POSIX-only, so a native Windows host gets upstream's own control-bus error from `lh_start_run` instead of a started run, and the namespace stays visible in `arive_status`.
-- **`fable_*` namespace (in-process).** The fable-method 1.4.0 ruleset is vendored at commit `9924067e` under `src/local/fable/content` (16 markdown files plus its MIT licence), so the gateway works offline. `fable_method` serves the loop, its deep references, and the eight domain adapters; `fable_plan` builds the method's plan artifact and reports the fields it is missing instead of refusing; `fable_judge` verdicts caller-supplied claims as VERIFIED / VERIFIED WITH CAVEATS / REFUTED, naming the frauds visible in those facts (refuted claim, unauthorized outward action, weakened check, scope creep, debris) and the report lines the method requires. The judge executes nothing and says so in `checked`.
 - **`arive_capabilities`.** A job-to-tool map with each entry's use-when trigger, live namespace availability, and the same routing text advertised in `instructions`; `job` filters it by substring.
 - **`hooks.docs[].once`.** A doc can be injected at most once per gateway process, which is what makes a default awareness snippet affordable. The one shot is spent when the block is appended, so a call that does not match costs nothing.
-- **Two default docs.** `arive-awareness` (every tool, once) routes a new session to search, retrieval, memory, fable, and long-horizon runs; `lh-driver` (each `lh_start_run`) explains polling, steering, and stopping a run.
+- **Two default docs.** `arive-awareness` (every tool, once) routes a new session to search, retrieval, memory, and long-horizon runs; `lh-driver` (each `lh_start_run`) explains polling, steering, and stopping a run.
 
 ### Changed
 
-- **`mergeConfig` rejects a downstream for an in-process namespace** instead of silently ignoring it. `fable` has no server, so an entry naming it now fails startup with the reason.
+- **`mergeConfig` rejects a downstream for an in-process namespace** instead of silently ignoring it.
 - **`arive_capabilities` consumes `usable`** from `arive_status` to avoid advertising a dead end: a namespace whose discovery failed is listed but not offered.
 - **Downstreams get `PATHEXT` on Windows.** The SDK's curated default environment omits it, so launchers that resolve a console tool by name — `uv`, and the `git` it runs for a git-pinned package — reported the tool as missing. The standard list is passed when the gateway's own environment lacks it.
 
 ### Tests
 
-- New `tests/fable.test.ts` (frontmatter stripping, every document and domain, plan gaps and stop-for-approval, judge verdicts and fraud classes, report lines), `tests/capabilities.test.ts` (availability, filter, instruction echo), and `tests/fixtures/fake_lh.ts` (the five upstream tools).
-- `tests/gateway.e2e.test.ts` now boots with `lh` pointed at that fixture and asserts `lh_start_run` is not double-prefixed, `fable_plan` builds an artifact, and `arive_capabilities` routes. `tests/hooks.test.ts` covers the one-shot doc, and `tests/catalog.test.ts` covers the two new compression policies.
+- New `tests/capabilities.test.ts` (availability, filter, instruction echo), and `tests/fixtures/fake_lh.ts` (the five upstream tools).
+- `tests/gateway.e2e.test.ts` now boots with `lh` pointed at that fixture and asserts `lh_start_run` is not double-prefixed and `arive_capabilities` routes. `tests/hooks.test.ts` covers the one-shot doc, and `tests/catalog.test.ts` covers the two new compression policies.
 
 ## 3.0.0 — 2026-11-22
 
@@ -226,7 +225,7 @@ README states the exclusion explicitly: worktree automation, the persistent REPL
 
 - **Benchmarks**: `BENCHMARKS.md`, `promptfooconfig.yaml`, `scripts/prepare_prompt.ts`, `scripts/benchmark_arive_toolset.ts`, `scripts/benchmark_arive_prompts_multi.ts`, `scripts/mock_provider.js`, and the `benchmark*` scripts. The old README carried a with/without results table (including an "infinite improvement" row) that no longer has a harness behind it; the table went with the harness.
 - **Rule generation**: `scripts/sync_rules.ts`, `rules/fade.md`, `.fallowrc.json`, the `rules:sync` / `rules:check` scripts, and the CI `Rule Sync` job.
-- **Per-editor mirrors**: `.agents/rules/`, `.antigravity/`, `.claudecode/`, `.clinerules`, `.cline/`, `.cursor/`, `.kilocode*`, `.kiro/`, `.omp/`, `.openclaw/` (including the fable/fade skill mirrors), `.opencode/`, `.roo/`, `.windsurf/`, `skills/`, `mcp_config.json`, `opencode.json`, `opencode.mjs`, `plugin.json`. `.agents/mcp.json` and the renamed `claude_desktop_config.json` remain as client examples.
+- **Per-editor mirrors**: `.agents/rules/`, `.antigravity/`, `.claudecode/`, `.clinerules`, `.cline/`, `.cursor/`, `.kilocode*`, `.kiro/`, `.omp/`, `.openclaw/` (including the skill mirrors), `.opencode/`, `.roo/`, `.windsurf/`, `skills/`, `mcp_config.json`, `opencode.json`, `opencode.mjs`, `plugin.json`. `.agents/mcp.json` and the renamed `claude_desktop_config.json` remain as client examples.
 - **Hooks**: `.arive/hooks/{pre,post}-{reason,verify}.ts`. `.arive/` is now ignored wholesale as gateway runtime state.
 
 ### Added
@@ -234,7 +233,7 @@ README states the exclusion explicitly: worktree automation, the persistent REPL
 - `src/core/{compressor,config,exec,log,mcp-client,registry,results}.ts` — compression middleware, config, ripgrep spawn wrapper, stderr logging, lazy downstream client with timeouts and reconnect, route table, result helpers.
 - `src/local/{context,memory,search,index}.ts` — in-process context store, SQLite spatial memory, ripgrep search.
 - `src/pipelines/index.ts` — `arive_reasoned_debug`, which reports per-step `ok` / `skipped` / `failed` instead of fabricating missing capabilities.
-- Test suites: `compressor`, `config`, `downstream`, `memory`, `pipelines`, `registry`, and a stdio `gateway.e2e` (37 tests over 7 files, including `tests/fixtures/fake_downstream.ts`). The suites deleted alongside their modules were `workspace_flow`, `memory_bank`, `index`, `ccr_registry`, `analyze_pipeline`, `hook_manager`, `sequential_engine`, `sequential_engine_sqlite`, `integrate`, `compact`, `fable_integration`, `verify`, `fade_formatter`.
+- Test suites: `compressor`, `config`, `downstream`, `memory`, `pipelines`, `registry`, and a stdio `gateway.e2e` (37 tests over 7 files, including `tests/fixtures/fake_downstream.ts`). The suites deleted alongside their modules were `workspace_flow`, `memory_bank`, `index`, `ccr_registry`, `analyze_pipeline`, `hook_manager`, `sequential_engine`, `sequential_engine_sqlite`, `integrate`, `compact`, `verify`, `fade_formatter`.
 - CI installs `ripgrep` before running the suite, because the `search` adapter shells out to it.
 
 ### Verification

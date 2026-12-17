@@ -34,6 +34,9 @@ export function createWebTools(
         },
         required: ["query"],
       },
+      suggest: {
+        useWhen: "search the public web (keyless providers with fallback) for current/external information",
+      },
       handler: async (args) => {
         const query = requireString(args, "query", "web_search");
         const maxResults = Math.max(
@@ -84,6 +87,9 @@ export function createWebTools(
           use_reader: { type: "boolean", default: true },
         },
         required: ["url"],
+      },
+      suggest: {
+        useWhen: "fetch a known http(s) URL and return clean Markdown (Jina Reader, local fallback)",
       },
       handler: async (args) => {
         const url = requireString(args, "url", "read_url");

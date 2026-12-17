@@ -13,7 +13,7 @@ import {
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { ContextCompressor } from "./core/compressor.js";
 import { buildInstructions, namespaceOfTool } from "./core/catalog.js";
-import { loadConfig } from "./core/config.js";
+import { loadConfig, type AriveConfig } from "./core/config.js";
 import { blockedResult, HookEngine } from "./core/hooks.js";
 import { errorMessage, log } from "./core/log.js";
 import { DownstreamClient } from "./core/mcp-client.js";
@@ -23,9 +23,10 @@ import {
   errorResult,
   textResult,
   type LocalTool,
+  withSuggestions,
 } from "./core/results.js";
-import { createLocalTools } from "./local/index.js";
 import { createCapabilityTool } from "./local/capabilities.js";
+import { createLocalTools } from "./local/index.js";
 import { buildResources } from "./local/resources.js";
 import { PROMPTS } from "./local/prompts.js";
 import { listSkillSummaries } from "./local/skills.js";
@@ -40,9 +41,10 @@ import {
   runInstall,
   runUninstall,
   runUpdate,
-  type HookHost,
+  type HomePaths,
 } from "./cli/install.js";
-type CliAction =
+import { CLIENT_HOOK_SUPPORT, type HookHost } from "./core/hook-host.js";
+export type CliAction =
   | { kind: "mcp"; configPath?: string; verbose: boolean; error?: string }
   | {
       kind: "install";
@@ -56,7 +58,7 @@ type CliAction =
   | { kind: "doctor" }
   | { kind: "update"; dryRun: boolean; branch?: string }
   | { kind: "help" };
-function readArgs(argv: string[]): CliAction {
+export function readArgs(argv: string[]): CliAction {
   const first = argv[0];
   if (
     first === "--help" ||
@@ -102,10 +104,6 @@ function readArgs(argv: string[]): CliAction {
     }
     return { kind: "update", dryRun, branch };
   }
-  if (first === "--help" || first === "-h" || first === "help") {
-    return { kind: "help" };
-  }
-
   let configPath: string | undefined;
   let verbose = false;
   for (let i = 0; i < argv.length; i++) {
@@ -130,33 +128,44 @@ function readArgs(argv: string[]): CliAction {
   return { kind: "mcp", configPath, verbose };
 }
 
-const parsed = readArgs(process.argv.slice(2));
-if (parsed.kind === "mcp" && parsed.verbose) process.env.ARIVE_LOG = "debug";
-
-function matchTemplate(
+export function matchTemplate(
   template: string,
   uri: string,
 ): Record<string, string> | null {
-  const re = new RegExp(
-    "^" +
-      template
-        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-        .replace(/\{([^}]+)\}/g, "([^/]+)") +
-      "$",
-  );
+  const keys: string[] = [];
+  const pattern = template
+    .split(/(\{[^}]+\})/g)
+    .map((part) => {
+      const placeholder = /^\{([^}]+)\}$/.exec(part);
+      if (placeholder) {
+        keys.push(placeholder[1]!);
+        return "([^/]+)";
+      }
+      return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    })
+    .join("");
+  const re = new RegExp("^" + pattern + "$");
   const m = uri.match(re);
   if (!m) return null;
-  const keys = [...template.matchAll(/\{([^}]+)\}/g)].map((x) => x[1]);
   const out: Record<string, string> = {};
   keys.forEach((k, i) => {
-    out[k] = m[i + 1];
+    out[k] = m[i + 1]!;
   });
   return out;
 }
 
-async function main(): Promise<void> {
+export interface CliIo {
+  write: (text: string) => void;
+  readStdin: () => Promise<string>;
+  homes?: HomePaths;
+}
+
+export async function handleCli(
+  parsed: CliAction,
+  io: CliIo,
+): Promise<boolean> {
   if (parsed.kind === "help") {
-    process.stdout.write(
+    io.write(
       [
         "arive — ARIVE MCP gateway & fast local runner",
         "",
@@ -169,62 +178,67 @@ async function main(): Promise<void> {
         "  arive update [--master | --beta | --branch <name>] [--dry-run]",
       ].join("\n") + "\n",
     );
-    return;
+    return true;
   }
   if (parsed.kind === "install") {
-    process.stdout.write(
+    io.write(
       runInstall({
         dryRun: parsed.dryRun,
         root: parsed.root,
         withRules: parsed.withRules,
         noHooks: parsed.noHooks,
+        homes: io.homes,
       }) + "\n",
     );
-    return;
+    return true;
   }
   if (parsed.kind === "uninstall") {
-    process.stdout.write(runUninstall({ dryRun: parsed.dryRun }) + "\n");
-    return;
+    io.write(runUninstall({ dryRun: parsed.dryRun, homes: io.homes }) + "\n");
+    return true;
   }
   if (parsed.kind === "hook") {
     const hostRaw = parsed.host.trim().toLowerCase();
-    const host: HookHost =
-      hostRaw === "antigravity" || hostRaw === "agy"
-        ? "antigravity"
-        : hostRaw === "claude-code" || hostRaw === "claude"
-          ? "claude-code"
-          : hostRaw === "gemini-cli" || hostRaw === "gemini"
-            ? "gemini-cli"
-            : hostRaw === "hermes" || hostRaw === "hermes-agent"
-              ? "hermes"
-              : hostRaw === "zcode" || hostRaw === "zcode-cli"
-                ? "zcode"
-                : (() => {
-                    throw new Error(
-                      `Unsupported hook host '${parsed.host}' (expected antigravity, claude-code, gemini-cli, hermes, or zcode)`,
-                    );
-                  })();
-    const chunks: Buffer[] = [];
-    for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
-    process.stdout.write(
-      evaluatePreToolUseHook(host, Buffer.concat(chunks).toString("utf8")) +
-        "\n",
-    );
-    return;
+    const alias: Record<string, HookHost> = {
+      antigravity: "antigravity", agy: "antigravity",
+      "claude-code": "claude-code", claude: "claude-code",
+      "gemini-cli": "gemini-cli", gemini: "gemini-cli",
+      hermes: "hermes", "hermes-agent": "hermes",
+      zcode: "zcode", "zcode-cli": "zcode",
+      pi: "pi", omp: "omp", omo: "omo", opencode: "opencode",
+      "kilo-code": "kilo-code", dsh: "dsh",
+    };
+    const host = alias[hostRaw];
+    if (!host) {
+      throw new Error(
+        `Unsupported hook host '${parsed.host}' (expected ${Object.keys(CLIENT_HOOK_SUPPORT).join(", ")})`,
+      );
+    }
+
+    const input = await io.readStdin();
+    io.write(evaluatePreToolUseHook(host, input) + "\n");
+    return true;
   }
   if (parsed.kind === "doctor") {
-    process.stdout.write((await runDoctor()) + "\n");
-    return;
+    io.write((await runDoctor()) + "\n");
+    return true;
   }
   if (parsed.kind === "update") {
-    process.stdout.write(
-      (await runUpdate({ branch: parsed.branch, dryRun: parsed.dryRun })) +
-        "\n",
+    io.write(
+      (await runUpdate({ branch: parsed.branch, dryRun: parsed.dryRun })) + "\n",
     );
-    return;
+    return true;
   }
-  if (parsed.error) throw new Error(parsed.error);
-  const config = loadConfig(parsed.configPath);
+  return false;
+}
+
+export interface Gateway {
+  server: Server;
+  registry: ToolRegistry;
+  shutdown: (reason: string) => Promise<void>;
+  applyCompression: (name: string, result: CallToolResult) => CallToolResult;
+}
+
+export function createGateway(config: AriveConfig): Gateway {
   const compressor = new ContextCompressor(config.compression);
   const hooks = new HookEngine(config.hooks);
   const memory = new MemoryStore(config.memory);
@@ -241,29 +255,11 @@ async function main(): Promise<void> {
     hooks,
   });
 
-  // The same routing text is advertised at handshake and served by
-  // arive_capabilities, so a reconnecting client cannot see two versions.
-  const instructions = buildInstructions(config.hooks, listSkillSummaries());
-
-  // The server exists before the registry so discovery can announce late
-  // arrivals through notifications/tools/list_changed.
-  const server = new Server(
-    { name: config.server.name, version: config.server.version },
-    {
-      capabilities: {
-        tools: { listChanged: true },
-        resources: {},
-        prompts: {},
-      },
-      instructions,
-    },
-  );
-
   let registry: ToolRegistry;
 
   const pipelines = createPipelineTools({
     call: (name, args) => registry.callTool(name, args),
-    find: (namespace, candidates) => registry.findTool(namespace, candidates),
+    resolve: (role) => registry.suggestions.resolveRole(role, registry.suggestionRuntime),
     refresh: () => registry.refresh(),
   });
 
@@ -274,6 +270,9 @@ async function main(): Promise<void> {
     description:
       "[ARIVE] Gateway health: per-namespace tool counts, downstream connection state, and compression store usage.",
     inputSchema: { type: "object", properties: {} },
+    suggest: {
+      useWhen: "gateway health: per-namespace tool counts, downstream connection state, and compression store usage",
+    },
     handler: () =>
       textResult({
         server: { name: config.server.name, version: config.server.version },
@@ -290,20 +289,46 @@ async function main(): Promise<void> {
       }),
   };
 
-  const capabilityTool = createCapabilityTool({
-    instructions,
-    summary: () => registry.namespaceSummary(),
-  });
-
   registry = new ToolRegistry(
     clients,
-    [...localTools, ...pipelines, statusTool, capabilityTool],
+    [...localTools, ...pipelines, statusTool],
     () => {
       void server.sendToolListChanged().catch((error: unknown) =>
         log("warn", "tools/list_changed failed", {
           error: errorMessage(error),
         }),
       );
+    },
+  );
+
+  // The same routing text is advertised at handshake and served by
+  // arive_capabilities, so a reconnecting client cannot see two versions.
+  const instructions = buildInstructions(
+    config.hooks,
+    listSkillSummaries(),
+    registry.suggestions,
+    registry.suggestionRuntime,
+  );
+
+  const capabilityTool = createCapabilityTool({
+    instructions,
+    summary: () => registry.namespaceSummary(),
+    index: registry.suggestions,
+    runtime: registry.suggestionRuntime,
+  });
+  registry.registerLocal(capabilityTool);
+
+  // The server exists before the registry so discovery can announce late
+  // arrivals through notifications/tools/list_changed.
+  const server = new Server(
+    { name: config.server.name, version: config.server.version },
+    {
+      capabilities: {
+        tools: { listChanged: true },
+        resources: {},
+        prompts: {},
+      },
+      instructions,
     },
   );
 
@@ -384,16 +409,38 @@ async function main(): Promise<void> {
       // Order is fixed: guard, dispatch, compress, annotate. Guidance must
       // never be swallowed by a ctx: envelope, so it is appended last.
       const outcome = await hooks.checkCall(name, args);
-      if (outcome.blocked) return blockedResult(outcome);
+      if (outcome.blocked) {
+        const suggestions = registry.suggestions.afterTool(
+          name,
+          false,
+          registry.suggestionRuntime,
+        );
+        return withSuggestions(blockedResult(outcome), suggestions);
+      }
       const result = await registry.callTool(name, args);
-      return hooks.annotate(name, applyCompression(name, result), outcome);
+      const suggestions = registry.suggestions.afterTool(
+        name,
+        !result.isError,
+        registry.suggestionRuntime,
+      );
+      return hooks.annotate(
+        name,
+        applyCompression(name, withSuggestions(result, suggestions)),
+        outcome,
+      );
     } catch (error) {
       log("error", `tool ${name} failed`, { error: errorMessage(error) });
-      // An abandoned call must not surface a raw SQLite/store error from stores
-      // that were closed beneath it during shutdown.
       if (shuttingDown)
         return errorResult("gateway is shutting down", { tool: name });
-      return errorResult(errorMessage(error), { tool: name });
+      const suggestions = registry.suggestions.afterTool(
+        name,
+        false,
+        registry.suggestionRuntime,
+      );
+      return withSuggestions(
+        errorResult(errorMessage(error), { tool: name }),
+        suggestions,
+      );
     } finally {
       inFlight -= 1;
     }
@@ -462,31 +509,75 @@ async function main(): Promise<void> {
     return shutdownPromise;
   };
 
-  process.on("SIGINT", () => {
-    void shutdown("SIGINT").then(() => process.exit(0));
-  });
-  process.on("SIGTERM", () => {
-    void shutdown("SIGTERM").then(() => process.exit(0));
-  });
-  process.on("unhandledRejection", (reason) => {
-    log("error", "unhandled rejection", { reason: errorMessage(reason) });
-  });
-
-  return (async () => {
-    const transport = new StdioServerTransport();
-    await server.connect(transport);
-    log("info", `${config.server.name} ${config.server.version} ready`, {
-      downstreams: clients
-        .filter((client) => client.enabled)
-        .map((client) => client.namespace),
-      compression: config.compression.enabled
-        ? `${config.compression.thresholdTokens} tokens`
-        : "disabled",
-    });
-  })();
+  return { server, registry, shutdown, applyCompression };
 }
 
-main().catch((error: unknown) => {
-  process.stderr.write(`[arive] fatal: ${errorMessage(error)}\n`);
-  process.exit(1);
-});
+export function installSignalHandlers(gateway: Gateway): () => void {
+  const onInt = () => {
+    void gateway.shutdown("SIGINT").then(() => process.exit(0));
+  };
+  const onTerm = () => {
+    void gateway.shutdown("SIGTERM").then(() => process.exit(0));
+  };
+  const onRejection = (reason: unknown) => {
+    log("error", "unhandled rejection", { reason: errorMessage(reason) });
+  };
+  process.on("SIGINT", onInt);
+  process.on("SIGTERM", onTerm);
+  process.on("unhandledRejection", onRejection);
+  return () => {
+    process.off("SIGINT", onInt);
+    process.off("SIGTERM", onTerm);
+    process.off("unhandledRejection", onRejection);
+  };
+}
+
+export async function startGateway(
+  config: AriveConfig,
+  transport: StdioServerTransport = new StdioServerTransport(),
+): Promise<Gateway> {
+  const gateway = createGateway(config);
+  installSignalHandlers(gateway);
+  await gateway.server.connect(transport);
+  log("info", `${config.server.name} ${config.server.version} ready`, {
+    downstreams: config.downstreams
+      .filter((client) => client.enabled)
+      .map((client) => client.namespace),
+    compression: config.compression.enabled
+      ? `${config.compression.thresholdTokens} tokens`
+      : "disabled",
+  });
+  return gateway;
+}
+
+export async function readStdinText(
+  stream: AsyncIterable<unknown> = process.stdin,
+): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+export async function main(): Promise<void> {
+  const parsed = readArgs(process.argv.slice(2));
+  if (parsed.kind === "mcp" && parsed.verbose) process.env.ARIVE_LOG = "debug";
+  const handled = await handleCli(parsed, {
+    write: (text) => process.stdout.write(text),
+    readStdin: () => readStdinText(),
+  });
+  if (handled) return;
+  if (parsed.kind !== "mcp") return;
+  if (parsed.error) throw new Error(parsed.error);
+  const config = loadConfig(parsed.configPath);
+  await startGateway(config);
+}
+
+export function runMain(): void {
+  void main().catch((error: unknown) => {
+    process.stderr.write(`[arive] fatal: ${errorMessage(error)}\n`);
+    process.exit(1);
+  });
+}
+
+const entry = import.meta.main ? runMain : undefined;
+entry?.();

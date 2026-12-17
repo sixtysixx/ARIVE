@@ -105,11 +105,7 @@ function genericRoot(startDir: string): string {
     for (const spec of Object.values(LANGUAGE_SPECS)) {
       for (const marker of spec.rootMarkers) {
         if (marker.includes("*")) continue;
-        try {
-          if (fs.existsSync(path.join(dir, marker))) return dir;
-        } catch {
-          // keep walking
-        }
+        if (fs.existsSync(path.join(dir, marker))) return dir;
       }
     }
     const parent = path.dirname(dir);
@@ -118,12 +114,16 @@ function genericRoot(startDir: string): string {
   }
 }
 
-function walkSourceFiles(root: string, language?: string): string[] {
+export function walkSourceFiles(
+  root: string,
+  language?: string,
+  readdir: typeof fs.readdirSync = fs.readdirSync,
+): string[] {
   const out: string[] = [];
   const visit = (dir: string): void => {
     let entries: fs.Dirent[];
     try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
+      entries = readdir(dir, { withFileTypes: true }) as fs.Dirent[];
     } catch {
       return;
     }
@@ -227,15 +227,6 @@ function flattenSymbols(
   return out;
 }
 
-function outlineTree(
-  symbols: LspDocumentSymbol[] | LspSymbolInformation[],
-  file: string,
-): OutlineNode[] {
-  return flattenSymbols(symbols, file)
-    .filter((s) => s.depth === 0)
-    .map((s) => s.node);
-}
-
 async function documentSymbols(
   session: LspSession,
   absFile: string,
@@ -294,14 +285,15 @@ function looseKey(p: string): string {
   return path.normalize(path.resolve(p)).toLowerCase();
 }
 
-async function compilerDiagnosticsForRoot(
+export async function compilerDiagnosticsForRoot(
   root: string,
+  spawn: typeof spawnSync = spawnSync,
 ): Promise<Map<string, LspDiagnostic[]> | null> {
   const tscBin = path.join(root, "node_modules", "typescript", "bin", "tsc");
   if (!fs.existsSync(tscBin)) return null;
   let output: string;
   try {
-    const res = spawnSync(process.execPath, [tscBin, "--noEmit"], {
+    const res = spawn(process.execPath, [tscBin, "--noEmit"], {
       cwd: root,
       encoding: "utf8",
       timeout: 120_000,
@@ -344,11 +336,6 @@ async function sessionForFile(
     const ext = path.extname(absFile).toLowerCase() || "(no extension)";
     throw new Error(
       `No LSP server configured for '${ext}' file ${absFile}. Supported extensions follow the server table in the task description.`,
-    );
-  }
-  if (!serverSpecFor(language)) {
-    throw new Error(
-      `No LSP server configured for ${language} ('${path.extname(absFile).toLowerCase()}'). Install the standard ${language} language server or set ARIVE_LSP_OVERRIDE_${language.toUpperCase()}.`,
     );
   }
   const root = projectRootFor(absFile, language);
@@ -501,14 +488,34 @@ function reindent(
     .join("\n");
 }
 
-function writeFileAtomic(absFile: string, text: string): void {
+export interface AtomicWriteOps {
+  writeFileSync: typeof fs.writeFileSync;
+  renameSync: typeof fs.renameSync;
+  rmSync: typeof fs.rmSync;
+}
+
+export function writeFileAtomic(
+  absFile: string,
+  text: string,
+  ops: AtomicWriteOps = fs,
+): void {
   const tmp = `${absFile}.arive-tmp-${process.pid}-${Math.floor(Math.random() * 1e9)}`;
   try {
-    fs.writeFileSync(tmp, text, "utf8");
-    fs.renameSync(tmp, absFile);
+    ops.writeFileSync(tmp, text, "utf8");
+    try {
+      ops.renameSync(tmp, absFile);
+    } catch (renameErr) {
+      // Windows refuses to rename over an existing file; remove and retry.
+      try {
+        ops.rmSync(absFile, { force: true });
+        ops.renameSync(tmp, absFile);
+      } catch {
+        throw renameErr;
+      }
+    }
   } catch (err) {
     try {
-      fs.rmSync(tmp, { force: true });
+      ops.rmSync(tmp, { force: true });
     } catch {
       // best effort
     }
@@ -662,7 +669,12 @@ function strArg(
   return typeof v === "string" && v.length ? v : undefined;
 }
 
-export function createLspTools(): LocalTool[] {
+export interface LspToolDeps {
+  writeFileAtomic?: typeof writeFileAtomic;
+}
+
+export function createLspTools(deps: LspToolDeps = {}): LocalTool[] {
+  const writeAtomic = deps.writeFileAtomic ?? writeFileAtomic;
   const readOnly = {
     readOnlyHint: true,
     idempotentHint: true,
@@ -678,6 +690,9 @@ export function createLspTools(): LocalTool[] {
         type: "object",
         properties: { path: { type: "string" } },
         required: ["path"],
+      },
+      suggest: {
+        useWhen: "orient in a file or directory by listing symbols/lines without reading bodies (prefer over reading whole files or grepping)",
       },
       handler: async (args) => {
         try {
@@ -745,6 +760,9 @@ export function createLspTools(): LocalTool[] {
         },
         required: ["name_path"],
       },
+      suggest: {
+        useWhen: "fetch a known symbol signature or body directly without reading the containing file (prefer over grep)",
+      },
       handler: async (args) => {
         try {
           const namePath = strArg(args, "name_path");
@@ -803,6 +821,9 @@ export function createLspTools(): LocalTool[] {
           file: { type: "string" },
         },
         required: ["name_path"],
+      },
+      suggest: {
+        useWhen: "find all callers/usages of a symbol across the project before changing or deleting it (prefer over grep)",
       },
       handler: async (args) => {
         try {
@@ -886,6 +907,10 @@ export function createLspTools(): LocalTool[] {
       inputSchema: {
         type: "object",
         properties: { path: { type: "string" } },
+      },
+      suggest: {
+        useWhen: "check compiler/LSP errors and type warnings for a file or project after edits",
+        next: ["arive_capabilities"],
       },
       handler: async (args) => {
         try {
@@ -994,15 +1019,7 @@ export function createLspTools(): LocalTool[] {
               const { items, fresh } = await diagnosticsForFile(session, f);
               if (fresh && items.length)
                 results.push({ file: f, diagnostics: items });
-              else if (compilerMap !== null) {
-                const diags = compilerMap.get(looseKey(f)) ?? [];
-                if (diags.length)
-                  results.push({
-                    file: f,
-                    diagnostics: diags,
-                    source: "tsc --noEmit",
-                  });
-              } else if (!fresh) {
+              else if (!fresh) {
                 results.push({ file: f, diagnostics: [], indexed: false });
               }
             }
@@ -1026,6 +1043,9 @@ export function createLspTools(): LocalTool[] {
         idempotentHint: false,
         destructiveHint: true,
         openWorldHint: false,
+      },
+      suggest: {
+        useWhen: "replace a function or method body wholesale by symbol name instead of line offsets",
       },
       inputSchema: {
         type: "object",
@@ -1073,7 +1093,7 @@ export function createLspTools(): LocalTool[] {
           const forbids = sym.file;
           void forbids;
           const next = text.slice(0, start) + newBody + text.slice(end);
-          writeFileAtomic(sym.file, next);
+          writeAtomic(sym.file, next);
           lspManager.notifyChanged(session, sym.file, next);
           return textResult({
             replaced: sym.qualifiedName,
@@ -1095,6 +1115,9 @@ export function createLspTools(): LocalTool[] {
         destructiveHint: false,
         openWorldHint: false,
       },
+      suggest: {
+        useWhen: "insert code immediately before a named symbol boundary",
+      },
       inputSchema: {
         type: "object",
         properties: {
@@ -1104,7 +1127,7 @@ export function createLspTools(): LocalTool[] {
         },
         required: ["name_path", "content"],
       },
-      handler: async (args) => insertBoundary(args, true),
+      handler: async (args) => insertBoundary(args, true, writeAtomic),
     },
     {
       name: "insert_after_symbol",
@@ -1115,6 +1138,9 @@ export function createLspTools(): LocalTool[] {
         destructiveHint: false,
         openWorldHint: false,
       },
+      suggest: {
+        useWhen: "insert code immediately after a named symbol boundary",
+      },
       inputSchema: {
         type: "object",
         properties: {
@@ -1124,7 +1150,7 @@ export function createLspTools(): LocalTool[] {
         },
         required: ["name_path", "content"],
       },
-      handler: async (args) => insertBoundary(args, false),
+      handler: async (args) => insertBoundary(args, false, writeAtomic),
     },
     {
       name: "rename_symbol",
@@ -1134,6 +1160,9 @@ export function createLspTools(): LocalTool[] {
         idempotentHint: false,
         destructiveHint: true,
         openWorldHint: false,
+      },
+      suggest: {
+        useWhen: "scope-aware atomic rename across the project without touching comments or strings",
       },
       inputSchema: {
         type: "object",
@@ -1225,7 +1254,7 @@ export function createLspTools(): LocalTool[] {
           try {
             for (const p of planned) {
               if (p.next !== p.original) {
-                writeFileAtomic(p.file, p.next);
+                writeAtomic(p.file, p.next);
                 written.push(p);
               }
             }
@@ -1233,7 +1262,7 @@ export function createLspTools(): LocalTool[] {
             // Roll back anything already written so the rename stays atomic.
             for (const p of written) {
               try {
-                writeFileAtomic(p.file, p.original);
+                writeAtomic(p.file, p.original);
               } catch {
                 // best effort rollback
               }
@@ -1265,7 +1294,11 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-async function insertBoundary(args: { [k: string]: unknown }, before: boolean) {
+async function insertBoundary(
+  args: { [k: string]: unknown },
+  before: boolean,
+  writeFile: typeof writeFileAtomic = writeFileAtomic,
+) {
   try {
     const namePath = strArg(args, "name_path");
     const content = strArg(args, "content");
@@ -1290,7 +1323,7 @@ async function insertBoundary(args: { [k: string]: unknown }, before: boolean) {
       const at = lineEndOffset(text, sym.range.end.line);
       next = text.slice(0, at) + "\n\n" + indented + text.slice(at);
     }
-    writeFileAtomic(sym.file, next);
+    writeFile(sym.file, next);
     lspManager.notifyChanged(session, sym.file, next);
     return textResult({
       inserted: before ? "before" : "after",

@@ -9,3 +9,6 @@ docs
 .promptfoo/
 prompt.txt
 *.sample
+
+# Coverage output
+coverage/
