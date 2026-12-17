@@ -23,15 +23,14 @@ describe("commands coverage", () => {
     expect(file!.client).toBe("claude-code");
     expect(file!.name).toBe("arive-test-prompt");
     expect(file!.content).toContain("<!-- arive:managed -->");
-    expect(file!.content).toContain('description: A \\"test\\" prompt');
+    expect(file!.content).toContain('description: "A \\"test\\" prompt"');
   });
 
   test("renderCommandFile codex", () => {
     const file = renderCommandFile("codex", prompt);
     expect(file!.client).toBe("codex");
-    expect(file!.content).toContain("# arive:managed");
-    expect(file!.content).toContain('description = "A \\"test\\" prompt"');
-    expect(file!.content).toContain('prompt = """');
+    expect(file!.content).toContain("<!-- arive:managed -->");
+    expect(file!.content).toContain('description: "A \\"test\\" prompt"');
   });
 
   test("renderCommandFile gemini-cli", () => {

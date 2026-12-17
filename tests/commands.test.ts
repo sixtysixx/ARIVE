@@ -2,67 +2,152 @@ import { describe, expect, test } from "bun:test";
 import {
   renderCommandFile,
   commandPath,
+  commandFileName,
   nativeCommandClients,
   isManagedCommandFile,
 } from "../src/cli/commands.js";
-import { PROMPTS } from "../src/local/prompts.js";
+import { PROMPTS, type PromptDef } from "../src/local/prompts.js";
+
+const EXPECTED_PROMPTS = [
+  "arive-orient",
+  "arive-debug",
+  "arive-search",
+  "arive-suggest-pattern",
+  "arive-guard",
+  "arive-status",
+];
+
+describe("prompt definitions", () => {
+  test("exposes the six normative slash commands in order", () => {
+    expect(PROMPTS.map((p) => p.name)).toEqual(EXPECTED_PROMPTS);
+    expect(new Set(PROMPTS.map((p) => p.name)).size).toBe(PROMPTS.length);
+  });
+
+  test("every prompt has a description, a renderer, and names a tool", () => {
+    const knownTools = [
+      "arive_capabilities",
+      "arive_reasoned_debug",
+      "rag_query",
+      "search_query",
+      "suggest_pattern",
+      "arive_guard",
+      "arive_status",
+    ];
+    for (const prompt of PROMPTS) {
+      expect(prompt.description.trim().length).toBeGreaterThan(0);
+      const args = Object.fromEntries(
+        (prompt.arguments ?? []).map((a) => [a.name, "sample"]),
+      );
+      const messages = prompt.render(args);
+      expect(messages.length).toBeGreaterThan(0);
+      const text = messages[0]!.content.text;
+      expect(knownTools.some((tool) => text.includes(tool))).toBe(true);
+    }
+  });
+
+  test("argument-bearing prompts mark their arguments required", () => {
+    for (const prompt of PROMPTS) {
+      if (prompt.arguments?.length) {
+        for (const arg of prompt.arguments) expect(arg.required).toBe(true);
+      }
+    }
+  });
+});
 
 describe("renderCommandFile", () => {
-  test("renders claude-code command with managed marker", () => {
-    const out = renderCommandFile("claude-code", PROMPTS[0]);
-    expect(out).toBeDefined();
-    expect(out!.content).toContain("<!-- arive:managed -->");
-    expect(out!.content).toContain("description:");
-    expect(out!.name).toBe(`arive-${PROMPTS[0].name}`);
+  test("renders markdown clients with frontmatter and managed marker", () => {
+    for (const client of ["claude-code", "codex", "opencode"] as const) {
+      const out = renderCommandFile(client, PROMPTS[1]!);
+      expect(out).toBeDefined();
+      expect(out!.name).toBe("arive-debug");
+      expect(out!.content.startsWith("---\ndescription: ")).toBe(true);
+      expect(out!.content).toContain("\n---\n<!-- arive:managed -->\n");
+      expect(out!.content).toContain("$ARGUMENTS");
+    }
   });
 
-  test("renders codex command with managed marker", () => {
-    const out = renderCommandFile("codex", PROMPTS[0]);
+  test("renders gemini-cli commands as TOML with {{args}}", () => {
+    const out = renderCommandFile("gemini-cli", PROMPTS[1]!);
     expect(out).toBeDefined();
+    expect(out!.name).toBe("arive-debug");
     expect(out!.content).toContain("# arive:managed");
+    expect(out!.content).toContain('description = "');
     expect(out!.content).toContain('prompt = """');
+    expect(out!.content).toContain("{{args}}");
   });
 
-  test("renders gemini-cli command with managed marker", () => {
-    const out = renderCommandFile("gemini-cli", PROMPTS[0]);
-    expect(out).toBeDefined();
-    expect(out!.content).toContain("# arive:managed");
-    expect(out!.content).toContain('prompt = """');
+  test("no-argument prompts emit no placeholder", () => {
+    const status = PROMPTS.find((p) => p.name === "arive-status")!;
+    for (const client of nativeCommandClients()) {
+      const out = renderCommandFile(client as any, status)!;
+      expect(out.content).not.toContain("$ARGUMENTS");
+      expect(out.content).not.toContain("{{args}}");
+    }
   });
 
-  test("renders opencode command with managed marker", () => {
-    const out = renderCommandFile("opencode", PROMPTS[0]);
-    expect(out).toBeDefined();
-    expect(out!.content).toContain("<!-- arive:managed -->");
-  });
-
-  test("every prompt renders for every native client", () => {
+  test("every prompt renders for every native client with matching name", () => {
     for (const client of nativeCommandClients()) {
       for (const prompt of PROMPTS) {
-        const out = renderCommandFile(client as any, prompt);
+        const out = renderCommandFile(client as any, prompt)!;
         expect(out).toBeDefined();
-        expect(out!.name).toBe(`arive-${prompt.name}`);
+        expect(out.name).toBe(prompt.name);
+        expect(out.content).toContain(prompt.description);
       }
     }
   });
 
-  test("commandPath produces expected paths", () => {
+  test("escapes quotes, backslashes, and newlines in descriptions and bodies", () => {
+    const tricky: PromptDef = {
+      name: "arive-tricky",
+      description: 'Line one\n"A" \\ prompt',
+      arguments: [{ name: "x", description: "x", required: true }],
+      render: (a) => [
+        {
+          role: "user",
+          content: { type: "text", text: `body ${a.x ?? ""} """ \\ end` },
+        },
+      ],
+    };
+    const md = renderCommandFile("claude-code", tricky)!;
+    expect(md.content).toContain(
+      'description: "Line one \\"A\\" \\\\ prompt"',
+    );
+    expect(md.content).not.toContain("Line one\n");
+
+    const toml = renderCommandFile("gemini-cli", tricky)!;
+    expect(toml.content).toContain(
+      'description = "Line one \\"A\\" \\\\ prompt"',
+    );
+    expect(toml.content).toContain('prompt = """body {{args}} \\"\\"\\" \\\\ end"""');
+  });
+});
+
+describe("commandPath and naming", () => {
+  test("commandFileName avoids doubling the arive prefix", () => {
+    expect(commandFileName("arive-orient")).toBe("arive-orient");
+    expect(commandFileName("custom")).toBe("arive-custom");
+  });
+
+  test("commandPath produces expected paths for real prompts", () => {
     const homes = {
       userProfile: "/home/user",
       xdgConfig: "/home/user/.config",
       codexHome: "/home/user/.codex",
     };
     expect(commandPath("claude-code", "arive-orient", homes)).toBe(
-      "/home/user/.claude/commands/arive-arive-orient.md",
+      "/home/user/.claude/commands/arive-orient.md",
     );
     expect(commandPath("codex", "arive-debug", homes)).toBe(
-      "/home/user/.codex/prompts/arive-arive-debug.md",
+      "/home/user/.codex/prompts/arive-debug.md",
     );
     expect(commandPath("gemini-cli", "arive-search", homes)).toBe(
-      "/home/user/.gemini/commands/arive-arive-search.toml",
+      "/home/user/.gemini/commands/arive-search.toml",
     );
     expect(commandPath("opencode", "arive-suggest-pattern", homes)).toBe(
-      "/home/user/.config/opencode/command/arive-arive-suggest-pattern.md",
+      "/home/user/.config/opencode/command/arive-suggest-pattern.md",
+    );
+    expect(commandPath("codex", "arive-guard", { ...homes, codexHome: undefined })).toBe(
+      "/prompts/arive-guard.md",
     );
   });
 

@@ -21,44 +21,66 @@ export interface PromptDef {
 export const PROMPTS: PromptDef[] = [
   {
     name: "arive-orient",
-    description: "Orient to ARIVE capabilities.",
+    description: "Orient to ARIVE tools and capabilities.",
     render: () => [
       {
         role: "user",
         content: {
           type: "text",
-          text: "Call arive_capabilities and summarize available tools.",
+          text: "Call arive_capabilities to list the available ARIVE tools and when to use each. Summarize the tools relevant to the current task, then call the tool suggested for it.",
         },
       },
     ],
   },
   {
     name: "arive-debug",
-    description: "Debug a symptom with ARIVE.",
+    description: "Debug a symptom with the ARIVE debug pipeline.",
     arguments: [
       { name: "symptom", description: "Observed failure", required: true },
     ],
     render: (a) => [
       {
         role: "user",
-        content: { type: "text", text: `Debug: ${a.symptom ?? ""}` },
+        content: {
+          type: "text",
+          text: `Call arive_reasoned_debug with {"symptom":"${a.symptom ?? ""}"}. Follow the returned steps and suggested next tools until the cause is identified.`,
+        },
       },
     ],
   },
   {
     name: "arive-search",
-    description: "Search the codebase.",
+    description: "Search the codebase with ARIVE semantic tools.",
     arguments: [{ name: "query", description: "What to find", required: true }],
     render: (a) => [
       {
         role: "user",
-        content: { type: "text", text: `Find: ${a.query ?? ""}` },
+        content: {
+          type: "text",
+          text: `Search for: ${a.query ?? ""}. Call rag_query for concepts, or search_query for exact literals; then call find_symbol on the best matches.`,
+        },
+      },
+    ],
+  },
+  {
+    name: "arive-suggest-pattern",
+    description: "Suggest prompt patterns for a task.",
+    arguments: [
+      { name: "task", description: "Task description", required: true },
+    ],
+    render: (a) => [
+      {
+        role: "user",
+        content: {
+          type: "text",
+          text: `Call suggest_pattern with {"task":"${a.task ?? ""}"}, then call render_pattern for the recommended pattern.`,
+        },
       },
     ],
   },
   {
     name: "arive-guard",
-    description: "Run the ARIVE guard on a tool call.",
+    description: "Check tool-call text with the ARIVE guard.",
     arguments: [
       { name: "text", description: "Tool call text to evaluate", required: true },
     ],
@@ -67,7 +89,7 @@ export const PROMPTS: PromptDef[] = [
         role: "user",
         content: {
           type: "text",
-          text: `Call arive_guard with text: ${a.text ?? ""}. If the result says abort is true, discard the tool output and re-issue the call with the reminder text.`,
+          text: `Call arive_guard with {"text":"${a.text ?? ""}"}. If the result says abort is true, discard the tool output and re-issue the call with the reminder text.`,
         },
       },
     ],
