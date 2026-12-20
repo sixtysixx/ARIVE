@@ -43,7 +43,9 @@ export const PROMPTS: PromptDef[] = [
         role: "user",
         content: {
           type: "text",
-          text: `Call arive_reasoned_debug with {"symptom":"${a.symptom ?? ""}"}. Follow the returned steps and suggested next tools until the cause is identified.`,
+          text: `Call arive_reasoned_debug with ${JSON.stringify({
+            symptom: a.symptom ?? "",
+          })}. Follow the returned steps and suggested next tools until the cause is identified.`,
         },
       },
     ],
@@ -73,7 +75,9 @@ export const PROMPTS: PromptDef[] = [
         role: "user",
         content: {
           type: "text",
-          text: `Call suggest_pattern with {"task":"${a.task ?? ""}"}, then call render_pattern for the recommended pattern.`,
+          text: `Call suggest_pattern with ${JSON.stringify({
+            task: a.task ?? "",
+          })}, then call render_pattern for the recommended pattern.`,
         },
       },
     ],
@@ -89,7 +93,9 @@ export const PROMPTS: PromptDef[] = [
         role: "user",
         content: {
           type: "text",
-          text: `Call arive_guard with {"text":"${a.text ?? ""}"}. If the result says abort is true, discard the tool output and re-issue the call with the reminder text.`,
+          text: `Call arive_guard with ${JSON.stringify({
+            text: a.text ?? "",
+          })}. If the result says abort is true, discard the tool output and re-issue the call with the reminder text.`,
         },
       },
     ],

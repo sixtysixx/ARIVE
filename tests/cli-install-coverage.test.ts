@@ -102,12 +102,11 @@ function richHome(): string {
   );
   writeJson(path.join(root, ".config", "muse", "settings.json"), {});
   writeJson(path.join(h.copilotHome, "mcp-config.json"), {});
-  writeJson(path.join(h.appData, "Code", "User", "mcp.json"), {});
+  const vscodeUserDir = vscodeUserDirFor(process.platform, h);
+  writeJson(path.join(vscodeUserDir, "mcp.json"), {});
   writeJson(
     path.join(
-      h.appData,
-      "Code",
-      "User",
+      vscodeUserDir,
       "globalStorage",
       "rooveterinaryinc.roo-cline",
       "settings",
@@ -124,11 +123,8 @@ function richHome(): string {
   writeJson(path.join(root, ".codeium", "windsurf", "mcp_config.json"), {});
   writeJson(path.join(root, ".config", "amp", "settings.jsonc"), {});
   writeJson(path.join(root, ".kiro", "settings", "mcp.json"), {});
-  writeText(
-    path.join(h.appData, "Block", "goose", "config", "config.yaml"),
-    "extensions: {}\n",
-  );
-  writeJson(path.join(h.appData, "Zed", "settings.json"), {});
+  writeText(gooseConfigFor(process.platform, h), "extensions: {}\n");
+  writeJson(path.join(zedDirFor(process.platform, h), "settings.json"), {});
   writeJson(path.join(h.kimiHome!, "mcp.json"), {});
   writeJson(path.join(h.junieHome!, "mcp", "mcp.json"), {});
   writeJson(path.join(root, ".mastracode", "mcp.json"), {});
@@ -266,14 +262,17 @@ describe("cli install coverage: install and uninstall across all clients", () =>
 
     const vscode = JSON.parse(
       fs.readFileSync(
-        path.join(homes.appData, "Code", "User", "mcp.json"),
+        path.join(vscodeUserDirFor(process.platform, homes), "mcp.json"),
         "utf8",
       ),
     ) as { servers: { arive: { type: string } } };
     expect(vscode.servers.arive.type).toBe("stdio");
 
     const zed = JSON.parse(
-      fs.readFileSync(path.join(homes.appData, "Zed", "settings.json"), "utf8"),
+      fs.readFileSync(
+        path.join(zedDirFor(process.platform, homes), "settings.json"),
+        "utf8",
+      ),
     ) as { context_servers: { arive: { source: string } } };
     expect(zed.context_servers.arive.source).toBe("custom");
 

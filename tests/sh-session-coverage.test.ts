@@ -52,8 +52,12 @@ describe("sh session coverage", () => {
       timeoutMs: 2000,
     });
     const quickId = /session (sh-\d+)/.exec(quick)?.[1] as string;
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    const readOut = await manager.read(quickId);
+    let readOut = "";
+    const exitDeadline = Date.now() + 5000;
+    do {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      readOut = await manager.read(quickId);
+    } while (!readOut.includes("[exited") && Date.now() < exitDeadline);
     expect(readOut).toContain("[exited");
     await expect(manager.write(quickId, "x")).rejects.toThrow(/already exited/);
   });
@@ -189,8 +193,12 @@ describe("sh session coverage extras", () => {
       timeoutMs: 5000,
     });
     expect(out).toContain("started");
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    const read = await manager.read("sh-1");
+    let read = "";
+    const deadline = Date.now() + 5000;
+    do {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      read = await manager.read("sh-1");
+    } while (!read.includes("x") && Date.now() < deadline);
     expect(read).toContain("x");
     manager.killAll();
   });

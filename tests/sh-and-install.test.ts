@@ -6,9 +6,11 @@ import * as path from "node:path";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import {
   evaluatePreToolUseHook,
+  gooseConfigFor,
   runInstall,
   runUninstall,
   runUpdate,
+  zedDirFor,
   type HomePaths,
 } from "../src/cli/install.js";
 import { buildInstructions } from "../src/core/catalog.js";
@@ -253,13 +255,14 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
         JSON.stringify({ theme: "Default" }),
       );
       fs.mkdirSync(path.join(tmp, ".copilot"), { recursive: true });
-      fs.mkdirSync(
-        path.join(tmp, "AppData", "Roaming", "Block", "goose", "config"),
-        { recursive: true },
+      const requiredHomes = homes as Required<HomePaths>;
+      const gooseCfgPath = gooseConfigFor(process.platform, requiredHomes);
+      const zedCfgPath = path.join(
+        zedDirFor(process.platform, requiredHomes),
+        "settings.json",
       );
-      fs.mkdirSync(path.join(tmp, "AppData", "Roaming", "Zed"), {
-        recursive: true,
-      });
+      fs.mkdirSync(path.dirname(gooseCfgPath), { recursive: true });
+      fs.mkdirSync(path.dirname(zedCfgPath), { recursive: true });
 
       const installOut = runInstall({
         withRules: true,
@@ -393,27 +396,11 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
       expect(geminiSettings.mcpServers.arive).toBeDefined();
       expect(geminiSettings.hooks.BeforeTool.length).toBeGreaterThan(0);
 
-      const gooseYaml = fs.readFileSync(
-        path.join(
-          tmp,
-          "AppData",
-          "Roaming",
-          "Block",
-          "goose",
-          "config",
-          "config.yaml",
-        ),
-        "utf8",
-      );
+      const gooseYaml = fs.readFileSync(gooseCfgPath, "utf8");
       expect(gooseYaml).toContain("extensions:");
       expect(gooseYaml).toContain("  arive:");
 
-      const zedCfg = JSON.parse(
-        fs.readFileSync(
-          path.join(tmp, "AppData", "Roaming", "Zed", "settings.json"),
-          "utf8",
-        ),
-      ) as {
+      const zedCfg = JSON.parse(fs.readFileSync(zedCfgPath, "utf8")) as {
         context_servers: Record<string, { source?: string }>;
       };
       expect(zedCfg.context_servers.arive?.source).toBe("custom");

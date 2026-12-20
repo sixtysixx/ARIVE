@@ -100,7 +100,11 @@ afterAll(async () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-describe("semantic code tools (real gopls)", () => {
+// gopls is an optional external dependency; CI does not install it. The fake-LSP
+// suite in lsp-tools-coverage.test.ts covers the tool behavior without it.
+const hasGopls = Bun.which("gopls") !== null;
+
+describe.skipIf(!hasGopls)("semantic code tools (real gopls)", () => {
   test("get_symbols_overview on a 500+ line file returns symbols and zero bodies", async () => {
     const result = await call("get_symbols_overview", { path: bigPath });
     expect(result.isError).toBeUndefined();
@@ -229,12 +233,6 @@ describe("semantic code tools (real gopls)", () => {
     expect(bText).toContain("Beta2(2)");
   }, 60000);
 
-  test("every tool description contains a Do NOT use clause", () => {
-    for (const tool of createLspTools()) {
-      expect(tool.description).toContain("Do NOT use this when");
-    }
-  });
-
   test("errors are specific: missing symbol and unsupported extension", async () => {
     const missing = await call("find_symbol", {
       name_path: "DoesNotExistXYZ",
@@ -250,4 +248,12 @@ describe("semantic code tools (real gopls)", () => {
       "No LSP server configured",
     );
   }, 60000);
+});
+
+describe("lsp tool descriptions", () => {
+  test("every tool description contains a Do NOT use clause", () => {
+    for (const tool of createLspTools()) {
+      expect(tool.description).toContain("Do NOT use this when");
+    }
+  });
 });

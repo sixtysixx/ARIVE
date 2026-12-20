@@ -9,6 +9,10 @@
 
 ### Changed
 
+- **Structured tool routing.** Every local tool declares a `useWhen` suggestion; `arive_capabilities` and gateway instructions are generated from `SuggestionIndex` (including downstream role resolution), and suggestions are attached only in `_meta.arive.suggest`.
+- **Unified client hooks and slash commands.** Ten native hook adapters share one policy engine with server-side guard enforcement; six MCP prompts (`arive-orient`, `arive-debug`, `arive-search`, `arive-suggest-pattern`, `arive-guard`, `arive-status`) are also rendered as native command files for Claude Code, Codex, Gemini CLI, and OpenCode.
+- **Removed the retired ruleset namespace and its tools.**
+- **Tool descriptions under 80 characters.** Exposed descriptions are clipped to keep tool listings compact; the canonical single-line description is preserved in `_meta.arive.description` when abbreviated.
 - **Parallel free web-search endpoint.** The `parallel` web provider now calls Parallel's keyless MCP endpoint `https://mcp.parallel.ai/mcp` (`web_search`) instead of the legacy `search.parallel.ai/mcp` endpoint, parses MCP SSE/JSON responses, and omits the unsupported `max_results` argument. Anonymous use is rate-limited but never billed; `PARALLEL_API_KEY` remains optional for higher limits.
 
 ### Fixed

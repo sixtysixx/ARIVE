@@ -72,12 +72,12 @@ describe("runCommand deadline", () => {
     // timer's flag instead of deriving it reports this as a timeout.
     const holdPipes = [
       'require("child_process")',
-      '.spawn(process.execPath, ["-e", "setTimeout(() => {}, 400)"], ',
+      '.spawn(process.execPath, ["-e", "setTimeout(() => {}, 1200)"], ',
       '{ stdio: ["ignore", "inherit", "inherit"] })',
       ".unref()",
     ].join("");
     const result = await runCommand(node, ["-e", holdPipes], {
-      timeoutMs: 100,
+      timeoutMs: 500,
     });
 
     expect(result.code).toBe(0);

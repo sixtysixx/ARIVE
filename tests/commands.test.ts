@@ -45,6 +45,20 @@ describe("prompt definitions", () => {
     }
   });
 
+  test("quotes and newlines in arguments stay valid JSON in prompt payloads", () => {
+    const debug = PROMPTS.find((p) => p.name === "arive-debug")!;
+    const text = debug.render({ symptom: 'say "hi"\nnow' })[0]!.content.text;
+    const match = text.match(/with (\{.*?\})\. Follow/);
+    expect(match).not.toBeNull();
+    expect(JSON.parse(match![1]!)).toEqual({ symptom: 'say "hi"\nnow' });
+    for (const name of ["arive-suggest-pattern", "arive-guard"]) {
+      const prompt = PROMPTS.find((p) => p.name === name)!;
+      const argName = prompt.arguments![0]!.name;
+      const rendered = prompt.render({ [argName]: 'a "b"\nc' })[0]!.content.text;
+      expect(rendered).toContain('\\"b\\"');
+    }
+  });
+
   test("argument-bearing prompts mark their arguments required", () => {
     for (const prompt of PROMPTS) {
       if (prompt.arguments?.length) {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { DownstreamClient } from "../src/core/mcp-client.js";
+import { DownstreamClient, downstreamEnvForPlatform } from "../src/core/mcp-client.js";
 import type { DownstreamConfig } from "../src/core/config.js";
 
 function makeConfig(overrides: Partial<DownstreamConfig> = {}): DownstreamConfig {
@@ -142,5 +142,20 @@ describe("mcp-client coverage extras", () => {
       Client.prototype.connect = origConnect;
       Client.prototype.close = origClose;
     }
+  });
+});
+
+describe("downstreamEnvForPlatform", () => {
+  test("sets PATHEXT on win32 with env override or default", () => {
+    expect(downstreamEnvForPlatform("win32", { PATHEXT: ".EXE" }).PATHEXT).toBe(
+      ".EXE",
+    );
+    const fallback = downstreamEnvForPlatform("win32", {}).PATHEXT;
+    expect(fallback).toContain(".CMD");
+    expect(fallback).toContain(".EXE");
+  });
+
+  test("leaves non-win32 environments alone", () => {
+    expect(downstreamEnvForPlatform("linux", {}).PATHEXT).toBeUndefined();
   });
 });
