@@ -7,6 +7,10 @@
 - **`web_search` / `read_url` (in-process).** Keyless multi-provider web search with sequential fallback (Keenable, DuckDuckGo, Startpage, Mojeek, Ecosia, Hacker News, Parallel) plus credentialed Exa, Firecrawl, and Perplexity providers and a gated Google browser provider (`src/local/web/*`). `read_url` returns clean Markdown via Jina Reader with a local HTML fallback and SSRF guard. Configured by the new `web` config section (`keyless`, `chain`, `timeoutMs`, `googleBrowser`) and env vars `WEB_KEYLESS`, `WEB_SEARCH_CHAIN`, `WEB_SEARCH_TIMEOUT_MS`, `EXA_API_KEY`, `FIRECRAWL_API_KEY`, `FIRECRAWL_BASE_URL`, `PERPLEXITY_API_KEY`, `PARALLEL_API_KEY`, `JINA_API_KEY`, `WEB_GOOGLE_BROWSER_PATH`. No new dependencies.
 - **Prompts library.** Vendored prompt patterns and strategies served by token-capped `list_patterns` / `render_pattern` / `list_strategies` / `apply_strategy` / `suggest_pattern` tools.
 
+### Changed
+
+- **Parallel free web-search endpoint.** The `parallel` web provider now calls Parallel's keyless MCP endpoint `https://mcp.parallel.ai/mcp` (`web_search`) instead of the legacy `search.parallel.ai/mcp` endpoint, parses MCP SSE/JSON responses, and omits the unsupported `max_results` argument. Anonymous use is rate-limited but never billed; `PARALLEL_API_KEY` remains optional for higher limits.
+
 ### Fixed
 
 - **`arive update`.** Resolves the remote commit SHA to bypass the pinned global lockfile, handles `--help` in subcommands, and bypasses the Bun cache.

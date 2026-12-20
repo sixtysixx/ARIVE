@@ -64,6 +64,29 @@ export const keenableProvider: SearchProvider = {
     return map("keenable", arr, q);
   },
 };
+const PARALLEL_MCP_URL = "https://mcp.parallel.ai/mcp";
+
+/** Parses a Parallel MCP response: JSON or an SSE `data:` frame. */
+function parseParallelResponse(text: string): Record<string, unknown> {
+  const trimmed = text.trim();
+  if (trimmed.startsWith("event:") || trimmed.startsWith("data:")) {
+    const line = trimmed
+      .split(/\r?\n/)
+      .find((entry) => entry.startsWith("data:"));
+    if (!line) throw new ProviderError("empty SSE response from parallel");
+    try {
+      return asRecord(JSON.parse(line.slice(5).trim()));
+    } catch {
+      throw new ProviderError("invalid JSON in parallel SSE response");
+    }
+  }
+  try {
+    return asRecord(JSON.parse(trimmed));
+  } catch {
+    throw new ProviderError("invalid JSON from parallel");
+  }
+}
+
 export const parallelProvider: SearchProvider = {
   id: "parallel",
   keyless: true,
@@ -72,47 +95,46 @@ export const parallelProvider: SearchProvider = {
     const env = ctx.env ?? {};
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
     };
     if (env.PARALLEL_API_KEY)
       headers.Authorization = `Bearer ${env.PARALLEL_API_KEY}`;
-    const tryCall = async (method: string, args: unknown) => {
-      const data = asRecord(
-        await fetchJson("https://search.parallel.ai/mcp", {
-          timeoutMs: ctx.timeoutMs,
-          fetchFn: ctx.fetchFn,
-          method: "POST",
-          headers,
-          body: JSON.stringify({
-            jsonrpc: "2.0",
-            id: 1,
-            method: "tools/call",
-            params: { name: "web_search", arguments: args },
-          }),
-        }),
-      );
-      void method;
-      return data;
-    };
-    let data: Record<string, unknown>;
-    try {
-      // Verified live 2026-12-13: web_search requires objective + search_queries; response text is JSON {results:[{url,title,publish_date,excerpts[]}]}.
-      data = await tryCall("tools/call", {
-        objective: q.query,
-        search_queries: [q.query],
-        max_results: q.maxResults,
-      });
-    } catch (e) {
-      if (e instanceof ProviderError && e.status && e.status < 500) throw e;
-      throw e;
-    }
+    // Free keyless endpoint; anonymous requests are rate-limited, never billed.
+    const text = await fetchText(PARALLEL_MCP_URL, {
+      timeoutMs: ctx.timeoutMs,
+      fetchFn: ctx.fetchFn,
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: {
+          name: "web_search",
+          arguments: {
+            objective: q.query,
+            search_queries: [q.query],
+          },
+        },
+      }),
+    });
+    const data = parseParallelResponse(text);
+    const rpcError = asRecord(data.error);
+    if (str(rpcError.message))
+      throw new ProviderError(`parallel: ${str(rpcError.message)}`);
     const result = asRecord(data.result);
-    const content = asArray(result.content);
-    for (const c of content) {
-      const rec = asRecord(c);
-      const text = str(rec.text);
-      if (!text) continue;
+    if (result.isError === true) {
+      const message = asArray(result.content)
+        .map((entry) => str(asRecord(entry).text))
+        .filter(Boolean)
+        .join("\n");
+      throw new ProviderError(`parallel: ${message || "tool call failed"}`);
+    }
+    for (const entry of asArray(result.content)) {
+      const payload = str(asRecord(entry).text);
+      if (!payload) continue;
       try {
-        const parsed: unknown = JSON.parse(text);
+        const parsed: unknown = JSON.parse(payload);
         if (Array.isArray(parsed)) return map("parallel", parsed, q);
         const pr = asRecord(parsed);
         const arr = asArray(pr.results).length
@@ -122,7 +144,7 @@ export const parallelProvider: SearchProvider = {
       } catch {
         /* text lines */
       }
-      const lines = text.split("\n").filter((l) => /https?:\/\//.test(l));
+      const lines = payload.split("\n").filter((l) => /https?:\/\//.test(l));
       const mapped = lines
         .map((l) => {
           const m = l.match(/https?:\/\/\S+/);
@@ -131,7 +153,6 @@ export const parallelProvider: SearchProvider = {
         .filter((x) => x.url);
       if (mapped.length) return map("parallel", mapped, q);
     }
-    // fallback shape: result directly array-ish
     const arr = asArray(result.results);
     if (arr.length) return map("parallel", arr, q);
     return [];
