@@ -20,6 +20,7 @@ describe("config coverage", () => {
   test("NAMESPACES includes expected values", () => {
     expect(NAMESPACES).toContain("rag");
     expect(NAMESPACES).toContain("mem");
+    expect(NAMESPACES).toContain("verify");
   });
 });
 import * as fs from "node:fs";

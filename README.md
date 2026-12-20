@@ -37,6 +37,7 @@ Every exposed tool carries a strict prefix, so a server can never collide with a
 | `context_*`                                                                                                                                                                                                                                                                                                                                                                                                                                           | **in-process** reversible compressor                                      | `context_compress`, `context_retrieve`, `context_stats`                               |
 | `rag_*`                                                                                                                                                                                                                                                                                                                                                                                                                                               | **in-process** SQLite FTS5 retrieval, optional embeddings                 | `rag_index`, `rag_query`, `rag_stats`, `rag_forget`                                   |
 | `lh_*`                                                                                                                                                                                                                                                                                                                                                                                                                                                | **LongHorizon-Harness** MCP server, built by `uvx` from the pinned commit | `lh_start_run`, `lh_run_status`, `lh_stop_run`, `lh_resume_run`, `lh_inject_feedback` |
+| `verify_*` | **in-process** Lean verification adapters | `verify_status`, `verify_init`, `verify_statement`, `verify_lean` |
 Several upstream projects in this lineage are libraries or rulesets rather than installable MCP servers. Spawning a command that does not exist would be worse than useless, so those capabilities are implemented locally with the same semantics (reversible compression, ripgrep search, spatial memory, hybrid retrieval). The four real MCP packages are spawned over stdio and their full tool surface is aggregated.
 
 Local adapters win name collisions. Everything else from a downstream server is exposed as `<namespace>_<sanitized tool name>`, with routing back to the original tool name preserved.
@@ -161,7 +162,7 @@ bun add -g github:sixtysixx/ARIVE#beta
 
 Bun downloads the repository into its package cache and runs the `arive` bin, installing production dependencies on first launch. `-g` installs it globally (`~/.bun/install/global`) instead of into the current project's `package.json`; without it the package is a per-project dependency. The command reads `arive.config.json` and writes state relative to the **current working directory**, so each project keeps its own configuration and memory.
 
-Requirements: Bun ≥ 1.1 and ripgrep (`rg`) on `PATH`. `git` is only needed if a downstream server is installed from a GitHub URL.
+Requirements: Bun ≥ 1.1 and ripgrep (`rg`) on `PATH`. Optional Lean/Lake binaries enable the `verify_*` tools. `git` is only needed if a downstream server is installed from a GitHub URL.
 
 > The GitHub link serves the repository's default branch. Changes in your working tree become available through it only after they are committed and pushed.
 
@@ -219,6 +220,14 @@ Tune the retrieval index — every field is optional, and the default provider i
 ```
 
 `rag.embeddings.provider` accepts `none` (default), `ollama`, or `openai`. Ollama defaults to `http://127.0.0.1:11434`; the OpenAI-compatible endpoint defaults to `https://api.openai.com/v1` and reads its key from `rag.embeddings.apiKeyEnv` (default `OPENAI_API_KEY`) on every request. Set `baseUrl` to point at any compatible server. Switching models over an existing index requires `rag_index` with `force: true`, otherwise the gateway refuses to mix vectors from two models.
+
+### Formal verification
+
+The `verify_*` tools invoke Lean binaries that the user installs; ARIVE never downloads or installs toolchains. Install Lean and Lake from <https://lean-lang.org/install/>. Override the binary names or paths with `ARIVE_LEAN_BIN` and `ARIVE_LAKE_BIN`; blank values fall back to `lean` and `lake`.
+
+`verify_status` checks toolchain availability and versions. `verify_init` scaffolds a minimal Lean test project (`lean-toolchain`, `lakefile.lean`, `Test.lean`) under `path`, creating only files that are missing and never overwriting existing ones. `verify_statement` elaborates a theorem/lemma/example declaration or bare proposition with a temporary `sorry` proof, so syntax and type errors surface before writing the proof; pass `path` and `imports` to check against an existing Lake project. `verify_lean` checks any Lean file or Lake project, regardless of the language the proof models, and reports any `declaration uses 'sorry'` warning as `ok: false`.
+
+The repository ships its own Lean checker in `lean/` (`lean/RepoChecks.lean`, built by `lean/lakefile.lean`). With Lean and Lake on `PATH`, `bun run check:lean` runs it: it validates repository invariants (required files, package version consistency across `package.json` / `src/core/version.ts` / `arive.config.example.json` / `CHANGELOG.md`, skill frontmatter, `grill-me` provenance) and then runs `bun run verify` (typecheck, tests, coverage gate). The check is optional and separate from `bun run verify`, so the TypeScript workflow does not require Lean.
 
 ## Client configuration
 
@@ -278,6 +287,7 @@ The image bundles git and ripgrep. Downstream servers are fetched at runtime wit
 ```bash
 bun test
 bun run tsc
+bun run check:lean   # optional: requires Lean and Lake on PATH
 ```
 
 Coverage includes reversible compression and eviction, disk-retention pruning and failed-spill reporting, error passthrough, config merging, validation, env conflicts and config-relative path anchoring, namespace routing and collisions, `configured`/`usable` health, staged discovery with a hung downstream, reconnect cooldown, terminal client close, request cancellation, memory drawer identity across halls, LIKE escaping, search truncation reporting, `runCommand` outcomes, nested-argument guard coverage and unevaluated blocks, chunking and line-range round-trips, incremental and pruned RAG indexing, embedding width and ranking-bound reporting, the forget/index guard, hybrid BM25/vector fusion with a failing and a fake HTTP embedding provider, the debug composite in degraded and DAP-enabled modes (including termination), a real subprocess MCP handshake against a fixture server, and an end-to-end stdio boot that lists tools, announces late discovery, routes a namespaced call, compresses an oversized search payload, and retrieves it losslessly.
@@ -300,6 +310,9 @@ src/
   pipelines/
     index.ts               # arive_reasoned_debug
 tests/                     # unit suites, fixtures, and a stdio end-to-end test
+lean/
+  RepoChecks.lean          # repository invariants + bun run verify
+  lakefile.lean            # Lake executable target: repochecks
 ```
 
 ## Operational and security notes

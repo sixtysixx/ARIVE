@@ -21,6 +21,7 @@ ARIVE is an MCP gateway that routes AI-client tool calls through semantic LSP, R
 | `src/cli/` | Install/uninstall, hook evaluation, command rendering |
 | `src/pipelines/` | `arive_reasoned_debug` pipeline using `resolve(role)` |
 | `tests/` | Unit, integration, e2e, coverage-gate tests |
+| `lean/` | Lean repository checks (`RepoChecks.lean`, Lake project) |
 
 ## Development Commands
 
@@ -31,6 +32,7 @@ ARIVE is an MCP gateway that routes AI-client tool calls through semantic LSP, R
 | `bun test` | Run the full test suite |
 | `bun run test:coverage` | Run tests with coverage + coverage gate |
 | `bun run verify` | `tsc` + `bun test` + `test:coverage` |
+| `bun run check:lean` | Optional Lean repo checks + `bun run verify` (requires Lean/Lake on PATH) |
 | `bun run arive install --with-rules` | Install ARIVE into detected AI clients |
 | `bun run arive uninstall` | Remove ARIVE-managed files |
 
@@ -48,6 +50,7 @@ ARIVE is an MCP gateway that routes AI-client tool calls through semantic LSP, R
 - Framework: Bun test (`bun test`).
 - Coverage: `bun run test:coverage` runs `scripts/check-coverage.ts` which requires 100% lines/functions/branches on every retained `src/**/*.ts` file (excluding `src/**/*.test.ts`).
 - `bun run verify` runs `tsc`, `bun test`, and `test:coverage` together.
+- `bun run check:lean` runs the Lean repository checker (`lean/RepoChecks.lean`) when Lean and Lake are on `PATH`; it validates repository invariants and then invokes `bun run verify`. It is optional and not part of `bun run verify`.
 
 ## Tool Routing Rules
 
@@ -56,6 +59,7 @@ Prefer ARIVE semantic tools over raw grep/shell:
 - Concepts: `rag_index`, `rag_query`
 - Memory: `mem_recall`, `mem_remember`
 - Shell/web: `sh_run`, `sh_run_batch`, `sh_session`, `read_url`, `web_search`
+- Verification: `verify_status` → `verify_init` → `verify_statement` → `verify_lean`
 
 ## Important Files
 
@@ -74,6 +78,8 @@ Prefer ARIVE semantic tools over raw grep/shell:
 | `src/cli/install.ts` | `runInstall`, `runUninstall`, `evaluatePreToolUseHook`, `detectHookTargets` |
 | `src/local/capabilities.ts` | `createCapabilityTool`, `AGENTS_MD_BOOTSTRAP`, `resolveAgentsMdStatus` |
 | `src/pipelines/index.ts` | `arive_reasoned_debug`, `resolve(role)` |
+| `src/local/verify/tools.ts` | `verify_status`, `verify_init`, `verify_statement`, `verify_lean` |
+| `lean/RepoChecks.lean` | Lean repo checks (files, version consistency, skill frontmatter, provenance, full verify) |
 
 ## Runtime/Tooling Preferences
 
@@ -95,7 +101,7 @@ Every local tool declares a `suggest` object with `useWhen` (and optional `next`
 
 ## Namespaces
 
-`think_*`, `lsp_*`, `dap_*`, `search_*`, `web_search`, `read_url`, `sh_*`, `mem_*`, `context_*`, `rag_*`, `lh_*`.
+`think_*`, `lsp_*`, `dap_*`, `search_*`, `web_search`, `read_url`, `sh_*`, `mem_*`, `context_*`, `rag_*`, `lh_*`, `verify_*`.
 
 **Gateway tools**: `arive_reasoned_debug`, `arive_status`, `arive_guard`, `arive_capabilities`.
 

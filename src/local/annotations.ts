@@ -127,6 +127,30 @@ export const LOCAL_ANNOTATIONS: Record<string, ToolAnnotations> = {
     destructiveHint: false,
     openWorldHint: true,
   },
+  verify_status: {
+    readOnlyHint: true,
+    idempotentHint: true,
+    destructiveHint: false,
+    openWorldHint: false,
+  },
+  verify_init: {
+    readOnlyHint: false,
+    idempotentHint: true,
+    destructiveHint: false,
+    openWorldHint: false,
+  },
+  verify_statement: {
+    readOnlyHint: false,
+    idempotentHint: true,
+    destructiveHint: false,
+    openWorldHint: false,
+  },
+  verify_lean: {
+    readOnlyHint: false,
+    idempotentHint: true,
+    destructiveHint: false,
+    openWorldHint: false,
+  },
 };
 
 export function annotationsFor(name: string): ToolAnnotations | undefined {

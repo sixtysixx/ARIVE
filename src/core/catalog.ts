@@ -56,6 +56,11 @@ export const NAMESPACE_INFO: Record<Namespace, NamespaceInfo> = {
     summary: "long-horizon manager/executor/auditor runs",
     compressible: false,
   },
+  verify: {
+    prefix: "verify",
+    summary: "formal verification with Lean",
+    compressible: false,
+  },
 };
 
 /** Resolves the namespace prefix of an exposed tool name, if it has one. */

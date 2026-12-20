@@ -166,6 +166,10 @@ describe("namespace catalogue", () => {
     expect(registry.isCompressible("nope_missing")).toBe(true);
   });
 
+  test("verification diagnostics stay out of compression envelopes", () => {
+    expect(NAMESPACE_INFO.verify.compressible).toBe(false);
+  });
+
   test("README namespace table matches the catalogue", () => {
     // The table is a rendered copy of NAMESPACE_INFO. This assertion is what
     // stops it from becoming a fourth divergent variant of the same list.
