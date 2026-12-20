@@ -16,7 +16,7 @@
                  ┌────────────▼───────────┐  ┌────────────▼───────────┐  ┌────────────▼───────────┐
                  │ spawned MCP servers    │  │ in-process adapters    │  │ composite pipeline     │
                  │ think · lsp · dap · lh │  │ search · mem · context │  │ arive_reasoned_debug   │
-                 │ (optional overrides    │  │ rag · fable            │  │                        │
+                 │ (optional overrides    │  │ rag                    │  │                        │
                  │ for mem/search/rag)    │  │                        │  │                        │
                  └────────────────────────┘  └────────────────────────┘  └────────────────────────┘
 ```
@@ -37,8 +37,7 @@ Every exposed tool carries a strict prefix, so a server can never collide with a
 | `context_*`                                                                                                                                                                                                                                                                                                                                                                                                                                           | **in-process** reversible compressor                                      | `context_compress`, `context_retrieve`, `context_stats`                               |
 | `rag_*`                                                                                                                                                                                                                                                                                                                                                                                                                                               | **in-process** SQLite FTS5 retrieval, optional embeddings                 | `rag_index`, `rag_query`, `rag_stats`, `rag_forget`                                   |
 | `lh_*`                                                                                                                                                                                                                                                                                                                                                                                                                                                | **LongHorizon-Harness** MCP server, built by `uvx` from the pinned commit | `lh_start_run`, `lh_run_status`, `lh_stop_run`, `lh_resume_run`, `lh_inject_feedback` |
-| `fable_*`                                                                                                                                                                                                                                                                                                                                                                                                                                             | **in-process** fable-method ruleset + judge                               | `fable_method`, `fable_plan`, `fable_judge`                                           |
-| Several upstream projects in this lineage are libraries or rulesets rather than installable MCP servers. Spawning a command that does not exist would be worse than useless, so those capabilities are implemented locally with the same semantics (reversible compression, ripgrep search, spatial memory, hybrid retrieval, the fable-method ruleset). The four real MCP packages are spawned over stdio and their full tool surface is aggregated. |
+Several upstream projects in this lineage are libraries or rulesets rather than installable MCP servers. Spawning a command that does not exist would be worse than useless, so those capabilities are implemented locally with the same semantics (reversible compression, ripgrep search, spatial memory, hybrid retrieval). The four real MCP packages are spawned over stdio and their full tool surface is aggregated.
 
 Local adapters win name collisions. Everything else from a downstream server is exposed as `<namespace>_<sanitized tool name>`, with routing back to the original tool name preserved.
 
@@ -168,7 +167,7 @@ Requirements: Bun ≥ 1.1 and ripgrep (`rg`) on `PATH`. `git` is only needed if 
 
 ## Configuration
 
-Configuration is optional. Defaults live in `src/core/config.ts`: four spawned servers (`think`, `lsp`, `dap`, `lh`) enabled, five local adapters active (`search`, `mem`, `context`, `rag`, `fable`). Override precedence:
+Configuration is optional. Defaults live in `src/core/config.ts`: four spawned servers (`think`, `lsp`, `dap`, `lh`) enabled, four local adapters active (`search`, `mem`, `context`, `rag`). Override precedence:
 
 1. `--config <path>`
 2. `$ARIVE_CONFIG`
@@ -325,4 +324,4 @@ Symbol-level tooling inspired by [Serena](https://github.com/oraios/serena) and 
 
 ## Web search
 
-`web_search` searches the public web via keyless providers with sequential fallback (Keenable, DuckDuckGo, Startpage, Mojeek, Ecosia, Hacker News, Parallel); `read_url` fetches a known URL as clean Markdown via Jina Reader with local fallback. Env vars: `WEB_KEYLESS`, `WEB_SEARCH_CHAIN`, `WEB_SEARCH_TIMEOUT_MS`, `EXA_API_KEY`, `FIRECRAWL_API_KEY`, `FIRECRAWL_BASE_URL`, `PERPLEXITY_API_KEY`, `PARALLEL_API_KEY`, `JINA_API_KEY`, `WEB_GOOGLE_BROWSER_PATH`. Privacy: keyless mode sends queries to third-party endpoints (Keenable, Parallel, Jina, search engines); `WEB_KEYLESS=false` restricts to credentialed providers plus local `read_url` fallback.
+`web_search` searches the public web via keyless providers with sequential fallback (Keenable, DuckDuckGo, Startpage, Mojeek, Ecosia, Hacker News, Parallel); `read_url` fetches a known URL as clean Markdown via Jina Reader with local fallback. The Parallel provider uses Parallel's free keyless MCP endpoint (`https://mcp.parallel.ai/mcp`, `web_search`) with SSE/JSON response parsing; anonymous requests are rate-limited but never billed, and `PARALLEL_API_KEY` is optional for higher limits. Env vars: `WEB_KEYLESS`, `WEB_SEARCH_CHAIN`, `WEB_SEARCH_TIMEOUT_MS`, `EXA_API_KEY`, `FIRECRAWL_API_KEY`, `FIRECRAWL_BASE_URL`, `PERPLEXITY_API_KEY`, `PARALLEL_API_KEY`, `JINA_API_KEY`, `WEB_GOOGLE_BROWSER_PATH`. Privacy: keyless mode sends queries to third-party endpoints (Keenable, Parallel, Jina, search engines); `WEB_KEYLESS=false` restricts to credentialed providers plus local `read_url` fallback.

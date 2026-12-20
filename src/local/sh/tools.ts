@@ -30,8 +30,8 @@ export function createShTools(): LocalTool[] {
   return [
     {
       name: "sh_run",
-      description:
-        "[SH] Run one POSIX/bash command in-process (cached) or isolated external process. Prefer over spawning PowerShell/Bash. Do NOT use for symbol lookup/refactors — use LSP tools.",
+      description: "[SH] Run one POSIX/bash command; not for symbols—use LSP tools.",
+        canonicalDescription: "[SH] Run one POSIX/bash command in-process (cached) or isolated external process. Prefer over spawning PowerShell/Bash. Do NOT use for symbol lookup/refactors — use LSP tools.",
       annotations: {
         readOnlyHint: false,
         idempotentHint: false,
@@ -64,6 +64,9 @@ export function createShTools(): LocalTool[] {
         },
         required: ["cmd"],
       },
+      suggest: {
+        useWhen: "run a shell command or cached web fetch (`fetch <url>`) in-process without spawning PowerShell/Bash",
+      },
       handler: async (args) => {
         try {
           const cmd = requireString(args, "cmd", "sh_run");
@@ -83,8 +86,8 @@ export function createShTools(): LocalTool[] {
     },
     {
       name: "sh_run_batch",
-      description:
-        "[SH] Run N commands in parallel or DAG `after` order ($OUT_<id>/$FILE_<id>), one compact call. Use for 2+ independent checks instead of sequential calls.",
+      description: "[SH] Run commands in parallel/DAG in one call; use for 2+ checks.",
+        canonicalDescription: "[SH] Run N commands in parallel or DAG `after` order ($OUT_<id>/$FILE_<id>), one compact call. Use for 2+ independent checks instead of sequential calls.",
       annotations: {
         readOnlyHint: false,
         idempotentHint: false,
@@ -143,6 +146,9 @@ export function createShTools(): LocalTool[] {
               "Cancel unstarted jobs on first failure (default false).",
           },
         },
+      },
+      suggest: {
+        useWhen: "run multiple shell commands or DAG steps in parallel within one compact call",
       },
       handler: async (args) => {
         try {
@@ -206,13 +212,16 @@ export function createShTools(): LocalTool[] {
     },
     {
       name: "sh_session",
-      description:
-        "[SH] Manage background servers/watchers/REPLs (start/read/write/kill) with wait_for regex or port readiness.",
+      description: "[SH] Manage background sessions: start/read/write/kill; wait_for.",
+        canonicalDescription: "[SH] Manage background servers/watchers/REPLs (start/read/write/kill) with wait_for regex or port readiness.",
       annotations: {
         readOnlyHint: false,
         idempotentHint: false,
         destructiveHint: false,
         openWorldHint: true,
+      },
+      suggest: {
+        useWhen: "start/read/write/kill background servers, watchers, or REPLs with wait_for readiness",
       },
       inputSchema: {
         type: "object",

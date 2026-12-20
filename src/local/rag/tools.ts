@@ -13,8 +13,8 @@ export function createRagTools(store: RagStore): LocalTool[] {
   return [
     {
       name: "rag_index",
-      description:
-        "[RAG] Build/refresh the local retrieval index over a file tree (incremental mtime+hash, line-ranged chunks; embeddings if configured).",
+      description: "[RAG] Build or refresh the local retrieval index over a file tree.",
+        canonicalDescription: "[RAG] Build/refresh the local retrieval index over a file tree (incremental mtime+hash, line-ranged chunks; embeddings if configured).",
       inputSchema: {
         type: "object",
         properties: {
@@ -40,6 +40,9 @@ export function createRagTools(store: RagStore): LocalTool[] {
           maxFiles: { type: "integer", minimum: 1 },
         },
       },
+      suggest: {
+        useWhen: "build a retrieval corpus over a large tree",
+      },
       handler: async (args) => {
         try {
           const glob = optionalString(args, "glob");
@@ -60,8 +63,8 @@ export function createRagTools(store: RagStore): LocalTool[] {
     },
     {
       name: "rag_query",
-      description:
-        "[RAG] Hybrid BM25+vector retrieval over the indexed corpus; ranked chunks with path:line citations.",
+      description: "[RAG] Hybrid BM25+vector search over the index with citations.",
+        canonicalDescription: "[RAG] Hybrid BM25+vector retrieval over the indexed corpus; ranked chunks with path:line citations.",
       inputSchema: {
         type: "object",
         properties: {
@@ -79,6 +82,10 @@ export function createRagTools(store: RagStore): LocalTool[] {
           },
         },
         required: ["query"],
+      },
+      suggest: {
+        useWhen: "recall passages by concept without knowing where they live",
+        next: ["arive_capabilities"],
       },
       handler: async (args) => {
         try {
@@ -100,8 +107,11 @@ export function createRagTools(store: RagStore): LocalTool[] {
     },
     {
       name: "rag_stats",
-      description:
-        "[RAG] Report indexed file/chunk counts, embedding coverage, model, and database path.",
+      description: "[RAG] Indexed file/chunk counts, embedding coverage, model, DB path.",
+        canonicalDescription: "[RAG] Report indexed file/chunk counts, embedding coverage, model, and database path.",
+      suggest: {
+        useWhen: "report indexed file/chunk counts, embedding coverage, model, and database path",
+      },
       inputSchema: { type: "object", properties: {} },
       handler: () => {
         try {
@@ -121,6 +131,9 @@ export function createRagTools(store: RagStore): LocalTool[] {
           path: { type: "string", description: "File or directory to forget." },
         },
         required: ["path"],
+      },
+      suggest: {
+        useWhen: "drop a file or directory subtree from the retrieval index",
       },
       handler: (args) => {
         try {

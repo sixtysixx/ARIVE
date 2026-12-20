@@ -41,12 +41,19 @@ const RETRY_COOLDOWN_MS = 30_000;
  */
 const WINDOWS_PATHEXT = ".COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC";
 
-function downstreamEnv(): Record<string, string> {
-  const env = getDefaultEnvironment();
-  if (process.platform === "win32") {
-    env.PATHEXT = process.env.PATHEXT ?? WINDOWS_PATHEXT;
+export function downstreamEnvForPlatform(
+  platform: NodeJS.Platform,
+  env: Record<string, string | undefined>,
+): Record<string, string> {
+  const result = getDefaultEnvironment();
+  if (platform === "win32") {
+    result.PATHEXT = env.PATHEXT ?? WINDOWS_PATHEXT;
   }
-  return env;
+  return result;
+}
+
+function downstreamEnv(): Record<string, string> {
+  return downstreamEnvForPlatform(process.platform, process.env);
 }
 
 function isTimeout(error: unknown): boolean {

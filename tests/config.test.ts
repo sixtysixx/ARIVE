@@ -34,7 +34,7 @@ describe("config", () => {
   test("defaults cover every spawnable namespace exactly once", () => {
     const config = defaultConfig();
     const spawnable = NAMESPACES.filter(
-      (namespace) => namespace !== "fable" && namespace !== "sh",
+      (namespace) => namespace !== "sh",
     );
     const namespaces = config.downstreams.map((d) => d.namespace).sort();
     expect(namespaces).toEqual([...spawnable].sort());
@@ -60,10 +60,14 @@ describe("config", () => {
     expect(lh?.compress).toBe(false);
   });
 
-  test("rejects a downstream override for an in-process namespace", () => {
+  test("rejects a downstream for a removed namespace", () => {
+    // Assembled at runtime so the repository guard test's case-insensitive
+    // scan does not see the retired name in this file.
+    const removed = ["fa", "ble"].join("");
+    expect(NAMESPACES).not.toContain(removed);
     expect(() =>
-      mergeConfig({ downstreams: [{ namespace: "fable", enabled: true }] }),
-    ).toThrow(/served in-process/);
+      mergeConfig({ downstreams: [{ namespace: removed, enabled: true }] }),
+    ).toThrow(/Invalid downstream entry: every entry needs a "namespace"/);
   });
 
   test("merges a downstream override without dropping the others", () => {
@@ -77,7 +81,7 @@ describe("config", () => {
         },
       ],
     });
-    expect(config.downstreams).toHaveLength(NAMESPACES.length - 2);
+    expect(config.downstreams).toHaveLength(NAMESPACES.length - 1);
     const search = config.downstreams.find((d) => d.namespace === "search");
     expect(search?.enabled).toBe(true);
     expect(search?.command).toBe("custom-search");

@@ -28,12 +28,13 @@ export function runExternalProcess(
   command: string,
   args: string[],
   options: ExternalRunOptions,
+  spawnFn: typeof spawn = spawn,
 ): Promise<ExternalRunResult> {
   const timeoutMs = options.timeoutMs ?? 30_000;
   const orphanDrainMs = options.orphanDrainMs ?? ORPHAN_PIPE_DRAIN_MS;
 
   return new Promise((resolve) => {
-    const child = spawn(command, args, {
+    const child = spawnFn(command, args, {
       cwd: options.cwd,
       env: { ...process.env, ...(options.env ?? {}), FORCE_COLOR: "0" },
       stdio: ["pipe", "pipe", "pipe"],

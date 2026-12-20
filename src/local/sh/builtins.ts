@@ -409,16 +409,11 @@ export function runAwk(args: string[], ctx: BuiltinCtx): BuiltinResult {
       }
       const pr = /^print(?:\s+(.*))?$/.exec(stmt);
       if (pr) {
-        const rest = (pr[1] ?? "$0").trim();
-        if (!rest) {
-          out.push(line);
-        } else {
-          // Split by top-level commas
-          const parts = rest
-            .split(",")
-            .map((p) => evalExpr(p, fields, line, nr));
-          out.push(parts.join(ofs));
-        }
+        // Bare `print` (or `print` with only whitespace) prints the whole line.
+        const rest = (pr[1] ?? "$0").trim() || "$0";
+        // Split by top-level commas
+        const parts = rest.split(",").map((p) => evalExpr(p, fields, line, nr));
+        out.push(parts.join(ofs));
       }
     }
   };
@@ -520,7 +515,7 @@ export function runJq(args: string[], ctx: BuiltinCtx): BuiltinResult {
       if (Array.isArray(val)) return ["array"];
       return [typeof val];
     }
-    const tokens = trimmed.match(/\.[^.[\]]+|\[\d*\]|\["[^"]+"\]/g);
+    const tokens = trimmed.match(/\.[^.[\]]+|\[-?\d*\]|\["[^"]+"\]/g);
     if (!tokens) return [undefined];
     let cur: unknown[] = [val];
     for (const tok of tokens) {

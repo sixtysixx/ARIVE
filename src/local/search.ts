@@ -38,12 +38,15 @@ function truncate(value: string, max = 500): string {
   return line.length > max ? `${line.slice(0, max)}…` : line;
 }
 
-export function createSearchTools(defaultMaxResults: number): LocalTool[] {
+export function createSearchTools(
+  defaultMaxResults: number,
+  runner: typeof runCommand = runCommand,
+): LocalTool[] {
   return [
     {
       name: "search_query",
-      description:
-        "[SEARCH] Ripgrep literal/regex search (guard-checked, ctx-compressed when oversized). For literals/comments/config keys. Do NOT use for symbols/concepts — find_symbol/rag_query.",
+      description: "[SEARCH] Ripgrep literal/regex search; Do NOT use for symbols/concepts.",
+        canonicalDescription: "[SEARCH] Ripgrep literal/regex search (guard-checked, ctx-compressed when oversized). For literals/comments/config keys. Do NOT use for symbols/concepts — find_symbol/rag_query.",
       inputSchema: {
         type: "object",
         properties: {
@@ -66,6 +69,9 @@ export function createSearchTools(defaultMaxResults: number): LocalTool[] {
         },
         required: ["pattern"],
       },
+      suggest: {
+        useWhen: "search raw literal strings, comments, or config keys when symbol/RAG tools do not apply",
+      },
       handler: async (args) => {
         const pattern = requireString(args, "pattern", "search_query");
         const target = optionalString(args, "path") ?? process.cwd();
@@ -85,7 +91,7 @@ export function createSearchTools(defaultMaxResults: number): LocalTool[] {
 
         const matches: Match[] = [];
         let truncated = false;
-        const result = await runCommand("rg", rgArgs, {
+        const result = await runner("rg", rgArgs, {
           timeoutMs: 20_000,
           // Parsing as the stream arrives means the cap costs one kill instead
           // of buffering every match in the repository.
@@ -158,8 +164,8 @@ export function createSearchTools(defaultMaxResults: number): LocalTool[] {
     },
     {
       name: "search_files",
-      description:
-        "[SEARCH] List files via ripgrep (.gitignore-respecting). For enumerating an unfamiliar tree. Do NOT use for a known dir's API surface — get_symbols_overview.",
+      description: "[SEARCH] List files via ripgrep; Do NOT use for a known API surface.",
+        canonicalDescription: "[SEARCH] List files via ripgrep (.gitignore-respecting). For enumerating an unfamiliar tree. Do NOT use for a known dir's API surface — get_symbols_overview.",
       inputSchema: {
         type: "object",
         properties: {
@@ -174,6 +180,9 @@ export function createSearchTools(defaultMaxResults: number): LocalTool[] {
           maxResults: { type: "integer", default: defaultMaxResults },
         },
       },
+      suggest: {
+        useWhen: "enumerate files before deciding what to read",
+      },
       handler: async (args) => {
         const target = optionalString(args, "path") ?? process.cwd();
         const glob = optionalString(args, "glob");
@@ -187,7 +196,7 @@ export function createSearchTools(defaultMaxResults: number): LocalTool[] {
         rgArgs.push(target);
 
         const files: string[] = [];
-        const result = await runCommand("rg", rgArgs, {
+        const result = await runner("rg", rgArgs, {
           timeoutMs: 20_000,
           // A capped listing must not walk the whole tree first.
           onStdoutLine: (line) => {

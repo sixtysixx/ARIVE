@@ -71,6 +71,46 @@ describe("parallel branches", () => {
   test("provider error propagates", async () => {
     await expect(runWebSearch({ query: "x", maxResults: 3 }, { config: cfg({ chain: ["parallel"] }), env: {}, providers, fetchFn: async () => jsonRes({}, 503) })).rejects.toBeInstanceOf(WebSearchError);
   });
+  test("hits the free mcp.parallel.ai endpoint without unsupported max_results", async () => {
+    const seen = { url: "", accept: "", body: "" };
+    const fetchFn = async (u: string | URL, init?: RequestInit) => {
+      seen.url = String(u);
+      seen.accept = new Headers(init?.headers).get("accept") ?? "";
+      seen.body = String(init?.body ?? "");
+      return textRes(`event: message\ndata: ${JSON.stringify({ jsonrpc: "2.0", id: 1, result: { content: [{ type: "text", text: JSON.stringify({ results: [{ title: "Free", url: "https://f.example/1" }] }) }] } })}\n\n`, 200, "text/event-stream");
+    };
+    const r = await runWebSearch({ query: "free search", maxResults: 3 }, { config: cfg({ chain: ["parallel"] }), env: {}, providers, fetchFn });
+    expect(seen.url).toBe("https://mcp.parallel.ai/mcp");
+    expect(seen.accept).toContain("text/event-stream");
+    expect(seen.body).toContain('"objective":"free search"');
+    expect(seen.body).toContain('"search_queries":["free search"]');
+    expect(seen.body).not.toContain("max_results");
+    expect(r.results[0]!.title).toBe("Free");
+  });
+  test("SSE frames starting with data: are parsed", async () => {
+    const fetchFn = async () => textRes(`data: ${JSON.stringify({ result: { content: [{ text: JSON.stringify([{ title: "S", url: "https://s.example/1" }]) }] } })}\n\n`, 200, "text/event-stream");
+    const r = await runWebSearch({ query: "x", maxResults: 3 }, { config: cfg({ chain: ["parallel"] }), env: {}, providers, fetchFn });
+    expect(r.results[0]!.title).toBe("S");
+  });
+  test("invalid SSE and plain JSON responses fail cleanly", async () => {
+    await expect(runWebSearch({ query: "x", maxResults: 3 }, { config: cfg({ chain: ["parallel"] }), env: {}, providers, fetchFn: async () => textRes("event: message\n", 200, "text/event-stream") })).rejects.toBeInstanceOf(WebSearchError);
+    await expect(runWebSearch({ query: "x", maxResults: 3 }, { config: cfg({ chain: ["parallel"] }), env: {}, providers, fetchFn: async () => textRes("event: message\ndata: not-json", 200, "text/event-stream") })).rejects.toBeInstanceOf(WebSearchError);
+    await expect(runWebSearch({ query: "x", maxResults: 3 }, { config: cfg({ chain: ["parallel"] }), env: {}, providers, fetchFn: async () => textRes("not-json", 200, "application/json") })).rejects.toBeInstanceOf(WebSearchError);
+  });
+  test("JSON-RPC errors and MCP isError results surface as provider errors", async () => {
+    const rpcError = async () => jsonRes({ jsonrpc: "2.0", id: 1, error: { code: -32000, message: "rate limited" } });
+    const err1 = await runWebSearch({ query: "x", maxResults: 3 }, { config: cfg({ chain: ["parallel"] }), env: {}, providers, fetchFn: rpcError }).catch((e: unknown) => e);
+    expect(err1).toBeInstanceOf(WebSearchError);
+    expect((err1 as WebSearchError).attempts[0]!.error).toContain("rate limited");
+
+    const isErr = async () => jsonRes({ jsonrpc: "2.0", id: 1, result: { isError: true, content: [{ type: "text", text: "bad args" }] } });
+    const err2 = await runWebSearch({ query: "x", maxResults: 3 }, { config: cfg({ chain: ["parallel"] }), env: {}, providers, fetchFn: isErr }).catch((e: unknown) => e);
+    expect((err2 as WebSearchError).attempts[0]!.error).toContain("bad args");
+
+    const isErrEmpty = async () => jsonRes({ jsonrpc: "2.0", id: 1, result: { isError: true, content: [] } });
+    const err3 = await runWebSearch({ query: "x", maxResults: 3 }, { config: cfg({ chain: ["parallel"] }), env: {}, providers, fetchFn: isErrEmpty }).catch((e: unknown) => e);
+    expect((err3 as WebSearchError).attempts[0]!.error).toContain("tool call failed");
+  });
 });
 
 describe("credentialed providers", () => {

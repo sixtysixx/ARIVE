@@ -21,44 +21,52 @@ export interface PromptDef {
 export const PROMPTS: PromptDef[] = [
   {
     name: "arive-orient",
-    description: "Orient to ARIVE capabilities.",
+    description: "Orient to ARIVE tools and capabilities.",
     render: () => [
       {
         role: "user",
         content: {
           type: "text",
-          text: "Call arive_capabilities and summarize available tools.",
+          text: "Call arive_capabilities to list the available ARIVE tools and when to use each. Summarize the tools relevant to the current task, then call the tool suggested for it.",
         },
       },
     ],
   },
   {
     name: "arive-debug",
-    description: "Debug a symptom with ARIVE.",
+    description: "Debug a symptom with the ARIVE debug pipeline.",
     arguments: [
       { name: "symptom", description: "Observed failure", required: true },
     ],
     render: (a) => [
       {
         role: "user",
-        content: { type: "text", text: `Debug: ${a.symptom ?? ""}` },
+        content: {
+          type: "text",
+          text: `Call arive_reasoned_debug with ${JSON.stringify({
+            symptom: a.symptom ?? "",
+          })}. Follow the returned steps and suggested next tools until the cause is identified.`,
+        },
       },
     ],
   },
   {
     name: "arive-search",
-    description: "Search the codebase.",
+    description: "Search the codebase with ARIVE semantic tools.",
     arguments: [{ name: "query", description: "What to find", required: true }],
     render: (a) => [
       {
         role: "user",
-        content: { type: "text", text: `Find: ${a.query ?? ""}` },
+        content: {
+          type: "text",
+          text: `Search for: ${a.query ?? ""}. Call rag_query for concepts, or search_query for exact literals; then call find_symbol on the best matches.`,
+        },
       },
     ],
   },
   {
     name: "arive-suggest-pattern",
-    description: "Suggest a prompt pattern for a task.",
+    description: "Suggest prompt patterns for a task.",
     arguments: [
       { name: "task", description: "Task description", required: true },
     ],
@@ -67,7 +75,40 @@ export const PROMPTS: PromptDef[] = [
         role: "user",
         content: {
           type: "text",
-          text: `Call suggest_pattern with task: ${a.task ?? ""}`,
+          text: `Call suggest_pattern with ${JSON.stringify({
+            task: a.task ?? "",
+          })}, then call render_pattern for the recommended pattern.`,
+        },
+      },
+    ],
+  },
+  {
+    name: "arive-guard",
+    description: "Check tool-call text with the ARIVE guard.",
+    arguments: [
+      { name: "text", description: "Tool call text to evaluate", required: true },
+    ],
+    render: (a) => [
+      {
+        role: "user",
+        content: {
+          type: "text",
+          text: `Call arive_guard with ${JSON.stringify({
+            text: a.text ?? "",
+          })}. If the result says abort is true, discard the tool output and re-issue the call with the reminder text.`,
+        },
+      },
+    ],
+  },
+  {
+    name: "arive-status",
+    description: "Show ARIVE status and configuration.",
+    render: () => [
+      {
+        role: "user",
+        content: {
+          type: "text",
+          text: "Call arive_status to show ARIVE status and configuration.",
         },
       },
     ],
@@ -84,10 +125,10 @@ const SUGGEST_PATTERN_DIR = path.join(HERE, "suggest_pattern");
 const MAX_LIST = 50;
 const DESC_CHARS = 120;
 
-function patternNames(): string[] {
+export function patternNames(dir: string = PATTERNS_DIR): string[] {
   try {
     return fs
-      .readdirSync(PATTERNS_DIR, { withFileTypes: true })
+      .readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isDirectory() && !d.name.startsWith("."))
       .map((d) => d.name)
       .sort();
@@ -96,24 +137,48 @@ function patternNames(): string[] {
   }
 }
 
-function readPatternSystem(name: string): string {
+export function readPatternSystem(
+  name: string,
+  dir: string = PATTERNS_DIR,
+): string {
   // Reject traversal: pattern names are plain snake_case dir names.
   if (!/^[a-z0-9_]+$/.test(name)) return "";
   try {
-    return fs.readFileSync(path.join(PATTERNS_DIR, name, "system.md"), "utf8");
+    return fs.readFileSync(path.join(dir, name, "system.md"), "utf8");
   } catch {
     return "";
   }
 }
 
-function readStrategy(
+export function readStrategy(
   name: string,
+  dir: string = STRATEGIES_DIR,
 ): { description: string; prompt: string } | null {
   if (!/^[a-z0-9_-]+$/.test(name)) return null;
   try {
     return JSON.parse(
-      fs.readFileSync(path.join(STRATEGIES_DIR, `${name}.json`), "utf8"),
+      fs.readFileSync(path.join(dir, `${name}.json`), "utf8"),
     );
+  } catch {
+    return null;
+  }
+}
+
+export function listStrategyNames(dir: string = STRATEGIES_DIR): string[] {
+  try {
+    return fs
+      .readdirSync(dir)
+      .filter((n) => n.endsWith(".json"))
+      .map((n) => n.replace(/\.json$/, ""))
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+export function readSuggestSystem(dir: string = SUGGEST_PATTERN_DIR): string | null {
+  try {
+    return fs.readFileSync(path.join(dir, "system.md"), "utf8");
   } catch {
     return null;
   }
@@ -128,13 +193,18 @@ function firstLine(text: string): string {
   return s.length > DESC_CHARS ? s.slice(0, DESC_CHARS - 1) + "…" : s;
 }
 
-export function createPromptTools(): LocalTool[] {
+export interface PromptToolDeps {
+  readSuggestSystem?: () => string | null;
+}
+
+export function createPromptTools(deps: PromptToolDeps = {}): LocalTool[] {
+  const readSuggest = deps.readSuggestSystem ?? readSuggestSystem;
   return [
     {
       name: "list_patterns",
       compressible: true,
-      description:
-        "List prompt patterns (name + 1-line description), paginated. Use search/limit; never returns all ~270 at once.",
+      description: "List prompt patterns (name + summary), paginated; use search/limit.",
+        canonicalDescription: "List prompt patterns (name + 1-line description), paginated. Use search/limit; never returns all ~270 at once.",
       inputSchema: {
         type: "object",
         properties: {
@@ -148,6 +218,9 @@ export function createPromptTools(): LocalTool[] {
             description: "Pagination offset (default 0)",
           },
         },
+      },
+      suggest: {
+        useWhen: "list available prompt patterns from the vendored patterns library",
       },
       handler: async (args) => {
         const search = optionalString(args, "search")?.toLowerCase();
@@ -188,21 +261,20 @@ export function createPromptTools(): LocalTool[] {
         if (!body) return errorResult(`Pattern not found: ${name}`);
         return textResult(body);
       },
+      suggest: {
+        useWhen: "render a pattern's system.md content for a given pattern name",
+      },
     },
     {
       name: "list_strategies",
       compressible: true,
       description: "List reasoning strategies (name + description).",
       inputSchema: { type: "object", properties: {} },
+      suggest: {
+        useWhen: "list available reasoning strategies",
+      },
       handler: async () => {
-        let names: string[] = [];
-        try {
-          names = fs
-            .readdirSync(STRATEGIES_DIR)
-            .filter((n) => n.endsWith(".json"))
-            .map((n) => n.replace(/\.json$/, ""))
-            .sort();
-        } catch {}
+        const names = listStrategyNames();
         return textResult(
           names
             .map((n) => `- ${n}: ${readStrategy(n)?.description ?? ""}`)
@@ -219,36 +291,36 @@ export function createPromptTools(): LocalTool[] {
         properties: { name: { type: "string" } },
         required: ["name"],
       },
+      suggest: {
+        useWhen: "get a strategy's prompt text to prepend to a request",
+      },
       handler: async (args) => {
         const name = optionalString(args, "name");
         if (!name) return errorResult("name is required");
         const s = readStrategy(name);
         if (!s) return errorResult(`Strategy not found: ${name}`);
         return textResult(s.prompt);
-      },
+    },
     },
     {
       name: "suggest_pattern",
       compressible: true,
-      description:
-        "Return the suggest_pattern meta-prompt (system+task) for a task. Large; explicit call only, ctx-compressible.",
+      description: "Return the suggest_pattern meta-prompt for a task; large, explicit.",
+        canonicalDescription: "Return the suggest_pattern meta-prompt (system+task) for a task. Large; explicit call only, ctx-compressible.",
       inputSchema: {
         type: "object",
         properties: { task: { type: "string" } },
         required: ["task"],
       },
+      suggest: {
+        useWhen: "suggest appropriate patterns for a task description",
+      },
       handler: async (args) => {
         const task = optionalString(args, "task");
         if (!task) return errorResult("task is required");
-        let system: string;
-        try {
-          system = fs.readFileSync(
-            path.join(SUGGEST_PATTERN_DIR, "system.md"),
-            "utf8",
-          );
-        } catch {
+        const system = readSuggest();
+        if (system === null)
           return errorResult("suggest_pattern system.md missing");
-        }
         return textResult(`${system}\n\n# TASK\n${task}`);
       },
     },

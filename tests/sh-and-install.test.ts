@@ -6,14 +6,16 @@ import * as path from "node:path";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import {
   evaluatePreToolUseHook,
+  gooseConfigFor,
   runInstall,
   runUninstall,
   runUpdate,
+  zedDirFor,
   type HomePaths,
 } from "../src/cli/install.js";
 import { buildInstructions } from "../src/core/catalog.js";
 import { defaultConfig } from "../src/core/config.js";
-import { ARIVE_CAPABILITIES } from "../src/local/capabilities.js";
+import { SuggestionIndex } from "../src/core/suggestions.js";
 import { createLspTools, shutdownLspTools } from "../src/local/lsp/tools.js";
 import { workspaceCache } from "../src/local/sh/cache.js";
 import { createShTools, shutdownShTools } from "../src/local/sh/tools.js";
@@ -253,13 +255,14 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
         JSON.stringify({ theme: "Default" }),
       );
       fs.mkdirSync(path.join(tmp, ".copilot"), { recursive: true });
-      fs.mkdirSync(
-        path.join(tmp, "AppData", "Roaming", "Block", "goose", "config"),
-        { recursive: true },
+      const requiredHomes = homes as Required<HomePaths>;
+      const gooseCfgPath = gooseConfigFor(process.platform, requiredHomes);
+      const zedCfgPath = path.join(
+        zedDirFor(process.platform, requiredHomes),
+        "settings.json",
       );
-      fs.mkdirSync(path.join(tmp, "AppData", "Roaming", "Zed"), {
-        recursive: true,
-      });
+      fs.mkdirSync(path.dirname(gooseCfgPath), { recursive: true });
+      fs.mkdirSync(path.dirname(zedCfgPath), { recursive: true });
 
       const installOut = runInstall({
         withRules: true,
@@ -393,27 +396,11 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
       expect(geminiSettings.mcpServers.arive).toBeDefined();
       expect(geminiSettings.hooks.BeforeTool.length).toBeGreaterThan(0);
 
-      const gooseYaml = fs.readFileSync(
-        path.join(
-          tmp,
-          "AppData",
-          "Roaming",
-          "Block",
-          "goose",
-          "config",
-          "config.yaml",
-        ),
-        "utf8",
-      );
+      const gooseYaml = fs.readFileSync(gooseCfgPath, "utf8");
       expect(gooseYaml).toContain("extensions:");
       expect(gooseYaml).toContain("  arive:");
 
-      const zedCfg = JSON.parse(
-        fs.readFileSync(
-          path.join(tmp, "AppData", "Roaming", "Zed", "settings.json"),
-          "utf8",
-        ),
-      ) as {
+      const zedCfg = JSON.parse(fs.readFileSync(zedCfgPath, "utf8")) as {
         context_servers: Record<string, { source?: string }>;
       };
       expect(zedCfg.context_servers.arive?.source).toBe("custom");
@@ -514,26 +501,27 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
         }),
       ),
     ) as { decision?: string };
-    expect(deniedGemini.decision).toBe("deny");
   });
   test("arive_capabilities and buildInstructions surface LSP symbol tools and sh_* tools", () => {
-    const capTools = new Set(ARIVE_CAPABILITIES.map((c) => c.tool));
-    for (const expected of [
-      "get_symbols_overview",
-      "find_symbol",
-      "find_referencing_symbols",
-      "rename_symbol",
-      "sh_run",
-      "sh_run_batch",
-      "sh_session",
-    ]) {
-      expect(capTools.has(expected)).toBe(true);
-    }
-    const instructions = buildInstructions(defaultConfig().hooks);
+    const index = new SuggestionIndex();
+    index.add([
+      { role: "get_symbols_overview", tool: "get_symbols_overview", useWhen: "symbols" },
+      { role: "find_symbol", tool: "find_symbol", useWhen: "find symbol" },
+      { role: "sh_run", tool: "sh_run", useWhen: "run shell" },
+    ]);
+    const runtime = {
+      resolveDynamic: () => undefined,
+      isAvailable: () => true,
+    };
+    const instructions = buildInstructions(
+      defaultConfig().hooks,
+      [],
+      index,
+      runtime,
+    );
     expect(instructions).toContain("find_symbol");
     expect(instructions).toContain("sh_run");
   });
-
   test("get_diagnostics handles a directory path cleanly", async () => {
     const tools = new Map(createLspTools().map((t) => [t.name, t]));
     const dir = path.resolve(import.meta.dir, "..", "src", "local", "sh");

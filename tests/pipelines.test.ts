@@ -20,28 +20,32 @@ interface FakeOptions {
 function makeDeps(options: FakeOptions = {}): PipelineDeps {
   const { mem = true, think = false, dap = false } = options;
 
+  const mapping: Record<string, string> = {};
+  if (mem) mapping.remember = "mem_remember";
+  if (think) mapping.sequentialthinking = "think_sequentialthinking";
+  if (dap) {
+    mapping.launch = "dap_launch";
+    mapping.set_breakpoint = "dap_set_breakpoint";
+    mapping.terminate = "dap_terminate";
+  }
+
   return {
     refresh: async () => {},
-    find: (namespace: Namespace, candidates: string[]) => {
-      const match = (available: boolean, mapping: Record<string, string>) => {
-        if (!available) return undefined;
-        for (const candidate of candidates) {
-          if (mapping[candidate]) return mapping[candidate];
-        }
-        return undefined;
+    resolve: (role: string) => {
+      const roleMap: Record<string, string> = {
+        "mem.remember": "mem_remember",
+        "think.step": "think_sequentialthinking",
+        "dap.launch": "dap_launch",
+        "dap.breakpoint": "dap_set_breakpoint",
+        "dap.terminate": "dap_terminate",
       };
-      if (namespace === "mem") return match(mem, { remember: "mem_remember" });
-      if (namespace === "think") {
-        return match(think, { sequentialthinking: "think_sequentialthinking" });
-      }
-      if (namespace === "dap") {
-        return match(dap, {
-          launch: "dap_launch",
-          set_breakpoint: "dap_set_breakpoint",
-          terminate: "dap_terminate",
-        });
-      }
-      return undefined;
+      const exposed = roleMap[role];
+      if (!exposed) return undefined;
+      const available =
+        (exposed === "mem_remember" && mem) ||
+        (exposed === "think_sequentialthinking" && think) ||
+        (exposed.startsWith("dap_") && dap);
+      return available ? exposed : undefined;
     },
     call: async (name: string, args: JsonObject) => {
       switch (name) {

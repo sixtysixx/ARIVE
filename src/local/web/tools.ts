@@ -22,8 +22,8 @@ export function createWebTools(
   return [
     {
       name: "web_search",
-      description:
-        "[WEB] Search the public web (keyless providers, sequential fallback) for current/external info. Known URL → read_url; local files/code → read/search_query.",
+      description: "[WEB] Search the public web for current info; use read_url for URLs.",
+        canonicalDescription: "[WEB] Search the public web (keyless providers, sequential fallback) for current/external info. Known URL → read_url; local files/code → read/search_query.",
       inputSchema: {
         type: "object",
         properties: {
@@ -33,6 +33,9 @@ export function createWebTools(
           recency: { type: "string", enum: RECENCIES },
         },
         required: ["query"],
+      },
+      suggest: {
+        useWhen: "search the public web (keyless providers with fallback) for current/external information",
       },
       handler: async (args) => {
         const query = requireString(args, "query", "web_search");
@@ -75,8 +78,8 @@ export function createWebTools(
     },
     {
       name: "read_url",
-      description:
-        "[WEB] Fetch a known http(s) URL as clean Markdown (Jina Reader, local fallback). Discovering URLs → web_search; local files → read.",
+      description: "[WEB] Fetch a known http(s) URL as clean Markdown.",
+        canonicalDescription: "[WEB] Fetch a known http(s) URL as clean Markdown (Jina Reader, local fallback). Discovering URLs → web_search; local files → read.",
       inputSchema: {
         type: "object",
         properties: {
@@ -84,6 +87,9 @@ export function createWebTools(
           use_reader: { type: "boolean", default: true },
         },
         required: ["url"],
+      },
+      suggest: {
+        useWhen: "fetch a known http(s) URL and return clean Markdown (Jina Reader, local fallback)",
       },
       handler: async (args) => {
         const url = requireString(args, "url", "read_url");

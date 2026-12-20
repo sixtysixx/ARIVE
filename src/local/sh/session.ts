@@ -187,7 +187,6 @@ export class ShSessionManager {
       if (spec.kind === "regex" && spec.re.test(sess.buf)) return;
       if (spec.kind === "port" && (await probePort(spec.port))) return;
       if (sess.exited) {
-        if (spec.kind === "regex" && spec.re.test(sess.buf)) return;
         throw new Error(
           `session ${sess.id} exited (${sess.exitCode}) before wait_for matched`,
         );

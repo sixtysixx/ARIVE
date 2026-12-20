@@ -123,6 +123,7 @@ function isDisallowedHostname(host: string): boolean {
 export async function validateUrlSsrf(
   rawUrl: string,
   allowLocal = false,
+  lookup: typeof dns.lookup = dns.lookup,
 ): Promise<URL> {
   let parsed: URL;
   try {
@@ -154,7 +155,7 @@ export async function validateUrlSsrf(
     return parsed;
   }
   try {
-    const addrs = await dns.lookup(cleanHost, { all: true });
+    const addrs = await lookup(cleanHost, { all: true });
     for (const addr of addrs) {
       if (isPrivateOrLoopbackIp(addr.address)) {
         throw new Error(
@@ -325,7 +326,7 @@ export async function fetchUrl(opts: FetchOptions): Promise<FetchResult> {
 
   try {
     let currentUrl = opts.url;
-    let response: Response | undefined;
+    let response!: Response;
     for (let redirects = 0; redirects < 5; redirects++) {
       await validateUrlSsrf(currentUrl, opts.allowLocalForTest === true);
       response = await fetch(currentUrl, {
@@ -340,10 +341,6 @@ export async function fetchUrl(opts: FetchOptions): Promise<FetchResult> {
         continue;
       }
       break;
-    }
-
-    if (!response) {
-      throw new Error("fetch: no response");
     }
 
     if (response.status === 304 && cached) {

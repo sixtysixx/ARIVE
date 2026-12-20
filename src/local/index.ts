@@ -4,7 +4,6 @@ import type { HookEngine } from "../core/hooks.js";
 import type { LocalTool } from "../core/results.js";
 import { createContextTools } from "./context.js";
 import { createPromptTools } from "./prompts.js";
-import { createFableTools } from "./fable/index.js";
 import { createGuardTools } from "./guard.js";
 import { createLspTools } from "./lsp/tools.js";
 import { createMemoryTools, MemoryStore } from "./memory.js";
@@ -25,7 +24,6 @@ export interface LocalToolOptions {
 
 export function createLocalTools(options: LocalToolOptions): LocalTool[] {
   return [
-    ...createFableTools(),
     ...createGuardTools(options.hooks),
     ...createContextTools(options.compressor),
     ...createSearchTools(options.config.search.maxResults),

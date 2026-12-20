@@ -74,6 +74,7 @@ export function runSearchBuiltin(
   isRg: boolean,
   args: string[],
   ctx: BuiltinCtx,
+  readFile: (abs: string) => Buffer = (abs) => workspaceCache.readFileVerified(abs),
 ): BuiltinResult {
   let fixed = false;
   let ignoreCase = false;
@@ -210,7 +211,7 @@ export function runSearchBuiltin(
   for (const f of files) {
     let text: string;
     try {
-      const buf = workspaceCache.readFileVerified(f);
+      const buf = readFile(f);
       if (buf.includes(0)) continue; // skip binaries
       text = buf.toString("utf8");
     } catch {

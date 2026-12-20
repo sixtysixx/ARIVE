@@ -13,8 +13,8 @@ export const NAMESPACES = [
   "context",
   "rag",
   "lh",
-  "fable",
 ] as const;
+
 export type Namespace = (typeof NAMESPACES)[number];
 
 export interface DownstreamConfig {
@@ -185,8 +185,8 @@ const DEFAULT_DOWNSTREAMS: DownstreamConfig[] = [
     compress: true,
   },
   // The rest are served in-process by local adapters. Enable a downstream
-  // entry only if you want to override the adapter with a real server; `fable`
-  // and `sh` have no downstream at all, so they have no entry here.
+  // entry only if you want to override the adapter with a real server; `sh`
+  // has no downstream at all, so it has no entry here.
   {
     namespace: "search",
     enabled: false,
@@ -295,13 +295,13 @@ const DEFAULT_CONFIG: AriveConfig = {
         tool: ".",
         title: "ARIVE capabilities",
         once: true,
-        text: "ARIVE gateway: prefer semantic LSP tools (get_symbols_overview, find_symbol, find_referencing_symbols, rename_symbol, replace_symbol_body, get_diagnostics) over grep when locating or editing code symbols; rag_index+rag_query retrieve passages by concept; mem_remember/mem_recall persist decisions; search_query/search_files are only for literal strings, comments, config keys, or file lists; context_retrieve recovers a ctx: reference; fable_method loads the step-by-step loop, its deep references, and the eight domain adapters; fable_plan builds a plan artifact before non-trivial work; fable_judge verdicts each 'done' claim before you report it; lh_start_run hands a multi-round or unattended task to a manager/executor/auditor run (poll lh_run_status, steer with lh_inject_feedback, stop with lh_stop_run). Call arive_capabilities for the live job-to-tool map.",
+        text: "ARIVE gateway: prefer semantic LSP tools (get_symbols_overview, find_symbol, find_referencing_symbols, rename_symbol, replace_symbol_body, get_diagnostics) over grep when locating or editing code symbols; rag_index+rag_query retrieve passages by concept; mem_remember/mem_recall persist decisions; search_query/search_files are only for literal strings, comments, config keys, or file lists; context_retrieve recovers a ctx: reference; lh_start_run hands a multi-round or unattended task to a manager/executor/auditor run (poll lh_run_status, steer with lh_inject_feedback, stop with lh_stop_run). Call arive_capabilities for the live job-to-tool map.",
       },
       {
         id: "lh-driver",
         tool: "^lh_start_run$",
         title: "Driving a long-horizon run",
-        text: "The run executes in its own worker: poll lh_run_status, queue corrections with lh_inject_feedback (drained at the next round gate), and stop with lh_stop_run. Pass workspace explicitly. Treat the run's claims as claims and verify them with fable_judge before reporting them as done. Upstream runs on macOS, Linux, and WSL; its POSIX-only control bus means a native Windows host returns a locking error instead of starting the run.",
+        text: "The run executes in its own worker: poll lh_run_status, queue corrections with lh_inject_feedback (drained at the next round gate), and stop with lh_stop_run. Pass workspace explicitly. Treat the run's claims as claims and verify them against observed outputs before reporting them as done. Upstream runs on macOS, Linux, and WSL; its POSIX-only control bus means a native Windows host returns a locking error instead of starting the run.",
       },
     ],
   },
@@ -725,7 +725,7 @@ function applyEnvOverrides(config: AriveConfig): void {
   if (Number.isFinite(wt) && wt > 0) config.web.timeoutMs = wt;
 }
 
-function validate(config: AriveConfig): void {
+export function validate(config: AriveConfig): void {
   if (
     !Number.isFinite(config.compression.thresholdTokens) ||
     config.compression.thresholdTokens <= 0

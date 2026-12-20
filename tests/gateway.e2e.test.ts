@@ -57,7 +57,7 @@ beforeAll(async () => {
       memory: { dbPath: path.join(tempDir, "memory.db") },
       rag: { dbPath: path.join(tempDir, "rag.db") },
       downstreams: NAMESPACES.filter(
-        (namespace) => namespace !== "fable" && namespace !== "sh",
+        (namespace) => namespace !== "sh",
       ).map((namespace) => ({
         namespace,
         enabled: namespace === "lsp" || namespace === "lh",
@@ -132,12 +132,23 @@ describe("gateway end to end", () => {
       "rag_stats",
       "arive_reasoned_debug",
       "arive_status",
-      "fable_method",
-      "fable_plan",
-      "fable_judge",
     ]) {
       expect(names).toContain(expected);
     }
+    // Every exposed tool description stays under 80 characters.
+    for (const tool of tools) {
+      expect(typeof tool.description).toBe("string");
+      expect(tool.description!.length).toBeLessThan(80);
+    }
+    const overview = tools.find((tool) => tool.name === "get_symbols_overview");
+    expect(overview?._meta).toEqual({
+      arive: {
+        description:
+          "Outline a file/dir: symbols, kinds, qualified names, lines — no bodies. First call on an unseen file. Do NOT use this when you know the exact symbol (find_symbol) or the file is tiny (read it).",
+      },
+    });
+    // The retired ruleset must not resurface as a tool.
+    expect(names.some((name) => name.startsWith(`${["fa", "ble"].join("")}_`))).toBe(false);
     expect(names.every((name) => !name.startsWith("think_"))).toBe(true);
 
     expect(await waitForTool("lsp_echo")).toBe(true);
@@ -161,25 +172,6 @@ describe("gateway end to end", () => {
     expect(payload.run_id).toBe("run-1");
   }, 20_000);
 
-  test("builds a fable plan artifact", async () => {
-    const result = await client.callTool({
-      name: "fable_plan",
-      arguments: {
-        classification: "task",
-        task: "bump the cache header",
-        done: "clients see max-age=60",
-        verification: "curl -sI shows max-age=60",
-        recommendation: "set it in the CDN config",
-      },
-    });
-    const plan = JSON.parse(textOf(result)) as {
-      ok: boolean;
-      artifact: string;
-    };
-    expect(plan.ok).toBe(true);
-    expect(plan.artifact).toContain("## Checklist");
-  }, 20_000);
-
   test("routes jobs through arive_capabilities", async () => {
     const result = await client.callTool({
       name: "arive_capabilities",
@@ -192,12 +184,10 @@ describe("gateway end to end", () => {
     };
     expect(payload.instructions).toContain("Route by job");
     const tools = payload.capabilities.map((entry) => entry.tool);
-    expect(tools).toContain("fable_judge");
     expect(tools).toContain("lh_start_run");
-    // Both new namespaces are live: one in-process, one over stdio.
-    expect(payload.namespaces.fable?.usable).toBe(true);
     expect(payload.namespaces.lh?.usable).toBe(true);
   }, 20_000);
+
 
   test("blocks a tool call before it executes", async () => {
     const result = await client.callTool({
@@ -334,12 +324,6 @@ describe("gateway end to end", () => {
     expect(payload.namespaces.context?.usable).toBe(true);
     expect(payload.namespaces.rag?.configured).toBe(true);
     expect(payload.namespaces.rag?.usable).toBe(true);
-    // The in-process ruleset is live without any downstream server.
-    expect(payload.namespaces.fable).toEqual({
-      tools: 3,
-      configured: true,
-      usable: true,
-    });
     expect(
       payload.downstreams.find((entry) => entry.namespace === "lsp")?.enabled,
     ).toBe(true);

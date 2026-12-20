@@ -45,6 +45,7 @@ function localTool(name: string): LocalTool {
     description: "local",
     inputSchema: { type: "object", properties: {} },
     handler: () => ({ content: [{ type: "text", text: `local:${name}` }] }),
+    suggest: { useWhen: "local test tool" },
   };
 }
 

@@ -26,7 +26,12 @@ async function cleanup() {
 }
 afterAll(cleanup);
 
-describe("typescript diagnostics via compiler fallback", () => {
+// The handler starts the TypeScript language server before the compiler
+// fallback. CI does not install it; the fake-LSP suite covers the fallback
+// itself without external binaries.
+const hasTsLsp = Bun.which("typescript-language-server") !== null;
+
+describe.skipIf(!hasTsLsp)("typescript diagnostics via compiler fallback", () => {
   test("reports real errors from the TypeScript compiler for a broken file", async () => {
     fs.writeFileSync(
       tempFile,

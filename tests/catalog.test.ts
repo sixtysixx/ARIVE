@@ -14,6 +14,7 @@ import {
 } from "../src/core/config.js";
 import type { DownstreamClient } from "../src/core/mcp-client.js";
 import { ToolRegistry } from "../src/core/registry.js";
+import { SuggestionIndex } from "../src/core/suggestions.js";
 import type { LocalTool } from "../src/core/results.js";
 
 function localTool(name: string, compressible?: boolean): LocalTool {
@@ -22,6 +23,7 @@ function localTool(name: string, compressible?: boolean): LocalTool {
     description: "local",
     inputSchema: { type: "object", properties: {} },
     handler: () => ({ content: [{ type: "text", text: `local:${name}` }] }),
+    suggest: { useWhen: "local test tool" },
     ...(compressible === undefined ? {} : { compressible }),
   };
 }
@@ -65,7 +67,21 @@ describe("namespace catalogue", () => {
   });
 
   test("instructions name every namespace and the retrieval path", () => {
-    const instructions = buildInstructions(defaultConfig().hooks);
+    const index = new SuggestionIndex();
+    index.add([
+      { role: "context_retrieve", tool: "context_retrieve", useWhen: "retrieve compressed context" },
+      { role: "arive_status", tool: "arive_status", useWhen: "gateway health" },
+    ]);
+    const runtime = {
+      resolveDynamic: () => undefined,
+      isAvailable: () => true,
+    };
+    const instructions = buildInstructions(
+      defaultConfig().hooks,
+      [],
+      index,
+      runtime,
+    );
     for (const prefix of NAMESPACES) {
       expect(instructions).toContain(`${prefix}_*`);
     }
@@ -87,7 +103,20 @@ describe("namespace catalogue", () => {
         guidance: "Never delete recursively.",
       },
     ];
-    const instructions = buildInstructions(config.hooks);
+    const index = new SuggestionIndex();
+    index.add([
+      { role: "arive_guard", tool: "arive_guard", useWhen: "guard policy" },
+    ]);
+    const runtime = {
+      resolveDynamic: () => undefined,
+      isAvailable: () => true,
+    };
+    const instructions = buildInstructions(
+      config.hooks,
+      [],
+      index,
+      runtime,
+    );
     expect(instructions).toContain("no-rm (args)");
     expect(instructions).toContain("arive_guard");
 
@@ -119,7 +148,6 @@ describe("namespace catalogue", () => {
         localTool("context_retrieve"),
         localTool("rag_query"),
         localTool("lh_run_status"),
-        localTool("fable_judge"),
         localTool("arive_status", false),
       ],
     );
@@ -129,9 +157,8 @@ describe("namespace catalogue", () => {
     expect(registry.isCompressible("context_retrieve")).toBe(false);
     expect(registry.isCompressible("rag_query")).toBe(false);
     expect(registry.isCompressible("arive_status")).toBe(false);
-    // A run status and a judge verdict are answers too.
+    // A run status is an answer too.
     expect(registry.isCompressible("lh_run_status")).toBe(false);
-    expect(registry.isCompressible("fable_judge")).toBe(false);
     // Search results are noise-sized; a downstream can still opt out.
     expect(registry.isCompressible("search_query")).toBe(true);
     expect(registry.isCompressible("lsp_echo")).toBe(false);

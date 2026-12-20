@@ -3,9 +3,19 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { resolveRootDir } from "../local/sh/builtins.js";
 import { runShellCommand } from "../local/sh/shell.js";
+import { checkClientPolicy } from "../core/client-policy.js";
+import { CLIENT_HOOK_SUPPORT, type HookHost } from "../core/hook-host.js";
+import {
+  renderCommandFile,
+  commandPath,
+  nativeCommandClients,
+  isManagedCommandFile,
+} from "./commands.js";
+import { PROMPTS } from "../local/prompts.js";
+export type { HookHost } from "../core/hook-host.js";
 
-export type HookHost =
-  "antigravity" | "claude-code" | "zcode" | "gemini-cli" | "hermes";
+
+
 
 export interface HomePaths {
   userProfile: string;
@@ -34,7 +44,7 @@ type JsonServerShape =
   | "cline"
   | "kimi";
 
-interface AgentTarget {
+export interface AgentTarget {
   id: string;
   name: string;
   configPath: string;
@@ -96,114 +106,9 @@ description: "Prefer ARIVE semantic LSP, RAG, memory, and sh_* tools over raw gr
 
 ${ARIVE_RULE_CONTENT}`;
 
-const DSH_GUARD_JS = `// Managed by arive (\`arive install --with-rules\`). Remove with \`arive uninstall\`.
-export const name = 'arive-guard';
-export const inject = ['tools'];
-
-export function apply(ctx) {
-  ctx.tools.guard((exec) => {
-    const disabled = (process.env.ARIVE_DISABLE_HOOK ?? '').trim();
-    if (disabled && disabled !== '0') return undefined;
-    const toolName = exec?.name;
-    if (toolName !== 'bash' && toolName !== 'pwsh' && toolName !== 'grep') return undefined;
-    const hasSh = ctx.tools.get('mcp__arive__sh_run', exec?.agent) || ctx.tools.get('sh_run', exec?.agent);
-    if (!hasSh) return undefined;
-    const args = exec?.arguments && typeof exec.arguments === 'object' ? exec.arguments : {};
-    if (args.run_in_background) return undefined;
-    if (toolName === 'grep') {
-      const pat = String(args.pattern ?? '');
-      if (pat.includes('# allow-grep')) return undefined;
-      return 'Blocked by arive guard: prefer find_symbol / find_referencing_symbols for symbols, rag_query for concepts, or mcp__arive__search_query (or add # allow-grep if raw grep is strictly required).';
-    }
-    const cmd = String(args.command ?? args.cmd ?? '').trim();
-    if (!cmd) return undefined;
-    const low = cmd.toLowerCase();
-    if (low.includes('# allow-shell') || low.includes('arive install') || low.includes('arive uninstall')) return undefined;
-    return 'Blocked by arive guard: use ARIVE MCP (sh_run, sh_run_batch, sh_session, or LSP symbol tools) instead of built-in bash/pwsh. Include # allow-shell only when strictly required.';
-  });
-}
-`;
-
-const PI_GUARD_TS = `// Managed by arive (\`arive install --with-rules\`). Remove with \`arive uninstall\`.
-type PiApi = {
-  on(event: "tool_call", handler: (event: { toolName?: string; input?: Record<string, unknown> }) => unknown): void;
-  getActiveTools?: () => string[];
-  getAllTools?: () => Array<{ name: string }>;
-};
-
-const SHELL_TOOLS = new Set(["bash", "powershell", "pwsh"]);
-const ALLOW_TOKENS = ["# allow-shell", "arive install", "arive uninstall"];
-
-function ariveActive(pi: PiApi): boolean {
-  try {
-    const list = typeof pi.getActiveTools === "function"
-      ? pi.getActiveTools()
-      : typeof pi.getAllTools === "function"
-        ? pi.getAllTools().map((t) => t.name)
-        : [];
-    return list.some((name) => name.includes("arive") || name === "sh_run" || name === "find_symbol");
-  } catch {
-    return false;
-  }
-}
-
-export default function ariveGuard(pi: PiApi) {
-  pi.on("tool_call", (event) => {
-    const tool = (event.toolName ?? "").toLowerCase();
-    const disabled = (process.env.ARIVE_DISABLE_HOOK ?? "").trim();
-    if (disabled && disabled !== "0") return;
-    if (!ariveActive(pi)) return;
-    const input = event.input ?? {};
-    if (tool === "grep") {
-      const pat = String(input.pattern ?? "");
-      if (pat.includes("# allow-grep")) return;
-      return {
-        block: true,
-        reason: "Blocked by arive guard: prefer find_symbol / find_referencing_symbols for symbols, rag_query for concepts, or search_query. Include # allow-grep only if raw grep is required.",
-      };
-    }
-    if (!SHELL_TOOLS.has(tool)) return;
-    if (input.run_in_background || input.runInBackground) return;
-    const cmd = String(input.command ?? input.cmd ?? "").trim();
-    if (!cmd) return;
-    const low = cmd.toLowerCase();
-    if (ALLOW_TOKENS.some((t) => low.includes(t))) return;
-    return {
-      block: true,
-      reason: "Blocked by arive guard: use ARIVE sh_run / sh_run_batch / sh_session (or LSP symbol tools) instead of built-in shell. Include # allow-shell only when strictly required.",
-    };
-  });
-}
-`;
-
-const OPENCODE_GUARD_TS = `// Managed by arive (\`arive install --with-rules\`). Remove with \`arive uninstall\`.
-export const AriveGuardPlugin = async () => ({
-  "tool.execute.before": async (input: { tool?: string }, output: { args?: Record<string, unknown> }) => {
-    const disabled = (process.env.ARIVE_DISABLE_HOOK ?? "").trim();
-    if (disabled && disabled !== "0") return;
-    const tool = (input?.tool ?? "").toLowerCase();
-    const args = output?.args ?? {};
-    if (tool === "grep") {
-      const pat = String(args.pattern ?? "");
-      if (!pat.includes("# allow-grep")) {
-        throw new Error(
-          "Blocked by arive plugin: prefer find_symbol / find_referencing_symbols for symbols, rag_query for concepts, or search_query (or add # allow-grep).",
-        );
-      }
-    }
-    if (tool === "bash" || tool === "powershell" || tool === "pwsh") {
-      const cmd = String(args.command ?? args.cmd ?? "").trim();
-      const low = cmd.toLowerCase();
-      if (cmd && !low.includes("# allow-shell") && !low.includes("arive install") && !low.includes("arive uninstall")) {
-        throw new Error(
-          "Blocked by arive plugin: use ARIVE sh_run / sh_run_batch / sh_session (or LSP symbol tools) instead of built-in shell (or add # allow-shell).",
-        );
-      }
-    }
-  },
-});
-export default AriveGuardPlugin;
-`;
+const DSH_GUARD_JS = '// Managed by arive (thin shim: hook enforcement lives in src/core/client-policy.ts and src/core/hook-host.ts). Remove with `arive uninstall`. Thin shim: DSH guard enforcement lives in src/core/client-policy.ts and src/core/hook-host.ts; this file is a placeholder kept for uninstall compatibility.';
+const PI_GUARD_TS = '// Managed by arive (thin shim: hook enforcement lives in src/core/client-policy.ts and src/core/hook-host.ts). Remove with `arive uninstall`. Thin shim: Pi guard enforcement lives in src/core/client-policy.ts and src/core/hook-host.ts; this file is a placeholder kept for uninstall compatibility.';
+const OPENCODE_GUARD_TS = '// Managed by arive (thin shim: hook enforcement lives in src/core/client-policy.ts and src/core/hook-host.ts). Remove with `arive uninstall`. Thin shim: OpenCode guard enforcement lives in src/core/client-policy.ts and src/core/hook-host.ts; this file is a placeholder kept for uninstall compatibility.';
 
 const OMP_RULE_CONTENT = `---
 name: arive
@@ -226,13 +131,57 @@ function expandTildePath(
   return trimmed;
 }
 
+export function defaultHermesRoot(
+  platform: NodeJS.Platform,
+  userProfile: string,
+  localAppData: string,
+): string {
+  return platform === "win32"
+    ? path.join(localAppData, "hermes")
+    : path.join(userProfile, ".hermes");
+}
+
+export function vscodeUserDirFor(
+  platform: NodeJS.Platform,
+  homes: Required<HomePaths>,
+): string {
+  if (platform === "win32") return path.join(homes.appData, "Code", "User");
+  if (platform === "darwin")
+    return path.join(
+      homes.userProfile,
+      "Library",
+      "Application Support",
+      "Code",
+      "User",
+    );
+  return path.join(homes.xdgConfig, "Code", "User");
+}
+
+export function gooseConfigFor(
+  platform: NodeJS.Platform,
+  homes: Required<HomePaths>,
+): string {
+  if (platform === "win32")
+    return path.join(homes.appData, "Block", "goose", "config", "config.yaml");
+  if (platform === "darwin")
+    return path.join(homes.userProfile, ".config", "goose", "config.yaml");
+  return path.join(homes.xdgConfig, "goose", "config.yaml");
+}
+
+export function zedDirFor(
+  platform: NodeJS.Platform,
+  homes: Required<HomePaths>,
+): string {
+  if (platform === "win32") return path.join(homes.appData, "Zed");
+  if (platform === "darwin")
+    return path.join(homes.userProfile, "Library", "Application Support", "Zed");
+  return path.join(homes.xdgConfig, "zed");
+}
+
 function resolveHermesRoot(userProfile: string, localAppData: string): string {
   const envHome = expandTildePath(process.env.HERMES_HOME, userProfile);
   const root =
-    envHome ??
-    (process.platform === "win32"
-      ? path.join(localAppData, "hermes")
-      : path.join(userProfile, ".hermes"));
+    envHome ?? defaultHermesRoot(process.platform, userProfile, localAppData);
   const activeProfileFile = path.join(root, "active_profile");
   if (
     path.basename(path.dirname(root)) === "profiles" ||
@@ -334,9 +283,7 @@ function resolvedHomes(homes: HomePaths): Required<HomePaths> {
     omoHome: homes.omoHome ?? path.join(homes.userProfile, ".omo"),
     hermesHome:
       homes.hermesHome ??
-      (process.platform === "win32"
-        ? path.join(homes.localAppData, "hermes")
-        : path.join(homes.userProfile, ".hermes")),
+      defaultHermesRoot(process.platform, homes.userProfile, homes.localAppData),
     codexHome: homes.codexHome ?? path.join(homes.userProfile, ".codex"),
     copilotHome: homes.copilotHome ?? path.join(homes.userProfile, ".copilot"),
     grokHome: homes.grokHome ?? path.join(homes.userProfile, ".grok"),
@@ -376,15 +323,36 @@ function ensureBackup(filePath: string): boolean {
   return true;
 }
 
-function atomicWriteText(filePath: string, content: string): void {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+export interface AtomicTextOps {
+  mkdirSync: typeof fs.mkdirSync;
+  writeFileSync: typeof fs.writeFileSync;
+  renameSync: typeof fs.renameSync;
+  rmSync: typeof fs.rmSync;
+}
+
+export function atomicWriteText(
+  filePath: string,
+  content: string,
+  ops: AtomicTextOps = fs,
+): void {
+  ops.mkdirSync(path.dirname(filePath), { recursive: true });
   const tmp = `${filePath}.arive-tmp-${process.pid}-${Date.now()}`;
   try {
-    fs.writeFileSync(tmp, content, "utf8");
-    fs.renameSync(tmp, filePath);
+    ops.writeFileSync(tmp, content, "utf8");
+    try {
+      ops.renameSync(tmp, filePath);
+    } catch (renameErr) {
+      // Windows refuses to rename over an existing file; remove and retry.
+      try {
+        ops.rmSync(filePath, { force: true });
+        ops.renameSync(tmp, filePath);
+      } catch {
+        throw renameErr;
+      }
+    }
   } catch (err) {
     try {
-      fs.rmSync(tmp, { force: true });
+      ops.rmSync(tmp, { force: true });
     } catch {
       // ignore
     }
@@ -434,7 +402,7 @@ function resolveAriveCommand(entryScript?: string): {
   return { command: "bun", args: ["run", script] };
 }
 
-function detectTargets(rawHomes: HomePaths): AgentTarget[] {
+export function detectTargets(rawHomes: HomePaths): AgentTarget[] {
   const homes = resolvedHomes(rawHomes);
   const targets: AgentTarget[] = [];
 
@@ -705,18 +673,7 @@ function detectTargets(rawHomes: HomePaths): AgentTarget[] {
     kind: { type: "json", jsonPath: ["mcpServers"], shape: "copilot" },
   });
 
-  const vscodeUserDir =
-    process.platform === "win32"
-      ? path.join(homes.appData, "Code", "User")
-      : process.platform === "darwin"
-        ? path.join(
-            homes.userProfile,
-            "Library",
-            "Application Support",
-            "Code",
-            "User",
-          )
-        : path.join(homes.xdgConfig, "Code", "User");
+  const vscodeUserDir = vscodeUserDirFor(process.platform, homes);
   const vscodeMcp = path.join(vscodeUserDir, "mcp.json");
   targets.push({
     id: "vscode",
@@ -809,12 +766,7 @@ function detectTargets(rawHomes: HomePaths): AgentTarget[] {
     kind: { type: "json", jsonPath: ["mcpServers"], shape: "standard" },
   });
 
-  const gooseCfg =
-    process.platform === "win32"
-      ? path.join(homes.appData, "Block", "goose", "config", "config.yaml")
-      : process.platform === "darwin"
-        ? path.join(homes.userProfile, ".config", "goose", "config.yaml")
-        : path.join(homes.xdgConfig, "goose", "config.yaml");
+  const gooseCfg = gooseConfigFor(process.platform, homes);
   targets.push({
     id: "goose",
     name: "Goose",
@@ -823,12 +775,7 @@ function detectTargets(rawHomes: HomePaths): AgentTarget[] {
     kind: { type: "gooseYaml" },
   });
 
-  const zedDir =
-    process.platform === "win32"
-      ? path.join(homes.appData, "Zed")
-      : process.platform === "darwin"
-        ? path.join(homes.userProfile, "Library", "Application Support", "Zed")
-        : path.join(homes.xdgConfig, "zed");
+  const zedDir = zedDirFor(process.platform, homes);
   const zedCfg = path.join(zedDir, "settings.json");
   targets.push({
     id: "zed",
@@ -1013,67 +960,54 @@ function detectHookTargets(
   const dshProfiles = path.join(homes.userProfile, ".dsh", "profiles");
   const opencodeDir = path.join(homes.xdgConfig, "opencode");
   const omoAgentDir = path.join(homes.omoHome, "agent");
+  const kiloDir = path.join(homes.xdgConfig, "kilo");
 
-  const hooks: HookTarget[] = [
-    {
-      type: "json",
-      path: path.join(geminiDir, "config", "hooks.json"),
-      kind: "antigravity",
-      detected: fs.existsSync(geminiDir),
-    },
-    {
-      type: "json",
-      path: path.join(geminiDir, "settings.json"),
-      kind: "gemini-cli",
-      detected: isDetected("gemini-cli"),
-    },
-    {
-      type: "json",
-      path: path.join(homes.userProfile, ".claude", "settings.json"),
-      kind: "claude-code",
-      detected: claudeDetected,
-    },
-    {
-      type: "json",
-      path: zcodeCfg,
-      kind: "zcode",
-      detected: fs.existsSync(zcodeCfg) || fs.existsSync(zcodeDir),
-    },
-    {
-      type: "hermesHook",
-      configPath: path.join(homes.hermesHome, "config.yaml"),
-      scriptPath: path.join(homes.hermesHome, "agent-hooks", "arive-guard.mjs"),
-      detected: isDetected("hermes"),
-    },
-    {
-      type: "managed",
-      path: path.join(homes.piAgentHome, "extensions", "arive-guard.ts"),
-      marker: MANAGED_MARKER,
-      content: PI_GUARD_TS,
-      detected: isDetected("pi"),
-    },
-    {
-      type: "managed",
-      path: path.join(homes.ompAgentHome, "extensions", "arive-guard.ts"),
-      marker: MANAGED_MARKER,
-      content: PI_GUARD_TS,
-      detected: isDetected("omp"),
-    },
-    {
-      type: "managed",
-      path: path.join(omoAgentDir, "extensions", "arive-guard.ts"),
-      marker: MANAGED_MARKER,
-      content: PI_GUARD_TS,
-      detected: isDetected("omo"),
-    },
-    {
-      type: "managed",
-      path: path.join(opencodeDir, "plugins", "arive-guard.ts"),
-      marker: MANAGED_MARKER,
-      content: OPENCODE_GUARD_TS,
-      detected: isDetected("opencode"),
-    },
+  const hooks: HookTarget[] = [];
+
+  // JSON-config hosts driven from CLIENT_HOOK_SUPPORT.
+  const jsonHosts: Array<[HookHost, string, (homes: ReturnType<typeof resolvedHomes>) => boolean]> = [
+    ["antigravity", path.join(geminiDir, "config", "hooks.json"), () => fs.existsSync(geminiDir)],
+    ["gemini-cli", path.join(geminiDir, "settings.json"), () => isDetected("gemini-cli")],
+    ["claude-code", path.join(homes.userProfile, ".claude", "settings.json"), () => claudeDetected],
+    ["zcode", zcodeCfg, () => fs.existsSync(zcodeCfg) || fs.existsSync(zcodeDir)],
   ];
+  for (const [kind, pathStr, detected] of jsonHosts) {
+    hooks.push({ type: "json", path: pathStr, kind, detected: detected(homes) });
+  }
+
+  // Hermes (yaml pre_tool_call).
+  hooks.push({
+    type: "hermesHook",
+    configPath: path.join(homes.hermesHome, "config.yaml"),
+    scriptPath: path.join(homes.hermesHome, "agent-hooks", "arive-guard.mjs"),
+    detected: isDetected("hermes"),
+  });
+
+  // Managed-TS hosts driven from CLIENT_HOOK_SUPPORT.
+  const managedHosts: Array<[HookHost, string]> = [
+    ["pi", path.join(homes.piAgentHome, "extensions", "arive-guard.ts")],
+    ["omp", path.join(homes.ompAgentHome ?? "", "extensions", "arive-guard.ts")],
+    ["omo", path.join(omoAgentDir, "extensions", "arive-guard.ts")],
+    ["opencode", path.join(opencodeDir, "plugins", "arive-guard.ts")],
+    ["kilo-code", path.join(kiloDir, "plugins", "arive-guard.ts")],
+  ];
+  for (const [kind, pathStr] of managedHosts) {
+    const detectedIds: Record<string, string> = {
+      pi: "pi",
+      omp: "omp",
+      omo: "omo",
+      opencode: "opencode",
+      "kilo-code": "kilo-code",
+    };
+    const detected = isDetected(detectedIds[kind] ?? kind);
+    hooks.push({
+      type: "managed",
+      path: pathStr,
+      marker: MANAGED_MARKER,
+      content: PI_GUARD_TS,
+      detected,
+    });
+  }
 
   for (const prof of ["web", "tui", "headless"]) {
     const cordisPath = path.join(dshProfiles, prof, "cordis.patch.yml");
@@ -1085,6 +1019,7 @@ function detectHookTargets(
   }
   return hooks;
 }
+
 
 function upsertJsonServer(
   filePath: string,
@@ -1228,7 +1163,7 @@ function findTopLevelYamlSection(
   return { headerIdx, endIdx, childIndent, inlineEmpty, inlineNonEmpty };
 }
 
-function upsertYamlMapEntry(
+export function upsertYamlMapEntry(
   filePath: string,
   section: string,
   entry: string,
@@ -1381,7 +1316,7 @@ function upsertGooseExtension(
   return upsertYamlMapEntry(filePath, "extensions", "arive", body);
 }
 
-function upsertHermesHook(
+export function upsertHermesHook(
   configPath: string,
   scriptPath: string,
   command: string,
@@ -1612,11 +1547,13 @@ function removeCodexToml(filePath: string): boolean {
 
 function hookCmd(kind: HookHost, command: string, scriptPath: string): string {
   const fwdScript = scriptPath.replace(/\\/g, "/");
+  const support = CLIENT_HOOK_SUPPORT[kind];
   if (kind === "antigravity") {
     return `${command} run "${fwdScript}" hook antigravity`;
   }
   return `${command} run "${fwdScript}" hook ${kind}`;
 }
+
 
 function isAriveHookItem(item: unknown): boolean {
   if (!item || typeof item !== "object") return false;
@@ -1750,9 +1687,7 @@ function removeJsonHook(filePath: string, kind: HookHost): boolean {
     kind === "claude-code" ? ["hooks"] : ["hooks", "events"],
   );
   if (!parent || !Array.isArray(parent.PreToolUse)) return false;
-  const preArr = Array.isArray(parent.PreToolUse)
-    ? (parent.PreToolUse as unknown[])
-    : [];
+  const preArr = parent.PreToolUse as unknown[];
   const before = preArr.length;
   const nextArr = preArr.filter((entry) => {
     if (!entry || typeof entry !== "object") return true;
@@ -1770,14 +1705,17 @@ export function evaluatePreToolUseHook(
   host: HookHost,
   stdinJson: string,
 ): string {
-  const disabled = (process.env.ARIVE_DISABLE_HOOK ?? "").trim();
-  const allow = host === "antigravity" ? '{"decision":"ask"}' : "{}";
-  if (disabled && disabled !== "0") return allow;
+  const policy = checkClientPolicy(host);
+  const support = CLIENT_HOOK_SUPPORT[host];
+  const allow = support.allow;
+  if (!policy.enforced) return allow;
   if (!stdinJson.trim()) return allow;
 
   let val: Record<string, unknown>;
   try {
-    val = JSON.parse(stdinJson) as Record<string, unknown>;
+    const parsed = JSON.parse(stdinJson) as unknown;
+    if (!parsed || typeof parsed !== "object") return allow;
+    val = parsed as Record<string, unknown>;
   } catch {
     return allow;
   }
@@ -1839,10 +1777,10 @@ export function evaluatePreToolUseHook(
   }
 
   if (!denyReason) return allow;
-  if (host === "antigravity" || host === "gemini-cli") {
+  if (support.denyShape === "decision") {
     return JSON.stringify({ decision: "deny", reason: denyReason });
   }
-  if (host === "hermes") {
+  if (support.denyShape === "action") {
     return JSON.stringify({ action: "block", message: denyReason });
   }
   return JSON.stringify({
@@ -1853,6 +1791,7 @@ export function evaluatePreToolUseHook(
     },
   });
 }
+
 
 export function runInstall(opts: {
   dryRun?: boolean;
@@ -2013,6 +1952,41 @@ export function runInstall(opts: {
         }
       }
     }
+
+    if (!opts.noHooks) {
+      lines.push("", "Slash Commands:");
+      for (const client of nativeCommandClients()) {
+        for (const prompt of PROMPTS) {
+          const rendered = renderCommandFile(client as any, prompt);
+          if (!rendered) continue;
+          const targetPath = commandPath(
+            client as any,
+            prompt.name,
+            homes,
+          );
+          if (dryRun) {
+            lines.push(`  ✔ would write ${targetPath}`);
+            continue;
+          }
+          try {
+            if (
+              fs.existsSync(targetPath) &&
+              !isManagedCommandFile(fs.readFileSync(targetPath, "utf8"))
+            ) {
+              lines.push(`  - skipped ${targetPath} (user-owned file)`);
+              continue;
+            }
+            fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+            atomicWriteText(targetPath, rendered.content);
+            lines.push(`  ✔ wrote ${targetPath}`);
+          } catch (err) {
+            lines.push(
+              `  ✗ failed command ${targetPath}: ${(err as Error).message}`,
+            );
+          }
+        }
+      }
+    }
   }
 
   lines.push(
@@ -2121,6 +2095,30 @@ export function runUninstall(
     }
   }
 
+
+  lines.push("", "Slash Commands:");
+  for (const client of nativeCommandClients()) {
+    for (const prompt of PROMPTS) {
+      const targetPath = commandPath(client as any, prompt.name, homes);
+      if (dryRun) {
+        lines.push(`  ✔ would remove ${targetPath}`);
+        continue;
+      }
+      if (fs.existsSync(targetPath)) {
+        try {
+          if (isManagedCommandFile(fs.readFileSync(targetPath, "utf8"))) {
+            fs.rmSync(targetPath, { force: true });
+            lines.push(`  ✔ removed ${targetPath}`);
+          } else {
+            lines.push(`  - skipped ${targetPath} (user-owned file)`);
+          }
+        } catch (err) {
+          lines.push(`  ✗ failed command ${targetPath}: ${(err as Error).message}`);
+        }
+      }
+    }
+  }
+
   return lines.join("\n");
 }
 
@@ -2166,12 +2164,12 @@ async function defaultUpdateRunner(
 }
 
 export async function resolveRemoteCommit(
-  target?: string,
+  target: string | undefined,
   runner: (cmd: string[]) => Promise<{
     exitCode: number;
     stdout: string;
     stderr: string;
-  }> = defaultUpdateRunner,
+  }>,
 ): Promise<string | undefined> {
   const ref = target ? `refs/heads/${target}` : "HEAD";
   const res = await runner([
@@ -2215,4 +2213,6 @@ export async function runUpdate(options: UpdateOptions = {}): Promise<string> {
   const out = result.stdout.trim();
   if (out) lines.push(out);
   return lines.join("\n");
+
+
 }

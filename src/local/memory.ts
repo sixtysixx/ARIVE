@@ -302,8 +302,8 @@ export function createMemoryTools(store: MemoryStore): LocalTool[] {
   return [
     {
       name: "mem_remember",
-      description:
-        "[MEM] Store a durable fact/decision/finding in the spatial memory hierarchy (wing/room/hall); idempotent per (wing,room,hall,content).",
+      description: "[MEM] Store a durable fact/decision/finding in memory (idempotent).",
+        canonicalDescription: "[MEM] Store a durable fact/decision/finding in the spatial memory hierarchy (wing/room/hall); idempotent per (wing,room,hall,content).",
       inputSchema: {
         type: "object",
         properties: {
@@ -319,6 +319,9 @@ export function createMemoryTools(store: MemoryStore): LocalTool[] {
           importance: { type: "integer", minimum: 1, maximum: 10, default: 5 },
         },
         required: ["content"],
+      },
+      suggest: {
+        useWhen: "persist a decision, rule, or finding across sessions",
       },
       handler: (args) => {
         const content = requireString(args, "content", "mem_remember");
@@ -339,8 +342,8 @@ export function createMemoryTools(store: MemoryStore): LocalTool[] {
     },
     {
       name: "mem_recall",
-      description:
-        "[MEM] Search the memory hierarchy by free text and/or wing, room, hall. Returns the most recently accessed matches.",
+      description: "[MEM] Search memory by text/wing/room/hall; returns recent matches.",
+        canonicalDescription: "[MEM] Search the memory hierarchy by free text and/or wing, room, hall. Returns the most recently accessed matches.",
       inputSchema: {
         type: "object",
         properties: {
@@ -350,6 +353,9 @@ export function createMemoryTools(store: MemoryStore): LocalTool[] {
           hall: { type: "string" },
           limit: { type: "integer", default: 20 },
         },
+      },
+      suggest: {
+        useWhen: "before re-deriving an earlier decision",
       },
       handler: (args) => {
         const limit = Math.min(
@@ -377,6 +383,9 @@ export function createMemoryTools(store: MemoryStore): LocalTool[] {
         properties: { drawerId: { type: "string" } },
         required: ["drawerId"],
       },
+      suggest: {
+        useWhen: "delete a drawer by id",
+      },
       handler: (args) => {
         const drawerId = requireString(args, "drawerId", "mem_forget");
         return textResult(store.forget(drawerId));
@@ -385,6 +394,9 @@ export function createMemoryTools(store: MemoryStore): LocalTool[] {
     {
       name: "mem_stats",
       description: "[MEM] Report drawer, wing, room, and hall counts.",
+      suggest: {
+        useWhen: "report drawer, wing, room, and hall counts",
+      },
       inputSchema: { type: "object", properties: {} },
       handler: () => textResult(store.stats()),
     },
