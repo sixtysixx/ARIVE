@@ -238,6 +238,29 @@ describe("hooks coverage extras", () => {
     expect(outcome.degraded[0]).toContain("timed out");
   });
 
+  test("onAstError=block fails closed with an unevaluated violation", async () => {
+    const hooks = new HookEngine(
+      makeHooksConfig({
+        onAstError: "block",
+        guards: [
+          {
+            id: "ast-rule",
+            scope: "args",
+            action: "block",
+            astCondition: { pattern: "foo", lang: "typescript" },
+            guidance: "ast match",
+          },
+        ],
+      }),
+      { run: fakeRun({ code: 2, stdout: "", stderr: "Error: crashed" }) },
+    );
+    const outcome = await hooks.checkCall("tool", { x: "foo" });
+    expect(outcome.blocked).toBe(true);
+    expect(outcome.violations[0]!.kind).toBe("unevaluated");
+    expect(outcome.violations[0]!.guidance).toContain("could not be evaluated");
+    expect(hooks.stats().unevaluated).toBe(1);
+  });
+
   test("ast-grep spawn error is reported as missing", async () => {
     const hooks = new HookEngine(astConfig(), {
       run: fakeRun({ outcome: "spawnError", code: null }),

@@ -145,6 +145,24 @@ describe("mcp-client coverage extras", () => {
   });
 });
 
+describe("downstream stderr logging", () => {
+  test("logs stderr lines from a downstream process", async () => {
+    const c = new DownstreamClient(
+      makeConfig({
+        command: process.execPath,
+        args: [
+          "-e",
+          "process.stderr.write('downstream-stderr-line\\n'); setTimeout(() => {}, 1000)",
+        ],
+        connectTimeoutMs: 200,
+        callTimeoutMs: 200,
+      }),
+    );
+    await expect(c.listTools()).rejects.toThrow();
+    await c.close();
+  });
+});
+
 describe("downstreamEnvForPlatform", () => {
   test("sets PATHEXT on win32 with env override or default", () => {
     expect(downstreamEnvForPlatform("win32", { PATHEXT: ".EXE" }).PATHEXT).toBe(

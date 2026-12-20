@@ -78,6 +78,7 @@ export function listSkillSummaries(): { name: string; description: string }[] {
 
 export interface SkillsIo {
   readFile(path: string): string;
+  homeDir?: () => string;
 }
 
 const defaultSkillsIo: SkillsIo = {
@@ -85,6 +86,7 @@ const defaultSkillsIo: SkillsIo = {
 };
 
 export function createSkillsTools(io: SkillsIo = defaultSkillsIo): LocalTool[] {
+  const homeDir = io.homeDir ?? os.homedir;
   return [
     {
       name: "skills_list",
@@ -188,7 +190,7 @@ export function createSkillsTools(io: SkillsIo = defaultSkillsIo): LocalTool[] {
           return errorResult(
             "URL scheme not allowed; use http://, https://, git://, ssh://, or git@host:path",
           );
-        const targetRoot = path.join(os.homedir(), ".config", "omp", "skills");
+        const targetRoot = path.join(homeDir(), ".config", "omp", "skills");
         try {
           fs.mkdirSync(targetRoot, { recursive: true });
         } catch {}

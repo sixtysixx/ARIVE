@@ -208,6 +208,7 @@ describe("cli install coverage: path helpers", () => {
         HOME: root,
         APPDATA: path.join(root, "Roaming"),
         LOCALAPPDATA: path.join(root, "Local"),
+        XDG_CONFIG_HOME: undefined,
         HERMES_HOME: hermesRoot,
         OMP_PROFILE: "default",
       },
@@ -215,6 +216,7 @@ describe("cli install coverage: path helpers", () => {
       const paths = defaultHomePaths();
       expect(paths.hermesHome).toBe(hermesRoot);
       expect(paths.ompAgentHome).toBe(path.join(root, ".omp", "agent"));
+      expect(paths.xdgConfig).toBe(path.join(root, ".config"));
       },
     );
   });
@@ -650,6 +652,15 @@ describe("cli install coverage: doctor, update, and hook decisions", () => {
       }),
     );
     expect(altShape).toContain("deny");
+  });
+
+  test("detectTargets prefers a nested .claude/.claude.json when root config is absent", () => {
+    const root = tempDir();
+    const homes = homesFor(root);
+    writeJson(path.join(root, ".claude", ".claude.json"), { mcpServers: {} });
+    const target = detectTargets(homes).find((t) => t.id === "claude-code");
+    expect(target?.configPath).toBe(path.join(root, ".claude", ".claude.json"));
+    expect(target?.detected).toBe(true);
   });
 
   test("detectTargets tolerates missing optional homes", () => {

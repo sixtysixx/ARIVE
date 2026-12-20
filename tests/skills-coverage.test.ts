@@ -129,7 +129,10 @@ describe("skills coverage extras", () => {
   test("skills_fetch validates input and handles failures", async () => {
     const home = tempDir("arive-home-");
     await withEnv({ HOME: home, USERPROFILE: home }, async () => {
-      const tools = createSkillsTools();
+      const tools = createSkillsTools({
+        readFile: (p) => fs.readFileSync(p, "utf8"),
+        homeDir: () => home,
+      });
       const fetch = tools.find((t) => t.name === "skills_fetch")!;
       expect(textOf(await fetch.handler({}))).toContain("url is required");
       expect(textOf(await fetch.handler({ url: "/local/path" }))).toContain(
@@ -149,32 +152,20 @@ describe("skills coverage extras", () => {
       expect(
         textOf(await fetch.handler({ url: "https://host/x/.." })),
       ).toContain("escapes target directory");
-      // os.homedir() ignores HOME on Linux (it reads passwd), so seed the
-      // directory the implementation actually targets and clean up after.
-      const targetRoot = path.join(os.homedir(), ".config", "omp", "skills");
-      const existingDir = path.join(targetRoot, "existing");
-      const cloneDir = path.join(targetRoot, "repo");
-      const hadExisting = fs.existsSync(existingDir);
-      const hadClone = fs.existsSync(cloneDir);
-      fs.mkdirSync(existingDir, { recursive: true });
-      try {
-        expect(
-          textOf(
-            await fetch.handler({
-              url: "https://127.0.0.1:1/repo.git",
-              name: "existing",
-            }),
-          ),
-        ).toContain("Skill already exists");
-        // Clone fails fast against a closed local port.
-        expect(
-          textOf(await fetch.handler({ url: "https://127.0.0.1:1/repo.git" })),
-        ).toContain("Failed to fetch skill");
-      } finally {
-        if (!hadExisting)
-          fs.rmSync(existingDir, { recursive: true, force: true });
-        if (!hadClone) fs.rmSync(cloneDir, { recursive: true, force: true });
-      }
+      const targetRoot = path.join(home, ".config", "omp", "skills");
+      fs.mkdirSync(path.join(targetRoot, "existing"), { recursive: true });
+      expect(
+        textOf(
+          await fetch.handler({
+            url: "https://127.0.0.1:1/repo.git",
+            name: "existing",
+          }),
+        ),
+      ).toContain("Skill already exists");
+      // Clone fails fast against a closed local port.
+      expect(
+        textOf(await fetch.handler({ url: "https://127.0.0.1:1/repo.git" })),
+      ).toContain("Failed to fetch skill");
     });
   });
 
@@ -184,7 +175,10 @@ describe("skills coverage extras", () => {
     // A file where the "omp" directory should be makes mkdirSync fail.
     fs.writeFileSync(path.join(home, ".config", "omp"), "x");
     await withEnv({ HOME: home, USERPROFILE: home }, async () => {
-      const tools = createSkillsTools();
+      const tools = createSkillsTools({
+        readFile: (p) => fs.readFileSync(p, "utf8"),
+        homeDir: () => home,
+      });
       const fetch = tools.find((t) => t.name === "skills_fetch")!;
       const out = textOf(
         await fetch.handler({ url: "https://127.0.0.1:1/repo.git" }),
