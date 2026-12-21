@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { defaultConfig, mergeConfig, loadConfig, NAMESPACES } from "../src/core/config.js";
+import {
+  defaultConfig,
+  mergeConfig,
+  loadConfig,
+  NAMESPACES,
+} from "../src/core/config.js";
 
 describe("config coverage", () => {
   test("defaultConfig returns config object", () => {
@@ -26,7 +31,10 @@ describe("config coverage", () => {
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { validate, defaultConfig as defaultConfigForTest } from "../src/core/config.js";
+import {
+  validate,
+  defaultConfig as defaultConfigForTest,
+} from "../src/core/config.js";
 
 function writeConfigFile(obj: unknown): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arive-cfg-"));
@@ -61,7 +69,12 @@ describe("config coverage extras", () => {
   test("mergeConfig merges server, web, rag, and embeddings fields", () => {
     const cfg = mergeConfig({
       server: { name: "n", version: "v" },
-      web: { googleBrowser: true, keyless: false, timeoutMs: 5000, chain: ["keenable"] },
+      web: {
+        googleBrowser: true,
+        keyless: false,
+        timeoutMs: 5000,
+        chain: ["keenable"],
+      },
       rag: {
         dbPath: "x.db",
         chunkChars: 500,
@@ -100,37 +113,63 @@ describe("config coverage extras", () => {
     expect(() =>
       mergeConfig({
         hooks: {
-          guards: [{ id: "g", scope: "args", action: "block", condition: 5, guidance: "g" }],
+          guards: [
+            {
+              id: "g",
+              scope: "args",
+              action: "block",
+              condition: 5,
+              guidance: "g",
+            },
+          ],
         },
       }),
     ).toThrow(/non-empty string/);
-    expect(() =>
-      mergeConfig({ hooks: { guards: {} } }),
-    ).toThrow(/expected an array/);
-    expect(() => mergeConfig({ hooks: { docs: {} } })).toThrow(/expected an array/);
+    expect(() => mergeConfig({ hooks: { guards: {} } })).toThrow(
+      /expected an array/,
+    );
+    expect(() => mergeConfig({ hooks: { docs: {} } })).toThrow(
+      /expected an array/,
+    );
   });
 
   test("mergeConfig validates astCondition fields", () => {
     const guard = (astCondition: unknown) => ({
       hooks: {
-        guards: [{ id: "g", scope: "args", action: "block", guidance: "x", astCondition }],
+        guards: [
+          {
+            id: "g",
+            scope: "args",
+            action: "block",
+            guidance: "x",
+            astCondition,
+          },
+        ],
       },
     });
-    expect(() => mergeConfig(guard("nope"))).toThrow(/astCondition must be an object/);
-    expect(() => mergeConfig(guard({}))).toThrow(/astCondition.pattern/);
-    expect(() => mergeConfig(guard({ pattern: "x" }))).toThrow(/astCondition.lang/);
-    expect(() => mergeConfig(guard({ pattern: "x", lang: "ts", selector: "" }))).toThrow(
-      /astCondition.selector/,
+    expect(() => mergeConfig(guard("nope"))).toThrow(
+      /astCondition must be an object/,
     );
+    expect(() => mergeConfig(guard({}))).toThrow(/astCondition.pattern/);
+    expect(() => mergeConfig(guard({ pattern: "x" }))).toThrow(
+      /astCondition.lang/,
+    );
+    expect(() =>
+      mergeConfig(guard({ pattern: "x", lang: "ts", selector: "" })),
+    ).toThrow(/astCondition.selector/);
     expect(() =>
       mergeConfig(guard({ pattern: "x", lang: "ts", strictness: "bogus" })),
     ).toThrow(/astCondition.strictness/);
-    const ok = mergeConfig(guard({ pattern: "x", lang: "ts", strictness: "ast", selector: "foo" }));
+    const ok = mergeConfig(
+      guard({ pattern: "x", lang: "ts", strictness: "ast", selector: "foo" }),
+    );
     expect(ok.hooks.guards[0].astCondition?.strictness).toBe("ast");
   });
 
   test("mergeConfig rejects bad doc hooks", () => {
-    expect(() => mergeConfig({ hooks: { docs: ["nope"] } })).toThrow(/expected an object/);
+    expect(() => mergeConfig({ hooks: { docs: ["nope"] } })).toThrow(
+      /expected an object/,
+    );
     expect(() =>
       mergeConfig({ hooks: { docs: [{ id: "-bad", tool: ".", text: "x" }] } }),
     ).toThrow(/docs\[0\]: id/);
@@ -143,9 +182,9 @@ describe("config coverage extras", () => {
   });
 
   test("mergeConfig merges downstream entries and rejects in-process namespaces", () => {
-    expect(() =>
-      mergeConfig({ downstreams: [{ namespace: "sh" }] }),
-    ).toThrow(/served in-process/);
+    expect(() => mergeConfig({ downstreams: [{ namespace: "sh" }] })).toThrow(
+      /served in-process/,
+    );
     const cfg = mergeConfig({
       downstreams: [
         {
@@ -187,8 +226,12 @@ describe("config coverage extras", () => {
         expect(cfg.search.maxResults).toBe(77);
         expect(cfg.web.keyless).toBe(false);
         expect(cfg.web.timeoutMs).toBe(4321);
-        expect(cfg.downstreams.find((d) => d.namespace === "think")?.enabled).toBe(true);
-        expect(cfg.downstreams.find((d) => d.namespace === "lh")?.enabled).toBe(false);
+        expect(
+          cfg.downstreams.find((d) => d.namespace === "think")?.enabled,
+        ).toBe(true);
+        expect(cfg.downstreams.find((d) => d.namespace === "lh")?.enabled).toBe(
+          false,
+        );
       },
     );
   });
@@ -214,35 +257,36 @@ describe("config coverage extras", () => {
   });
 
   test("validate rejects invalid values", () => {
-    const cases: Array<(cfg: ReturnType<typeof defaultConfigForTest>) => void> = [
-      (c) => {
-        c.compression.thresholdTokens = 0;
-      },
-      (c) => {
-        c.web.timeoutMs = 0;
-      },
-      (c) => {
-        c.rag.chunkChars = 10;
-      },
-      (c) => {
-        c.rag.maxFileBytes = 0;
-      },
-      (c) => {
-        c.rag.maxFiles = 0;
-      },
-      (c) => {
-        c.rag.defaultTopK = 0;
-      },
-      (c) => {
-        c.rag.maxVectorScan = 0;
-      },
-      (c) => {
-        c.rag.embeddings.batchSize = 0;
-      },
-      (c) => {
-        c.rag.embeddings.timeoutMs = 0;
-      },
-    ];
+    const cases: Array<(cfg: ReturnType<typeof defaultConfigForTest>) => void> =
+      [
+        (c) => {
+          c.compression.thresholdTokens = 0;
+        },
+        (c) => {
+          c.web.timeoutMs = 0;
+        },
+        (c) => {
+          c.rag.chunkChars = 10;
+        },
+        (c) => {
+          c.rag.maxFileBytes = 0;
+        },
+        (c) => {
+          c.rag.maxFiles = 0;
+        },
+        (c) => {
+          c.rag.defaultTopK = 0;
+        },
+        (c) => {
+          c.rag.maxVectorScan = 0;
+        },
+        (c) => {
+          c.rag.embeddings.batchSize = 0;
+        },
+        (c) => {
+          c.rag.embeddings.timeoutMs = 0;
+        },
+      ];
     for (const mutate of cases) {
       const cfg = defaultConfigForTest();
       mutate(cfg);

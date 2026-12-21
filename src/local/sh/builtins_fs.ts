@@ -17,6 +17,27 @@ import {
 } from "./builtins.js";
 import { foldCompact } from "./output.js";
 
+export function formatLsSize(bytes: number): string {
+  if (bytes >= 1024 ** 4) return `${(bytes / 1024 ** 4).toFixed(1)}T`;
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)}G`;
+  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)}M`;
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)}K`;
+  return String(bytes);
+}
+
+function linesOf(text: string): string[] {
+  return text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+}
+
+export function decodeEscapes(s: string): string {
+  return s.replace(/\\([ntr\\])/g, (_m, c: string) => {
+    if (c === "n") return "\n";
+    if (c === "t") return "\t";
+    if (c === "r") return "\r";
+    return "\\";
+  });
+}
+
 const SKIP_DIRS = new Set([
   ".git",
   "node_modules",
@@ -74,7 +95,8 @@ export function runSearchBuiltin(
   isRg: boolean,
   args: string[],
   ctx: BuiltinCtx,
-  readFile: (abs: string) => Buffer = (abs) => workspaceCache.readFileVerified(abs),
+  readFile: (abs: string) => Buffer = (abs) =>
+    workspaceCache.readFileVerified(abs),
 ): BuiltinResult {
   let fixed = false;
   let ignoreCase = false;
@@ -324,19 +346,107 @@ export function runFd(args: string[], ctx: BuiltinCtx): BuiltinResult {
 }
 
 export function runLs(args: string[], ctx: BuiltinCtx): BuiltinResult {
-  let showAll = false;
+  let showHidden = false;
   let longFmt = false;
+  let human = false;
+  let reverse = false;
+  let recursive = false;
+  let sortTime = false;
+  let sortSize = false;
+  let dirsAsFiles = false;
   const targets: string[] = [];
+  let flagsDone = false;
   for (const a of args) {
-    if (a.startsWith("-")) {
-      if (a.includes("a")) showAll = true;
-      if (a.includes("l")) longFmt = true;
-    } else {
-      targets.push(a);
+    if (!flagsDone && a === "--") {
+      flagsDone = true;
+      continue;
     }
+    if (!flagsDone && a.startsWith("-") && a.length > 1) {
+      if (a.startsWith("--")) {
+        if (a === "--all" || a === "--almost-all") showHidden = true;
+        else if (a === "--human-readable") human = true;
+        else if (a === "--recursive") recursive = true;
+        else if (a === "--reverse") reverse = true;
+        continue;
+      }
+      for (const ch of a.slice(1)) {
+        if (ch === "a" || ch === "A") showHidden = true;
+        else if (ch === "l") longFmt = true;
+        else if (ch === "h") human = true;
+        else if (ch === "r") reverse = true;
+        else if (ch === "R") recursive = true;
+        else if (ch === "t") sortTime = true;
+        else if (ch === "S") sortSize = true;
+        else if (ch === "d") dirsAsFiles = true;
+        else if (ch === "1" || ch === "F" || ch === "p") {
+          // accepted formatting flags
+        } else {
+          return {
+            stdout: "",
+            stderr: `ls: invalid option -- '${ch}'`,
+            exitCode: 2,
+          };
+        }
+      }
+      continue;
+    }
+    targets.push(a);
   }
+
+  interface LsEntry {
+    name: string;
+    isDir: boolean;
+    size: number;
+    mtimeMs: number;
+  }
+
+  const renderDir = (
+    abs: string,
+    display: string,
+    showHeader: boolean,
+  ): string[] => {
+    const entries: LsEntry[] = [];
+    for (const e of fs.readdirSync(abs, { withFileTypes: true })) {
+      if (!showHidden && e.name.startsWith(".")) continue;
+      const st = fs.lstatSync(path.join(abs, e.name));
+      entries.push({
+        name: e.name,
+        isDir: st.isDirectory(),
+        size: st.isDirectory() ? 0 : st.size,
+        mtimeMs: st.mtimeMs,
+      });
+    }
+    entries.sort((a, b) => {
+      let diff = 0;
+      if (sortTime) diff = b.mtimeMs - a.mtimeMs;
+      else if (sortSize) diff = b.size - a.size;
+      return diff !== 0 ? diff : a.name.localeCompare(b.name);
+    });
+    if (reverse) entries.reverse();
+    const lines: string[] = [];
+    if (showHeader) lines.push(`${display}:`);
+    for (const e of entries) {
+      const label = `${e.name}${e.isDir ? "/" : ""}`;
+      if (longFmt) {
+        const size = human ? formatLsSize(e.size) : String(e.size).padStart(8);
+        lines.push(`${e.isDir ? "d" : "-"} ${size} ${label}`);
+      } else {
+        lines.push(label);
+      }
+    }
+    if (recursive) {
+      for (const e of entries) {
+        if (!e.isDir) continue;
+        const childAbs = path.join(abs, e.name);
+        const childDisp = `${display.replace(/\/$/, "")}/${e.name}`;
+        lines.push("", ...renderDir(childAbs, childDisp, true));
+      }
+    }
+    return lines;
+  };
+
   const dirs = targets.length ? targets : ["."];
-  const out: string[] = [];
+  const outLines: string[] = [];
   for (const d of dirs) {
     let abs: string;
     try {
@@ -351,29 +461,24 @@ export function runLs(args: string[], ctx: BuiltinCtx): BuiltinResult {
         exitCode: 2,
       };
     const st = fs.statSync(abs);
-    if (!st.isDirectory()) {
-      out.push(longFmt ? `${st.size}\t${d}` : d);
+    if (!st.isDirectory() || dirsAsFiles) {
+      if (!longFmt) {
+        outLines.push(d);
+      } else {
+        const size = human
+          ? formatLsSize(st.size)
+          : String(st.size).padStart(8);
+        outLines.push(`${st.isDirectory() ? "d" : "-"} ${size} ${d}`);
+      }
       continue;
     }
-    const entries = fs
-      .readdirSync(abs, { withFileTypes: true })
-      .sort((a, b) => a.name.localeCompare(b.name));
-    for (const e of entries) {
-      if (!showAll && e.name.startsWith(".")) continue;
-      if (longFmt) {
-        const size = e.isDirectory()
-          ? 0
-          : fs.statSync(path.join(abs, e.name)).size;
-        out.push(
-          `${e.isDirectory() ? "d" : "-"} ${String(size).padStart(8)} ${e.name}${e.isDirectory() ? "/" : ""}`,
-        );
-      } else {
-        out.push(`${e.name}${e.isDirectory() ? "/" : ""}`);
-      }
-    }
+    if (outLines.length > 0) outLines.push("");
+    const display = d.replace(/\\/g, "/");
+    outLines.push(...renderDir(abs, display, dirs.length > 1));
   }
+  const joined = outLines.join("\n");
   return {
-    stdout: out.length ? `${out.join("\n")}\n` : "",
+    stdout: joined ? `${joined}\n` : "",
     stderr: "",
     exitCode: 0,
   };
@@ -387,13 +492,62 @@ export function dispatchStandardBuiltin(
   const name = cmd.toLowerCase();
   switch (name) {
     case "echo": {
-      const noNewline = args[0] === "-n";
-      const body = (noNewline ? args.slice(1) : args).join(" ");
+      let newline = true;
+      let escapes = false;
+      let idx = 0;
+      while (idx < args.length && /^-[ne]+$/.test(args[idx]!)) {
+        const flags = args[idx]!;
+        if (flags.includes("n")) newline = false;
+        if (flags.includes("e")) escapes = true;
+        idx += 1;
+      }
+      let body = args.slice(idx).join(" ");
+      if (escapes) body = decodeEscapes(body);
       return {
-        stdout: noNewline ? body : `${body}\n`,
+        stdout: newline ? `${body}\n` : body,
         stderr: "",
         exitCode: 0,
       };
+    }
+    case "printf": {
+      if (args.length === 0)
+        return { stdout: "", stderr: "printf: missing format", exitCode: 2 };
+      const format = decodeEscapes(args[0]!);
+      const values = args.slice(1);
+      let out = "";
+      let vIdx = 0;
+      do {
+        const start = vIdx;
+        let i = 0;
+        while (i < format.length) {
+          const ch = format[i]!;
+          if (ch !== "%") {
+            out += ch;
+            i += 1;
+            continue;
+          }
+          const spec = format[i + 1];
+          if (spec === "%") {
+            out += "%";
+            i += 2;
+            continue;
+          }
+          if (spec === undefined) {
+            out += "%";
+            i += 1;
+            continue;
+          }
+          const raw = values[vIdx++] ?? "";
+          if (spec === "s") out += raw;
+          else if (spec === "d" || spec === "i")
+            out += String(Math.trunc(Number(raw)) || 0);
+          else if (spec === "f") out += (Number(raw) || 0).toFixed(6);
+          else out += `%${spec}`;
+          i += 2;
+        }
+        if (vIdx === start) break;
+      } while (vIdx < values.length);
+      return { stdout: out, stderr: "", exitCode: 0 };
     }
     case "pwd":
       return { stdout: `${ctx.cwd}\n`, stderr: "", exitCode: 0 };
@@ -460,38 +614,213 @@ export function dispatchStandardBuiltin(
       }
     }
     case "cat": {
-      const files = args.filter((a) => !a.startsWith("-") || a === "-");
-      const input = readInputLines(files, ctx, "cat");
-      if (!input.ok) return input.res;
-      return {
-        stdout: input.lines.length ? `${input.lines.join("\n")}\n` : "",
-        stderr: "",
-        exitCode: 0,
-      };
+      let numberAll = false;
+      let numberNonBlank = false;
+      let squeeze = false;
+      const files: string[] = [];
+      for (const a of args) {
+        if (a === "--") continue;
+        if (a.startsWith("-") && a.length > 1 && a !== "-") {
+          if (a.startsWith("--")) {
+            if (a === "--number") numberAll = true;
+            else if (a === "--number-nonblank") numberNonBlank = true;
+            else if (a === "--squeeze-blank") squeeze = true;
+            else
+              return {
+                stdout: "",
+                stderr: `cat: invalid option -- '${a}'`,
+                exitCode: 1,
+              };
+            continue;
+          }
+          for (const ch of a.slice(1)) {
+            if (ch === "n") numberAll = true;
+            else if (ch === "b") numberNonBlank = true;
+            else if (ch === "s") squeeze = true;
+            else
+              return {
+                stdout: "",
+                stderr: `cat: invalid option -- '${ch}'`,
+                exitCode: 1,
+              };
+          }
+          continue;
+        }
+        files.push(a);
+      }
+      const pieces: string[] = [];
+      if (files.length === 0) pieces.push(ctx.stdin);
+      else {
+        for (const f of files) {
+          if (f === "-") {
+            pieces.push(ctx.stdin);
+            continue;
+          }
+          try {
+            const abs = resolvePathScoped(ctx.cwd, f, ctx.root, "read");
+            pieces.push(workspaceCache.readTextVerified(abs));
+          } catch (err) {
+            return {
+              stdout: "",
+              stderr: `cat: ${f}: ${(err as Error).message}`,
+              exitCode: 1,
+            };
+          }
+        }
+      }
+      const raw = pieces.join("");
+      if (!numberAll && !numberNonBlank && !squeeze)
+        return { stdout: raw, stderr: "", exitCode: 0 };
+      let n = 0;
+      let prevBlank = false;
+      const transformed: string[] = [];
+      for (const line of linesOf(raw)) {
+        const blank = /^\r?\n$/.test(line);
+        if (squeeze && blank && prevBlank) continue;
+        prevBlank = blank;
+        if (numberNonBlank) {
+          if (blank) transformed.push(line);
+          else {
+            n += 1;
+            transformed.push(`${String(n).padStart(6)}\t${line}`);
+          }
+        } else if (numberAll) {
+          n += 1;
+          transformed.push(`${String(n).padStart(6)}\t${line}`);
+        } else transformed.push(line);
+      }
+      return { stdout: transformed.join(""), stderr: "", exitCode: 0 };
     }
     case "head":
     case "tail": {
+      const isHead = name === "head";
       let count = 10;
+      let sign: "" | "+" | "-" = "";
+      let byteMode = false;
+      let quiet = false;
+      let verbose = false;
       const files: string[] = [];
+      const setLineSpec = (raw: string | undefined): BuiltinResult | null => {
+        const m = /^([+-]?)(\d+)$/.exec(raw ?? "");
+        if (!m) {
+          return {
+            stdout: "",
+            stderr: `${name}: invalid number of lines: '${raw ?? ""}'`,
+            exitCode: 1,
+          };
+        }
+        sign = (m[1] ?? "") as "" | "+" | "-";
+        count = Number(m[2]);
+        return null;
+      };
+      const setByteSpec = (raw: string | undefined): BuiltinResult | null => {
+        const m = /^(\d+)$/.exec(raw ?? "");
+        if (!m) {
+          return {
+            stdout: "",
+            stderr: `${name}: invalid number of bytes: '${raw ?? ""}'`,
+            exitCode: 1,
+          };
+        }
+        count = Number(m[1]);
+        return null;
+      };
       for (let i = 0; i < args.length; i++) {
         const a = args[i]!;
-        if (a === "-n" || a === "--lines")
-          count = Math.max(0, Number(args[++i] ?? 10));
-        else if (/^-\d+$/.test(a)) count = Math.max(0, Number(a.slice(1)));
-        else if (/^-n\d+$/.test(a)) count = Math.max(0, Number(a.slice(2)));
-        else files.push(a);
+        if (a === "--") {
+          files.push(...args.slice(i + 1));
+          break;
+        }
+        if (a === "-q" || a === "--quiet" || a === "--silent") quiet = true;
+        else if (a === "-v" || a === "--verbose") verbose = true;
+        else if (a === "-n" || a === "--lines") {
+          const err = setLineSpec(args[++i]);
+          if (err) return err;
+        } else if (a.startsWith("-n") && a.length > 2) {
+          const err = setLineSpec(a.slice(2));
+          if (err) return err;
+        } else if (a.startsWith("--lines=")) {
+          const err = setLineSpec(a.slice(8));
+          if (err) return err;
+        } else if (/^-\d+$/.test(a)) {
+          const err = setLineSpec(a.slice(1));
+          if (err) return err;
+        } else if (a === "-c" || a === "--bytes") {
+          byteMode = true;
+          const err = setByteSpec(args[++i]);
+          if (err) return err;
+        } else if (a.startsWith("-c") && a.length > 2) {
+          byteMode = true;
+          const err = setByteSpec(a.slice(2));
+          if (err) return err;
+        } else if (a.startsWith("--bytes=")) {
+          byteMode = true;
+          const err = setByteSpec(a.slice(8));
+          if (err) return err;
+        } else if (a.startsWith("-") && a !== "-") {
+          return {
+            stdout: "",
+            stderr: `${name}: invalid option -- '${a.slice(1, 2)}'`,
+            exitCode: 1,
+          };
+        } else files.push(a);
       }
-      const input = readInputLines(files, ctx, name);
-      if (!input.ok) return input.res;
-      const picked =
-        name === "head"
-          ? input.lines.slice(0, count)
-          : input.lines.slice(-count);
-      return {
-        stdout: picked.length ? `${picked.join("\n")}\n` : "",
-        stderr: "",
-        exitCode: 0,
-      };
+      const items: Array<{ label: string; text: string }> = [];
+      if (files.length === 0) items.push({ label: "-", text: ctx.stdin });
+      else {
+        for (const f of files) {
+          if (f === "-") {
+            items.push({ label: "-", text: ctx.stdin });
+            continue;
+          }
+          try {
+            const abs = resolvePathScoped(ctx.cwd, f, ctx.root, "read");
+            items.push({
+              label: f,
+              text: workspaceCache.readTextVerified(abs),
+            });
+          } catch (err) {
+            return {
+              stdout: "",
+              stderr: `${name}: ${f}: ${(err as Error).message}`,
+              exitCode: 1,
+            };
+          }
+        }
+      }
+      const showHeaders = !quiet && (verbose || items.length > 1);
+      const out: string[] = [];
+      items.forEach((item, idx) => {
+        if (showHeaders) {
+          if (idx > 0) out.push("\n");
+          out.push(`==> ${item.label} <==\n`);
+        }
+        if (byteMode) {
+          const buf = Buffer.from(item.text, "utf8");
+          const part = isHead
+            ? buf.subarray(0, count)
+            : buf.subarray(Math.max(0, buf.length - count));
+          out.push(part.toString("utf8"));
+          return;
+        }
+        const lines = linesOf(item.text);
+        let picked: string[];
+        if (isHead) {
+          picked =
+            sign === "-"
+              ? lines.slice(0, Math.max(0, lines.length - count))
+              : lines.slice(0, count);
+        } else {
+          picked =
+            sign === "+"
+              ? lines.slice(Math.max(0, count - 1))
+              : count === 0
+                ? []
+                : lines.slice(-count);
+        }
+        out.push(picked.join(""));
+      });
+      return { stdout: out.join(""), stderr: "", exitCode: 0 };
     }
     case "wc": {
       let onlyL = false;
@@ -505,33 +834,45 @@ export function dispatchStandardBuiltin(
           if (a.includes("c")) onlyC = true;
         } else files.push(a);
       }
+      const anyFlag = onlyL || onlyW || onlyC;
       const targets = files.length ? files : ["-"];
       const rows: string[] = [];
       let totalL = 0;
       let totalW = 0;
       let totalC = 0;
       for (const f of targets) {
-        const single = readInputLines([f], ctx, "wc");
-        if (!single.ok) return single.res;
-        const text = single.lines.length ? `${single.lines.join("\n")}\n` : "";
-        const l = single.lines.length;
-        const w = text.trim() ? text.trim().split(/\s+/).length : 0;
+        let text: string;
+        if (f === "-") text = ctx.stdin;
+        else {
+          try {
+            const abs = resolvePathScoped(ctx.cwd, f, ctx.root, "read");
+            text = workspaceCache.readTextVerified(abs);
+          } catch (err) {
+            return {
+              stdout: "",
+              stderr: `wc: ${f}: ${(err as Error).message}`,
+              exitCode: 1,
+            };
+          }
+        }
+        const l = (text.match(/\n/g) ?? []).length;
+        const w = text.split(/\s+/).filter((x) => x.length > 0).length;
         const c = Buffer.byteLength(text, "utf8");
         totalL += l;
         totalW += w;
         totalC += c;
         const nums = [
-          ...(onlyL || (!onlyL && !onlyW && !onlyC) ? [String(l)] : []),
-          ...(onlyW || (!onlyL && !onlyW && !onlyC) ? [String(w)] : []),
-          ...(onlyC || (!onlyL && !onlyW && !onlyC) ? [String(c)] : []),
+          ...(!anyFlag || onlyL ? [String(l)] : []),
+          ...(!anyFlag || onlyW ? [String(w)] : []),
+          ...(!anyFlag || onlyC ? [String(c)] : []),
         ];
         rows.push(f === "-" ? nums.join(" ") : `${nums.join(" ")} ${f}`);
       }
       if (targets.length > 1) {
         const nums = [
-          ...(onlyL || (!onlyL && !onlyW && !onlyC) ? [String(totalL)] : []),
-          ...(onlyW || (!onlyL && !onlyW && !onlyC) ? [String(totalW)] : []),
-          ...(onlyC || (!onlyL && !onlyW && !onlyC) ? [String(totalC)] : []),
+          ...(!anyFlag || onlyL ? [String(totalL)] : []),
+          ...(!anyFlag || onlyW ? [String(totalW)] : []),
+          ...(!anyFlag || onlyC ? [String(totalC)] : []),
         ];
         rows.push(`${nums.join(" ")} total`);
       }

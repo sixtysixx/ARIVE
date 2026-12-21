@@ -69,7 +69,11 @@ describe("namespace catalogue", () => {
   test("instructions name every namespace and the retrieval path", () => {
     const index = new SuggestionIndex();
     index.add([
-      { role: "context_retrieve", tool: "context_retrieve", useWhen: "retrieve compressed context" },
+      {
+        role: "context_retrieve",
+        tool: "context_retrieve",
+        useWhen: "retrieve compressed context",
+      },
       { role: "arive_status", tool: "arive_status", useWhen: "gateway health" },
     ]);
     const runtime = {
@@ -111,12 +115,7 @@ describe("namespace catalogue", () => {
       resolveDynamic: () => undefined,
       isAvailable: () => true,
     };
-    const instructions = buildInstructions(
-      config.hooks,
-      [],
-      index,
-      runtime,
-    );
+    const instructions = buildInstructions(config.hooks, [], index, runtime);
     expect(instructions).toContain("no-rm (args)");
     expect(instructions).toContain("arive_guard");
 

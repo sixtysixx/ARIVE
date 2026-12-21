@@ -300,15 +300,27 @@ export async function compilerDiagnosticsForRoot(
       maxBuffer: 32 * 1024 * 1024,
     });
     if (res.error) return null;
-    output = `${res.stdout ?? ""}\n${res.stderr ?? ""}`;
+    // tsc colors its pretty output even when piped under some runtimes (Bun
+    // forces color); strip ANSI escapes before matching diagnostic lines.
+    output = `${res.stdout ?? ""}\n${res.stderr ?? ""}`.replace(
+      /\u001b\[[0-9;]*m/g,
+      "",
+    );
   } catch {
     return null;
   }
   const byFile = new Map<string, LspDiagnostic[]>();
   for (const line of output.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    // TypeScript 6 emits pretty diagnostics by default (`file.ts:12:5 - error TS2322: msg`);
+    // the classic `file.ts(12,5): error TS2322: msg` shape still appears with
+    // `--pretty false` or older compilers. Accept both.
     const m =
+      /^(?<file>.+?):(?<line>\d+):(?<col>\d+) - error TS\d+: (?<msg>.*)$/.exec(
+        trimmed,
+      ) ??
       /^(?<file>[^()]+)\((?<line>\d+),(?<col>\d+)\): error TS\d+: (?<msg>.*)$/.exec(
-        line.trim(),
+        trimmed,
       );
     if (!m || !m.groups) continue;
     const file = path.resolve(root, m.groups.file.trim());
@@ -708,7 +720,8 @@ export function createLspTools(deps: LspToolDeps = {}): LocalTool[] {
         required: ["path"],
       },
       suggest: {
-        useWhen: "orient in a file or directory by listing symbols/lines without reading bodies (prefer over reading whole files or grepping)",
+        useWhen:
+          "orient in a file or directory by listing symbols/lines without reading bodies (prefer over reading whole files or grepping)",
       },
       handler: async (args) => {
         try {
@@ -778,7 +791,8 @@ export function createLspTools(deps: LspToolDeps = {}): LocalTool[] {
         required: ["name_path"],
       },
       suggest: {
-        useWhen: "fetch a known symbol signature or body directly without reading the containing file (prefer over grep)",
+        useWhen:
+          "fetch a known symbol signature or body directly without reading the containing file (prefer over grep)",
       },
       handler: async (args) => {
         try {
@@ -841,7 +855,8 @@ export function createLspTools(deps: LspToolDeps = {}): LocalTool[] {
         required: ["name_path"],
       },
       suggest: {
-        useWhen: "find all callers/usages of a symbol across the project before changing or deleting it (prefer over grep)",
+        useWhen:
+          "find all callers/usages of a symbol across the project before changing or deleting it (prefer over grep)",
       },
       handler: async (args) => {
         try {
@@ -928,7 +943,8 @@ export function createLspTools(deps: LspToolDeps = {}): LocalTool[] {
         properties: { path: { type: "string" } },
       },
       suggest: {
-        useWhen: "check compiler/LSP errors and type warnings for a file or project after edits",
+        useWhen:
+          "check compiler/LSP errors and type warnings for a file or project after edits",
         next: ["arive_capabilities"],
       },
       handler: async (args) => {
@@ -1065,7 +1081,8 @@ export function createLspTools(deps: LspToolDeps = {}): LocalTool[] {
         openWorldHint: false,
       },
       suggest: {
-        useWhen: "replace a function or method body wholesale by symbol name instead of line offsets",
+        useWhen:
+          "replace a function or method body wholesale by symbol name instead of line offsets",
       },
       inputSchema: {
         type: "object",
@@ -1185,7 +1202,8 @@ export function createLspTools(deps: LspToolDeps = {}): LocalTool[] {
         openWorldHint: false,
       },
       suggest: {
-        useWhen: "scope-aware atomic rename across the project without touching comments or strings",
+        useWhen:
+          "scope-aware atomic rename across the project without touching comments or strings",
       },
       inputSchema: {
         type: "object",

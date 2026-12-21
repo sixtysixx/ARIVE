@@ -2,10 +2,7 @@ import { describe, expect, test } from "bun:test";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import {
-  runBatch,
-  runShellCommand,
-} from "../src/local/sh/shell.js";
+import { runBatch, runShellCommand } from "../src/local/sh/shell.js";
 import type { FetchResult } from "../src/local/sh/web.js";
 
 function tempDir(prefix = "arive-shell-"): string {
@@ -19,7 +16,9 @@ function quotedExec(): string {
 describe("sh shell coverage: tokenizer and sequences", () => {
   test("handles quotes, escapes, comments, and env assignments", async () => {
     const dir = tempDir();
-    expect((await runShellCommand("echo hi # comment", dir)).stdout).toBe("hi\n");
+    expect((await runShellCommand("echo hi # comment", dir)).stdout).toBe(
+      "hi\n",
+    );
     expect((await runShellCommand("echo 'single quoted'", dir)).stdout).toBe(
       "single quoted\n",
     );
@@ -30,31 +29,42 @@ describe("sh shell coverage: tokenizer and sequences", () => {
     expect((await runShellCommand('echo "a\\\\b"', dir)).stdout).toBe("a\\b\n");
     expect((await runShellCommand('echo "a\\$b"', dir)).stdout).toBe("a\n");
     expect((await runShellCommand("echo \\hello", dir)).stdout).toBe("hello\n");
-    expect(
-      (await runShellCommand('echo "C:\\dir"\\file', dir)).stdout,
-    ).toBe("C:\\dir\\file\n");
+    expect((await runShellCommand('echo "C:\\dir"\\file', dir)).stdout).toBe(
+      "C:\\dir\\file\n",
+    );
     expect((await runShellCommand("echo C:\\Users\\foo", dir)).stdout).toBe(
       "C:\\Users\\foo\n",
     );
-    expect((await runShellCommand("FOO=bar; echo ok", dir)).stdout).toBe("ok\n");
-    expect((await runShellCommand("export X=1; env", dir)).stdout).toContain("X=1");
+    expect((await runShellCommand("FOO=bar; echo ok", dir)).stdout).toBe(
+      "ok\n",
+    );
+    expect((await runShellCommand("export X=1; env", dir)).stdout).toContain(
+      "X=1",
+    );
   });
 
   test("handles operators and conditionals", async () => {
     const dir = tempDir();
-    expect((await runShellCommand("echo a && echo b", dir)).stdout).toBe("a\nb\n");
+    expect((await runShellCommand("echo a && echo b", dir)).stdout).toBe(
+      "a\nb\n",
+    );
     expect((await runShellCommand("false || echo b", dir)).stdout).toBe("b\n");
-    expect((await runShellCommand("echo a; echo b", dir)).stdout).toBe("a\nb\n");
-    expect((await runShellCommand("false && echo no; echo yes", dir)).stdout).toBe(
-      "yes\n",
+    expect((await runShellCommand("echo a; echo b", dir)).stdout).toBe(
+      "a\nb\n",
     );
-    expect((await runShellCommand("echo hi < missing.txt", dir)).stdout).toBe(
-      "hi missing.txt\n",
-    );
+    expect(
+      (await runShellCommand("false && echo no; echo yes", dir)).stdout,
+    ).toBe("yes\n");
+    const missingInput = await runShellCommand("echo hi < missing.txt", dir);
+    expect(missingInput.stdout).toBe("");
+    expect(missingInput.stderr).toContain("missing.txt");
+    expect(missingInput.exitCode).toBe(1);
     expect((await runShellCommand("echo hello | tr a-z A-Z", dir)).stdout).toBe(
       "HELLO\n",
     );
-    expect((await runShellCommand("echo a b | xargs echo", dir)).stdout).toBe("a b\n");
+    expect((await runShellCommand("echo a b | xargs echo", dir)).stdout).toBe(
+      "a b\n",
+    );
     const missingTarget = await runShellCommand("echo >", dir).then(
       () => "resolved",
       (err: Error) => err.message,
@@ -84,8 +94,12 @@ describe("sh shell coverage: tokenizer and sequences", () => {
     expect(combined.stdout).toContain("missing.txt");
 
     expect((await runShellCommand("echo hi > /dev/null", dir)).stdout).toBe("");
-    expect((await runShellCommand("cat missing.txt 2> /dev/null", dir)).stderr).toBe("");
-    expect((await runShellCommand("echo hi &> /dev/null", dir)).stdout).toBe("");
+    expect(
+      (await runShellCommand("cat missing.txt 2> /dev/null", dir)).stderr,
+    ).toBe("");
+    expect((await runShellCommand("echo hi &> /dev/null", dir)).stdout).toBe(
+      "",
+    );
 
     const escape = await runShellCommand(
       `echo hi > ${path.join(dir, "..", "escape.txt")}`,
@@ -104,7 +118,10 @@ describe("sh shell coverage: tokenizer and sequences", () => {
     fs.mkdirSync(path.join(dir, "sub"));
     const res = await runShellCommand("cd sub && pwd", dir);
     expect(res.stdout).toContain("sub");
-    const bad = await runShellCommand("echo hi", path.join(dir, "missing")).then(
+    const bad = await runShellCommand(
+      "echo hi",
+      path.join(dir, "missing"),
+    ).then(
       () => "resolved",
       (e: Error) => e.message,
     );
@@ -134,7 +151,9 @@ describe("sh shell coverage: fetch and external", () => {
 
   test("fetch success with outFile invalidates cache", async () => {
     const dir = tempDir();
-    const fakeFetch = async (opts: { outFile?: string }): Promise<FetchResult> => ({
+    const fakeFetch = async (opts: {
+      outFile?: string;
+    }): Promise<FetchResult> => ({
       stdout: `saved:${opts.outFile}`,
       stderr: "",
       exitCode: 0,
@@ -231,10 +250,10 @@ describe("sh shell coverage: runBatch", () => {
     const empty = await runBatch([], { defaultCwd: dir });
     expect(empty.allFailed).toBe(false);
 
-    const big = await runBatch(
-      [{ cmd: `echo ${"x".repeat(500)}` }],
-      { defaultCwd: dir, maxOutputBytes: 700 },
-    );
+    const big = await runBatch([{ cmd: `echo ${"x".repeat(500)}` }], {
+      defaultCwd: dir,
+      maxOutputBytes: 700,
+    });
     expect(big.text).toContain("output capped");
   });
 });

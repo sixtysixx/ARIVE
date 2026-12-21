@@ -166,11 +166,11 @@ export function createSkillsTools(io: SkillsIo = defaultSkillsIo): LocalTool[] {
         required: ["url"],
       },
       suggest: {
-        useWhen: "fetch/install a skill from a git URL into the local skills directory",
+        useWhen:
+          "fetch/install a skill from a git URL into the local skills directory",
       },
       handler: async (args) => {
-        const url = String((args as { url?: unknown }).url ?? "")
-          .trim();
+        const url = String((args as { url?: unknown }).url ?? "").trim();
         const u = url.trim();
         const name = String((args as { name?: unknown }).name ?? "").trim();
         if (!u) return errorResult("url is required");

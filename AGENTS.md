@@ -8,33 +8,33 @@ ARIVE is an MCP gateway that routes AI-client tool calls through semantic LSP, R
 
 1. **Gateway** (`src/index.ts`): creates the `ToolRegistry`, builds the MCP `Server`, registers local tools and downstream namespaces, and serves `prompts/list`/`prompts/get`.
 2. **Tool dispatch**: `arive_capabilities` → `index.forJob(job, runtime)`; every local tool attaches suggestions via `withSuggestions(result, suggestions)` writing `_meta.arive.suggest`.
-3. **Suggest index** (`src/core/suggest.ts` + `src/core/suggestions.ts`): local specs keyed by tool name plus `DOWNSTREAM_SUGGESTIONS` (think.step, dap.*, mem.remember, lh.*). `resolveRole(role)` replaces old `deps.find` candidate arrays.
+3. **Suggest index** (`src/core/suggest.ts` + `src/core/suggestions.ts`): local specs keyed by tool name plus `DOWNSTREAM_SUGGESTIONS` (think.step, dap._, mem.remember, lh._). `resolveRole(role)` replaces old `deps.find` candidate arrays.
 4. **Hook pipeline** (`src/core/client-policy.ts`, `src/core/hook-host.ts`, `src/cli/install.ts`): `evaluatePreToolUseHook` normalizes `{host, tool, args}`, runs `checkClientPolicy`, then `HookEngine.checkCall`. Ten native hook adapters; all others are fallback.
 5. **Slash commands** (`src/cli/commands.ts`): `renderCommandFile` generates Markdown/TOML command files for Claude Code, Codex, Gemini CLI, and OpenCode from the same `PROMPTS` definitions served over MCP.
 
 ## Key Directories
 
-| Directory | Purpose |
-|-----------|---------|
-| `src/core/` | Registry, catalog, results, suggest index, suggestions, client policy, hook host, hook engine |
-| `src/local/` | Per-namespace tool factories (lsp, rag, web, sh, memory, context, prompts, skills, capabilities) |
-| `src/cli/` | Install/uninstall, hook evaluation, command rendering |
-| `src/pipelines/` | `arive_reasoned_debug` pipeline using `resolve(role)` |
-| `tests/` | Unit, integration, e2e, coverage-gate tests |
-| `lean/` | Lean repository checks (`RepoChecks.lean`, Lake project) |
+| Directory        | Purpose                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------ |
+| `src/core/`      | Registry, catalog, results, suggest index, suggestions, client policy, hook host, hook engine    |
+| `src/local/`     | Per-namespace tool factories (lsp, rag, web, sh, memory, context, prompts, skills, capabilities) |
+| `src/cli/`       | Install/uninstall, hook evaluation, command rendering                                            |
+| `src/pipelines/` | `arive_reasoned_debug` pipeline using `resolve(role)`                                            |
+| `tests/`         | Unit, integration, e2e, coverage-gate tests                                                      |
+| `lean/`          | Lean repository checks (`RepoChecks.lean`, Lake project)                                         |
 
 ## Development Commands
 
-| Command | Purpose |
-|---------|---------|
-| `bun run start` | Start the ARIVE MCP gateway |
-| `bun run tsc` | TypeScript typecheck |
-| `bun test` | Run the full test suite |
-| `bun run test:coverage` | Run tests with coverage + coverage gate |
-| `bun run verify` | `tsc` + `bun test` + `test:coverage` |
-| `bun run check:lean` | Optional Lean repo checks + `bun run verify` (requires Lean/Lake on PATH) |
-| `bun run arive install --with-rules` | Install ARIVE into detected AI clients |
-| `bun run arive uninstall` | Remove ARIVE-managed files |
+| Command                              | Purpose                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------- |
+| `bun run start`                      | Start the ARIVE MCP gateway                                               |
+| `bun run tsc`                        | TypeScript typecheck                                                      |
+| `bun test`                           | Run the full test suite                                                   |
+| `bun run test:coverage`              | Run tests with coverage + coverage gate                                   |
+| `bun run verify`                     | `tsc` + `bun test` + `test:coverage`                                      |
+| `bun run check:lean`                 | Optional Lean repo checks + `bun run verify` (requires Lean/Lake on PATH) |
+| `bun run arive install --with-rules` | Install ARIVE into detected AI clients                                    |
+| `bun run arive uninstall`            | Remove ARIVE-managed files                                                |
 
 ## Code Conventions & Common Patterns
 
@@ -55,6 +55,7 @@ ARIVE is an MCP gateway that routes AI-client tool calls through semantic LSP, R
 ## Tool Routing Rules
 
 Prefer ARIVE semantic tools over raw grep/shell:
+
 - Symbols: `get_symbols_overview`, `find_symbol`, `find_referencing_symbols`, `get_diagnostics`, `rename_symbol`, `replace_symbol_body`
 - Concepts: `rag_index`, `rag_query`
 - Memory: `mem_recall`, `mem_remember`
@@ -63,23 +64,23 @@ Prefer ARIVE semantic tools over raw grep/shell:
 
 ## Important Files
 
-| File | Purpose |
-|------|---------|
-| `src/index.ts` | MCP server entry, registry construction, tool dispatch |
-| `src/core/registry.ts` | `ToolRegistry`, `SuggestionIndex`, `SuggestionRuntime`, `registerLocal` |
-| `src/core/suggest.ts` | `SuggestionSpec`, `Suggestion`, `SuggestionIndex`, `localSpecs` |
-| `src/core/suggestions.ts` | `DOWNSTREAM_SUGGESTIONS` (12 downstream roles) |
-| `src/core/results.ts` | `textResult`, `errorResult`, `withSuggestions`, `LocalTool` |
-| `src/core/client-policy.ts` | `checkClientPolicy`, `ARIVE_DISABLE_HOOK` escape hatch |
-| `src/core/hook-host.ts` | `HookHost` union (11 hosts), `CLIENT_HOOK_SUPPORT` |
-| `src/core/hooks.ts` | `HookEngine` (guard checks, doc annotation) |
-| `src/local/prompts.ts` | `PROMPTS` (6 prompt definitions) |
-| `src/cli/commands.ts` | `renderCommandFile`, `commandPath`, native command clients |
-| `src/cli/install.ts` | `runInstall`, `runUninstall`, `evaluatePreToolUseHook`, `detectHookTargets` |
-| `src/local/capabilities.ts` | `createCapabilityTool`, `AGENTS_MD_BOOTSTRAP`, `resolveAgentsMdStatus` |
-| `src/pipelines/index.ts` | `arive_reasoned_debug`, `resolve(role)` |
-| `src/local/verify/tools.ts` | `verify_status`, `verify_init`, `verify_statement`, `verify_lean` |
-| `lean/RepoChecks.lean` | Lean repo checks (files, version consistency, skill frontmatter, provenance, full verify) |
+| File                        | Purpose                                                                                   |
+| --------------------------- | ----------------------------------------------------------------------------------------- |
+| `src/index.ts`              | MCP server entry, registry construction, tool dispatch                                    |
+| `src/core/registry.ts`      | `ToolRegistry`, `SuggestionIndex`, `SuggestionRuntime`, `registerLocal`                   |
+| `src/core/suggest.ts`       | `SuggestionSpec`, `Suggestion`, `SuggestionIndex`, `localSpecs`                           |
+| `src/core/suggestions.ts`   | `DOWNSTREAM_SUGGESTIONS` (12 downstream roles)                                            |
+| `src/core/results.ts`       | `textResult`, `errorResult`, `withSuggestions`, `LocalTool`                               |
+| `src/core/client-policy.ts` | `checkClientPolicy`, `ARIVE_DISABLE_HOOK` escape hatch                                    |
+| `src/core/hook-host.ts`     | `HookHost` union (11 hosts), `CLIENT_HOOK_SUPPORT`                                        |
+| `src/core/hooks.ts`         | `HookEngine` (guard checks, doc annotation)                                               |
+| `src/local/prompts.ts`      | `PROMPTS` (6 prompt definitions)                                                          |
+| `src/cli/commands.ts`       | `renderCommandFile`, `commandPath`, native command clients                                |
+| `src/cli/install.ts`        | `runInstall`, `runUninstall`, `evaluatePreToolUseHook`, `detectHookTargets`               |
+| `src/local/capabilities.ts` | `createCapabilityTool`, `AGENTS_MD_BOOTSTRAP`, `resolveAgentsMdStatus`                    |
+| `src/pipelines/index.ts`    | `arive_reasoned_debug`, `resolve(role)`                                                   |
+| `src/local/verify/tools.ts` | `verify_status`, `verify_init`, `verify_statement`, `verify_lean`                         |
+| `lean/RepoChecks.lean`      | Lean repo checks (files, version consistency, skill frontmatter, provenance, full verify) |
 
 ## Runtime/Tooling Preferences
 

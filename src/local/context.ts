@@ -11,8 +11,10 @@ export function createContextTools(compressor: ContextCompressor): LocalTool[] {
   return [
     {
       name: "context_compress",
-      description: "[CONTEXT] Compress a payload to a reversible ctx: ref (lossless).",
-        canonicalDescription: "[CONTEXT] Compress an oversized payload to a reversible ctx: ref (lossless; recover via context_retrieve).",
+      description:
+        "[CONTEXT] Compress a payload to a reversible ctx: ref (lossless).",
+      canonicalDescription:
+        "[CONTEXT] Compress an oversized payload to a reversible ctx: ref (lossless; recover via context_retrieve).",
       inputSchema: {
         type: "object",
         properties: {
@@ -57,8 +59,10 @@ export function createContextTools(compressor: ContextCompressor): LocalTool[] {
     },
     {
       name: "context_retrieve",
-      description: "[CONTEXT] Resolve a ctx: ref back to the exact original payload.",
-        canonicalDescription: "[CONTEXT] Resolve a ctx: reference back to the exact original payload. Never compressed itself.",
+      description:
+        "[CONTEXT] Resolve a ctx: ref back to the exact original payload.",
+      canonicalDescription:
+        "[CONTEXT] Resolve a ctx: reference back to the exact original payload. Never compressed itself.",
       inputSchema: {
         type: "object",
         properties: {

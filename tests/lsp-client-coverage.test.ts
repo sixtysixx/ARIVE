@@ -53,12 +53,19 @@ function withEnv(
 
 describe("lsp client coverage extras", () => {
   test("handles junk frames, applyEdit requests, and initialize", async () => {
-    await withEnv({ FAKE_LSP_JUNK: "1", FAKE_LSP_APPLY_EDIT: "1" }, async () => {
-      const client = new LspClient(process.execPath, [fixture], process.cwd());
-      const result = await client.initialize("file:///tmp");
-      expect(result.capabilities).toBeDefined();
-      await client.shutdownAndExit();
-    });
+    await withEnv(
+      { FAKE_LSP_JUNK: "1", FAKE_LSP_APPLY_EDIT: "1" },
+      async () => {
+        const client = new LspClient(
+          process.execPath,
+          [fixture],
+          process.cwd(),
+        );
+        const result = await client.initialize("file:///tmp");
+        expect(result.capabilities).toBeDefined();
+        await client.shutdownAndExit();
+      },
+    );
   });
 
   test("rejects on LSP error responses", async () => {
@@ -96,12 +103,10 @@ describe("lsp client coverage extras", () => {
     await withEnv({}, async () => {
       const client = new LspClient(process.execPath, [fixture], process.cwd());
       await client.initialize("file:///tmp");
-      const message = await client
-        .request("never/answer", undefined, 30)
-        .then(
-          () => "resolved",
-          (error: Error) => error.message,
-        );
+      const message = await client.request("never/answer", undefined, 30).then(
+        () => "resolved",
+        (error: Error) => error.message,
+      );
       expect(message).toContain("timed out after 30ms");
       await client.shutdownAndExit();
     });

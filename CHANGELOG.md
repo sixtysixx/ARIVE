@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.5.1 - 2026-12-21
+
+### Fixed
+
+- **Client hook stdin stall.** `arive hook <host>` no longer waits forever when the client keeps stdin open. `readStdinText` now has a 2 second timeout for hook calls (`src/index.ts`): it stops reading, closes the stream, and returns the data read so far. The Hermes hook wrapper (`src/cli/upserts.ts`) has the same 2 second timeout.
+
+### Tests
+
+- Added open-stdin timeout tests to `tests/index-coverage.test.ts`.
+
 ## 3.5.0 — 2026-12-20
 
 ### Added
@@ -17,7 +27,7 @@
 
 - Added `tests/verify-coverage.test.ts` (100% coverage of the verify tools), plus `tests/catalog.test.ts`, `tests/config.test.ts`, `tests/config-coverage.test.ts`, and `tests/gateway.e2e.test.ts` coverage for the `verify_*` namespace and missing-binary paths.
 
-## 3.4.0
+## 3.4.0 — 2026-12-13
 
 ### Added
 

@@ -54,7 +54,8 @@ describe("prompt definitions", () => {
     for (const name of ["arive-suggest-pattern", "arive-guard"]) {
       const prompt = PROMPTS.find((p) => p.name === name)!;
       const argName = prompt.arguments![0]!.name;
-      const rendered = prompt.render({ [argName]: 'a "b"\nc' })[0]!.content.text;
+      const rendered = prompt.render({ [argName]: 'a "b"\nc' })[0]!.content
+        .text;
       expect(rendered).toContain('\\"b\\"');
     }
   });
@@ -123,16 +124,16 @@ describe("renderCommandFile", () => {
       ],
     };
     const md = renderCommandFile("claude-code", tricky)!;
-    expect(md.content).toContain(
-      'description: "Line one \\"A\\" \\\\ prompt"',
-    );
+    expect(md.content).toContain('description: "Line one \\"A\\" \\\\ prompt"');
     expect(md.content).not.toContain("Line one\n");
 
     const toml = renderCommandFile("gemini-cli", tricky)!;
     expect(toml.content).toContain(
       'description = "Line one \\"A\\" \\\\ prompt"',
     );
-    expect(toml.content).toContain('prompt = """body {{args}} \\"\\"\\" \\\\ end"""');
+    expect(toml.content).toContain(
+      'prompt = """body {{args}} \\"\\"\\" \\\\ end"""',
+    );
   });
 });
 
@@ -160,9 +161,9 @@ describe("commandPath and naming", () => {
     expect(commandPath("opencode", "arive-suggest-pattern", homes)).toBe(
       "/home/user/.config/opencode/command/arive-suggest-pattern.md",
     );
-    expect(commandPath("codex", "arive-guard", { ...homes, codexHome: undefined })).toBe(
-      "/prompts/arive-guard.md",
-    );
+    expect(
+      commandPath("codex", "arive-guard", { ...homes, codexHome: undefined }),
+    ).toBe("/prompts/arive-guard.md");
   });
 
   test("isManagedCommandFile detects markers", () => {

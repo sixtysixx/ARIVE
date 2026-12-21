@@ -2,7 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { ContextCompressor } from "../src/core/compressor.js";
 import type { CompressionConfig } from "../src/core/config.js";
 
-function makeConfig(overrides: Partial<CompressionConfig> = {}): CompressionConfig {
+function makeConfig(
+  overrides: Partial<CompressionConfig> = {},
+): CompressionConfig {
   return {
     enabled: true,
     thresholdTokens: 10,
@@ -122,7 +124,12 @@ function tempDir(prefix: string): string {
 
 function cleanup(dir: string): void {
   try {
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
+    fs.rmSync(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 3,
+      retryDelay: 50,
+    });
   } catch {
     /* windows lock */
   }

@@ -80,7 +80,10 @@ export class SuggestionIndex {
   }
 
   /** Resolves a spec's live tool name; undefined when a downstream is absent. */
-  private resolveTool(spec: SuggestionSpec, runtime: SuggestionRuntime): string | undefined {
+  private resolveTool(
+    spec: SuggestionSpec,
+    runtime: SuggestionRuntime,
+  ): string | undefined {
     const namespace = isDynamic(spec.tool);
     if (!namespace) return spec.tool;
     return runtime.resolveDynamic(namespace as Namespace, spec.aliases ?? []);
@@ -90,7 +93,10 @@ export class SuggestionIndex {
    * The job-to-tool directory: every spec that matches the substring, sorted
    * by role and deduplicated by resolved tool, with live availability.
    */
-  forJob(job: string | undefined, runtime: SuggestionRuntime): CapabilityEntry[] {
+  forJob(
+    job: string | undefined,
+    runtime: SuggestionRuntime,
+  ): CapabilityEntry[] {
     const needle = job?.toLowerCase();
     const byTool = new Map<string, CapabilityEntry>();
     const roles = [...this.specs.keys()].sort();
@@ -100,7 +106,8 @@ export class SuggestionIndex {
       if (!tool) continue;
       if (!runtime.isAvailable(tool)) continue;
       if (byTool.has(tool)) continue;
-      const haystack = `${role} ${tool} ${spec.useWhen} ${(spec.aliases ?? []).join(" ")}`.toLowerCase();
+      const haystack =
+        `${role} ${tool} ${spec.useWhen} ${(spec.aliases ?? []).join(" ")}`.toLowerCase();
       if (needle !== undefined && !haystack.includes(needle)) continue;
       byTool.set(tool, {
         tool,
@@ -121,7 +128,11 @@ export class SuggestionIndex {
   }
 
   /** Suggestions for what to do after a call, filtered to available tools. */
-  afterTool(tool: string, ok: boolean, runtime: SuggestionRuntime): Suggestion[] {
+  afterTool(
+    tool: string,
+    ok: boolean,
+    runtime: SuggestionRuntime,
+  ): Suggestion[] {
     const spec = this.specs.get(tool);
     const roles = ok ? (spec?.next ?? []) : (spec?.onError ?? []);
     if (roles.length === 0 && !ok) {
@@ -160,7 +171,10 @@ export class SuggestionIndex {
     };
   }
 
-  private suggestionsFor(roles: readonly string[], runtime: SuggestionRuntime): Suggestion[] {
+  private suggestionsFor(
+    roles: readonly string[],
+    runtime: SuggestionRuntime,
+  ): Suggestion[] {
     const out: Suggestion[] = [];
     const seen = new Set<string>();
     for (const role of roles) {
@@ -170,7 +184,11 @@ export class SuggestionIndex {
       if (!tool || seen.has(tool)) continue;
       if (!runtime.isAvailable(tool)) continue;
       seen.add(tool);
-      out.push({ tool, reason: spec.useWhen, ...(spec.args ? { args: spec.args } : {}) });
+      out.push({
+        tool,
+        reason: spec.useWhen,
+        ...(spec.args ? { args: spec.args } : {}),
+      });
     }
     return out;
   }

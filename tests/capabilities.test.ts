@@ -41,9 +41,17 @@ index.add([
   { role: "sh_run", tool: "sh_run", useWhen: "run shell" },
   { role: "sh_run_batch", tool: "sh_run_batch", useWhen: "run shell batch" },
   { role: "sh_session", tool: "sh_session", useWhen: "shell session" },
-  { role: "get_symbols_overview", tool: "get_symbols_overview", useWhen: "symbols" },
+  {
+    role: "get_symbols_overview",
+    tool: "get_symbols_overview",
+    useWhen: "symbols",
+  },
   { role: "find_symbol", tool: "find_symbol", useWhen: "find symbol" },
-  { role: "find_referencing_symbols", tool: "find_referencing_symbols", useWhen: "find references" },
+  {
+    role: "find_referencing_symbols",
+    tool: "find_referencing_symbols",
+    useWhen: "find references",
+  },
   { role: "rename_symbol", tool: "rename_symbol", useWhen: "rename symbol" },
 ]);
 

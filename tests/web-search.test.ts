@@ -244,17 +244,66 @@ describe("web_search providers", () => {
 
 describe("live-verified provider shapes (2026-12-13)", () => {
   test("keenable hits api.keenable.ai with query/max_results and X-Keenable-Title", async () => {
-    let seenUrl = ""; let seenTitle: string | null = null; const seenTitleBox = { get value() { return seenTitle; } };
-    const fetchFn = async (url: string | URL, init?: RequestInit) => { seenUrl = String(url); seenTitle = new Headers(init?.headers).get("x-keenable-title"); return jsonRes({ results: [{ title: "K", url: "https://k.example/1", snippet: "s" }] }); };
-    const r = await runWebSearch({ query: "bun runtime", maxResults: 3 }, { config: cfg({ chain: ["keenable"] }), env: {}, providers, fetchFn });
-    expect(r.results[0]!.title).toBe("K"); expect(seenUrl).toContain("api.keenable.ai/v1/search/public?query=bun%20runtime&max_results=3"); expect(seenTitleBox.value).toBe("arive-mcp");
+    let seenUrl = "";
+    let seenTitle: string | null = null;
+    const seenTitleBox = {
+      get value() {
+        return seenTitle;
+      },
+    };
+    const fetchFn = async (url: string | URL, init?: RequestInit) => {
+      seenUrl = String(url);
+      seenTitle = new Headers(init?.headers).get("x-keenable-title");
+      return jsonRes({
+        results: [{ title: "K", url: "https://k.example/1", snippet: "s" }],
+      });
+    };
+    const r = await runWebSearch(
+      { query: "bun runtime", maxResults: 3 },
+      { config: cfg({ chain: ["keenable"] }), env: {}, providers, fetchFn },
+    );
+    expect(r.results[0]!.title).toBe("K");
+    expect(seenUrl).toContain(
+      "api.keenable.ai/v1/search/public?query=bun%20runtime&max_results=3",
+    );
+    expect(seenTitleBox.value).toBe("arive-mcp");
   });
   test("parallel hits the free MCP endpoint with objective+search_queries and maps excerpts/publish_date", async () => {
-    let body = ""; let seenUrl = "";
-    const fetchFn = async (url: string | URL, init?: RequestInit) => { seenUrl = String(url); body = String(init?.body ?? ""); const payload = { results: [{ url: "https://p.example/1", title: "P1", publish_date: "2026-01-01", excerpts: ["excerpt one"] }] }; return jsonRes({ jsonrpc: "2.0", id: 1, result: { content: [{ type: "text", text: JSON.stringify(payload) }] } }); };
-    const r = await runWebSearch({ query: "bun runtime", maxResults: 3 }, { config: cfg({ chain: ["parallel"] }), env: {}, providers, fetchFn });
+    let body = "";
+    let seenUrl = "";
+    const fetchFn = async (url: string | URL, init?: RequestInit) => {
+      seenUrl = String(url);
+      body = String(init?.body ?? "");
+      const payload = {
+        results: [
+          {
+            url: "https://p.example/1",
+            title: "P1",
+            publish_date: "2026-01-01",
+            excerpts: ["excerpt one"],
+          },
+        ],
+      };
+      return jsonRes({
+        jsonrpc: "2.0",
+        id: 1,
+        result: { content: [{ type: "text", text: JSON.stringify(payload) }] },
+      });
+    };
+    const r = await runWebSearch(
+      { query: "bun runtime", maxResults: 3 },
+      { config: cfg({ chain: ["parallel"] }), env: {}, providers, fetchFn },
+    );
     expect(seenUrl).toBe("https://mcp.parallel.ai/mcp");
-    expect(body).toContain('"objective":"bun runtime"'); expect(body).toContain('"search_queries":["bun runtime"]'); expect(body).not.toContain("max_results");
-    expect(r.results[0]).toMatchObject({ title: "P1", url: "https://p.example/1", snippet: "excerpt one", publishedDate: "2026-01-01", source: "parallel" });
+    expect(body).toContain('"objective":"bun runtime"');
+    expect(body).toContain('"search_queries":["bun runtime"]');
+    expect(body).not.toContain("max_results");
+    expect(r.results[0]).toMatchObject({
+      title: "P1",
+      url: "https://p.example/1",
+      snippet: "excerpt one",
+      publishedDate: "2026-01-01",
+      source: "parallel",
+    });
   });
 });

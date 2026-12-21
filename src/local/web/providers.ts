@@ -31,7 +31,9 @@ function map(
       ...(str(r.publishedDate) || str(r.published_date) || str(r.publish_date)
         ? {
             publishedDate:
-              str(r.publishedDate) || str(r.published_date) || str(r.publish_date),
+              str(r.publishedDate) ||
+              str(r.published_date) ||
+              str(r.publish_date),
           }
         : {}),
     });

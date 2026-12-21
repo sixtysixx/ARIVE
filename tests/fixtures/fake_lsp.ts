@@ -203,7 +203,9 @@ function handle(msg: Record<string, unknown>): void {
 
   if (method === "initialize") {
     const capsRaw = process.env.FAKE_LSP_CAPS;
-    let capabilities: Record<string, unknown> = { documentSymbolProvider: true };
+    let capabilities: Record<string, unknown> = {
+      documentSymbolProvider: true,
+    };
     if (capsRaw) {
       try {
         capabilities = JSON.parse(capsRaw) as Record<string, unknown>;
@@ -357,10 +359,10 @@ function handle(msg: Record<string, unknown>): void {
     );
     const word =
       hit?.name ??
-      (/[A-Za-z_$][A-Za-z0-9_$]*/.exec(
+      /[A-Za-z_$][A-Za-z0-9_$]*/.exec(
         lineText.slice(position.character ?? 0),
       )?.[0] ??
-        "");
+      "";
     if (!word) {
       respond([]);
       return;

@@ -284,12 +284,12 @@ describe("hook configuration", () => {
   });
 
   test("parses hooks.onAstError values and ignores unknown ones", () => {
-    expect(mergeConfig({ hooks: { onAstError: "block" } }).hooks.onAstError).toBe(
-      "block",
-    );
-    expect(mergeConfig({ hooks: { onAstError: "skip" } }).hooks.onAstError).toBe(
-      "skip",
-    );
+    expect(
+      mergeConfig({ hooks: { onAstError: "block" } }).hooks.onAstError,
+    ).toBe("block");
+    expect(
+      mergeConfig({ hooks: { onAstError: "skip" } }).hooks.onAstError,
+    ).toBe("skip");
     expect(
       mergeConfig({ hooks: { onAstError: "nonsense" } }).hooks.onAstError,
     ).toBe("skip");

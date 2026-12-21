@@ -63,7 +63,13 @@ describe("rag embeddings coverage extras", () => {
   test("ollama embed normalizes vectors", async () => {
     const provider = createEmbeddingProvider(ollamaConfig)!;
     await withFetch(
-      async () => jsonResponse({ embeddings: [[3, 4], [0, 2]] }),
+      async () =>
+        jsonResponse({
+          embeddings: [
+            [3, 4],
+            [0, 2],
+          ],
+        }),
       async () => {
         const vectors = await provider.embed(["a", "b"]);
         expect(vectors.length).toBe(2);
@@ -92,9 +98,17 @@ describe("rag embeddings coverage extras", () => {
   test("rejects mixed vector dimensions", async () => {
     const provider = createEmbeddingProvider(ollamaConfig)!;
     await withFetch(
-      async () => jsonResponse({ embeddings: [[1, 0], [1, 0, 0]] }),
+      async () =>
+        jsonResponse({
+          embeddings: [
+            [1, 0],
+            [1, 0, 0],
+          ],
+        }),
       async () => {
-        await expect(provider.embed(["a", "b"])).rejects.toThrow(/mixed vector dimensions/);
+        await expect(provider.embed(["a", "b"])).rejects.toThrow(
+          /mixed vector dimensions/,
+        );
       },
     );
   });
@@ -104,13 +118,17 @@ describe("rag embeddings coverage extras", () => {
     await withFetch(
       async () => new Response("server exploded", { status: 500 }),
       async () => {
-        await expect(provider.embed(["a"])).rejects.toThrow(/Embeddings request failed \(500\)/);
+        await expect(provider.embed(["a"])).rejects.toThrow(
+          /Embeddings request failed \(500\)/,
+        );
       },
     );
     await withFetch(
       async () => new Response("not json at all", { status: 200 }),
       async () => {
-        await expect(provider.embed(["a"])).rejects.toThrow(/non-JSON response/);
+        await expect(provider.embed(["a"])).rejects.toThrow(
+          /non-JSON response/,
+        );
       },
     );
   });
@@ -123,7 +141,9 @@ describe("rag embeddings coverage extras", () => {
       timeoutMs: 5_000,
     })!;
     delete process.env.ARIVE_TEST_MISSING_KEY;
-    await expect(provider.embed(["a"])).rejects.toThrow(/requires ARIVE_TEST_MISSING_KEY/);
+    await expect(provider.embed(["a"])).rejects.toThrow(
+      /requires ARIVE_TEST_MISSING_KEY/,
+    );
   });
 
   test("openai provider orders data by index and rejects non-array data", async () => {
@@ -152,7 +172,9 @@ describe("rag embeddings coverage extras", () => {
       await withFetch(
         async () => jsonResponse({ data: "nope" }),
         async () => {
-          await expect(provider.embed(["a"])).rejects.toThrow(/vector\(s\) for 1 input/);
+          await expect(provider.embed(["a"])).rejects.toThrow(
+            /vector\(s\) for 1 input/,
+          );
         },
       );
     } finally {

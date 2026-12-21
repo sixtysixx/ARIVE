@@ -66,7 +66,9 @@ describe("prompts coverage extras", () => {
     expect(textOf(await render.handler({ name: "nope_missing" }))).toContain(
       "Pattern not found",
     );
-    expect(textOf(await render.handler({ name: "ai" })).length).toBeGreaterThan(0);
+    expect(textOf(await render.handler({ name: "ai" })).length).toBeGreaterThan(
+      0,
+    );
   });
 
   test("list_strategies returns entries", async () => {
@@ -83,7 +85,9 @@ describe("prompts coverage extras", () => {
     expect(textOf(await apply.handler({ name: "missing_strategy" }))).toContain(
       "Strategy not found",
     );
-    expect(textOf(await apply.handler({ name: "aot" })).length).toBeGreaterThan(0);
+    expect(textOf(await apply.handler({ name: "aot" })).length).toBeGreaterThan(
+      0,
+    );
   });
 
   test("suggest_pattern requires a task and returns the meta prompt", async () => {

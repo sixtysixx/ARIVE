@@ -20,7 +20,12 @@ function makeConfig(dir: string) {
 
 function cleanup(dir: string): void {
   try {
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
+    fs.rmSync(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 3,
+      retryDelay: 50,
+    });
   } catch {
     /* windows lock */
   }
@@ -52,16 +57,19 @@ function fakeProvider(
   };
 }
 
-function fakeRun(result: Partial<ExecResult>): typeof import("../src/core/exec.js").runCommand {
-  return async () => ({
-    code: 0,
-    stdout: "",
-    stderr: "",
-    truncated: false,
-    signal: null,
-    outcome: "exited",
-    ...result,
-  }) as ExecResult;
+function fakeRun(
+  result: Partial<ExecResult>,
+): typeof import("../src/core/exec.js").runCommand {
+  return async () =>
+    ({
+      code: 0,
+      stdout: "",
+      stderr: "",
+      truncated: false,
+      signal: null,
+      outcome: "exited",
+      ...result,
+    }) as ExecResult;
 }
 
 describe("rag store deep coverage: schema and errors", () => {
@@ -71,14 +79,18 @@ describe("rag store deep coverage: schema and errors", () => {
     const raw = new Database(config.dbPath);
     raw.run("CREATE TABLE rag_chunks (id INTEGER PRIMARY KEY)");
     raw.close();
-    expect(() => new RagStore(config)).toThrow(/RAG index requires SQLite FTS5/);
+    expect(() => new RagStore(config)).toThrow(
+      /RAG index requires SQLite FTS5/,
+    );
     cleanup(dir);
   });
 
   test("query rejects empty and oversized queries and empty indexes", async () => {
     const dir = tempDir();
     const store = new RagStore(makeConfig(dir));
-    await expect(store.query({ query: "   " })).rejects.toThrow(/must not be empty/);
+    await expect(store.query({ query: "   " })).rejects.toThrow(
+      /must not be empty/,
+    );
     await expect(store.query({ query: "a".repeat(2001) })).rejects.toThrow(
       /exceeds 2000 characters/,
     );
@@ -104,7 +116,9 @@ describe("rag store deep coverage: schema and errors", () => {
       const store = new RagStore(makeConfig(dir), undefined, {
         run: fakeRun(result),
       });
-      await expect(store.index({ path: dir, embed: false })).rejects.toThrow(/ripgrep/);
+      await expect(store.index({ path: dir, embed: false })).rejects.toThrow(
+        /ripgrep/,
+      );
       store.close();
     }
     cleanup(dir);
@@ -195,7 +209,9 @@ describe("rag store deep coverage: embeddings", () => {
     const provider = fakeProvider("fake:v1", 4);
     const store = new RagStore(makeConfig(dir), provider);
     const indexed = await store.index({ path: dir, embed: true });
-    expect((indexed.embeddings as { embedded: number }).embedded).toBeGreaterThan(0);
+    expect(
+      (indexed.embeddings as { embedded: number }).embedded,
+    ).toBeGreaterThan(0);
 
     const out = await store.query({ query: "alpha" });
     expect(out.count).toBeGreaterThan(0);
@@ -208,11 +224,16 @@ describe("rag store deep coverage: embeddings", () => {
 
   test("embedding failures degrade gracefully during index and query", async () => {
     const dir = tempDir();
-    fs.writeFileSync(path.join(dir, "doc.txt"), "content for embedding failure\n");
+    fs.writeFileSync(
+      path.join(dir, "doc.txt"),
+      "content for embedding failure\n",
+    );
     const failing = fakeProvider("fake:v1", 4, { fail: true });
     const store = new RagStore(makeConfig(dir), failing);
     const indexed = await store.index({ path: dir, embed: true });
-    expect((indexed.embeddings as { failed: number }).failed).toBeGreaterThan(0);
+    expect((indexed.embeddings as { failed: number }).failed).toBeGreaterThan(
+      0,
+    );
 
     const out = await store.query({ query: "content" });
     expect((out.degraded as { reason: string }).reason).toContain(
@@ -267,7 +288,9 @@ describe("rag store deep coverage: embeddings", () => {
       /Re-run rag_index with force:true/,
     );
     const forced = await store2.index({ path: dir, embed: true, force: true });
-    expect((forced.embeddings as { embedded: number }).embedded).toBeGreaterThan(0);
+    expect(
+      (forced.embeddings as { embedded: number }).embedded,
+    ).toBeGreaterThan(0);
 
     const out = await store2.query({ query: "provider" });
     expect(out.degraded).toBeUndefined();
@@ -294,7 +317,9 @@ describe("rag store deep coverage: embeddings", () => {
     // First pass without embeddings leaves chunks pending.
     await store.index({ path: dir, embed: false });
     const second = await store.index({ path: dir, embed: true });
-    expect((second.embeddings as { embedded: number }).embedded).toBeGreaterThan(0);
+    expect(
+      (second.embeddings as { embedded: number }).embedded,
+    ).toBeGreaterThan(0);
     store.close();
     cleanup(dir);
   });
@@ -311,7 +336,9 @@ describe("rag store deep coverage: embeddings", () => {
     const store2 = new RagStore(makeConfig(dir), failing);
     const result = await store2.index({ path: dir, embed: true });
     expect((result.embeddings as { failed: number }).failed).toBeGreaterThan(0);
-    expect((result.embeddings as { error?: string }).error).toContain("embed failed");
+    expect((result.embeddings as { error?: string }).error).toContain(
+      "embed failed",
+    );
     store2.close();
     cleanup(dir);
   });
@@ -327,7 +354,9 @@ describe("rag store deep coverage: embeddings", () => {
 
     // Null out one chunk's embedding to create pending coverage.
     const raw = new Database(makeConfig(dir).dbPath);
-    raw.run("UPDATE rag_chunks SET embedding = NULL WHERE id = (SELECT MIN(id) FROM rag_chunks)");
+    raw.run(
+      "UPDATE rag_chunks SET embedding = NULL WHERE id = (SELECT MIN(id) FROM rag_chunks)",
+    );
     raw.close();
 
     const pending = await store.query({ query: "alpha" });
@@ -348,12 +377,16 @@ describe("rag store deep coverage: embeddings", () => {
     const store = new RagStore(makeConfig(dir), provider);
     await store.index({ path: dir, embed: true });
     const raw = new Database(makeConfig(dir).dbPath);
-    raw.run("UPDATE rag_chunks SET embedding = ? WHERE id = (SELECT MIN(id) FROM rag_chunks)", [
-      new Uint8Array(3),
-    ]);
+    raw.run(
+      "UPDATE rag_chunks SET embedding = ? WHERE id = (SELECT MIN(id) FROM rag_chunks)",
+      [new Uint8Array(3)],
+    );
     raw.close();
     const stats = store.stats();
-    const embeddings = stats.embeddings as { dimensions?: number; staleVectors?: number };
+    const embeddings = stats.embeddings as {
+      dimensions?: number;
+      staleVectors?: number;
+    };
     expect(embeddings.dimensions).toBe(4);
     expect(embeddings.staleVectors).toBeGreaterThan(0);
     store.close();
@@ -426,8 +459,12 @@ describe("rag store deep coverage: index loop edges", () => {
       }) as typeof fs.readFileSync,
     });
     const result = await store.index({ path: dir, embed: false });
-    expect((result.files as { indexed: number }).indexed).toBeGreaterThanOrEqual(25);
-    expect((result.files as { skipped: number }).skipped).toBeGreaterThanOrEqual(1);
+    expect(
+      (result.files as { indexed: number }).indexed,
+    ).toBeGreaterThanOrEqual(25);
+    expect(
+      (result.files as { skipped: number }).skipped,
+    ).toBeGreaterThanOrEqual(1);
     store.close();
     cleanup(dir);
   });

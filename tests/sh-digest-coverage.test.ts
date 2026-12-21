@@ -20,20 +20,36 @@ describe("sh digest coverage: truncateFenceSafe", () => {
   });
 
   test("closes an open fence when truncating", () => {
-    const text = ["intro", "```ts", ...Array.from({ length: 40 }, (_, i) => `const x${i} = ${i};`), "```"].join("\n");
+    const text = [
+      "intro",
+      "```ts",
+      ...Array.from({ length: 40 }, (_, i) => `const x${i} = ${i};`),
+      "```",
+    ].join("\n");
     const out = truncateFenceSafe(text, 160);
     expect(out).toContain("```");
     expect(out.endsWith("```")).toBe(true);
   });
 
   test("breaks out when the closing fence cannot fit", () => {
-    const text = ["`````ts", "body line that is long enough to force truncation", "`````"].join("\n");
+    const text = [
+      "`````ts",
+      "body line that is long enough to force truncation",
+      "`````",
+    ].join("\n");
     const out = truncateFenceSafe(text, 12);
     expect(out.length).toBeLessThanOrEqual(12);
   });
 
   test("ignores fence-looking lines with trailing content", () => {
-    const text = ["```", "code", "``` trailing text", "more code", "```", "tail"].join("\n");
+    const text = [
+      "```",
+      "code",
+      "``` trailing text",
+      "more code",
+      "```",
+      "tail",
+    ].join("\n");
     const out = truncateFenceSafe(text, 40);
     expect(out.length).toBeLessThanOrEqual(40);
   });
@@ -57,19 +73,30 @@ describe("sh digest coverage: classifyDoc", () => {
   test("detects build logs, diffs, and logs", () => {
     const build = Array.from({ length: 6 }, () => "Compiling crate").join("\n");
     expect(classifyDoc(build)).toBe("build_log");
-    const mixed = ["error: one", "warning: two", "Compiling x", "Fresh y"].join("\n");
+    const mixed = ["error: one", "warning: two", "Compiling x", "Fresh y"].join(
+      "\n",
+    );
     expect(classifyDoc(mixed)).toBe("build_log");
-    expect(classifyDoc("diff --git a/x b/x\n@@ -1 +1 @@\n-old\n+new")).toBe("diff");
+    expect(classifyDoc("diff --git a/x b/x\n@@ -1 +1 @@\n-old\n+new")).toBe(
+      "diff",
+    );
     expect(classifyDoc("error: bad\nline two", "log")).toBe("build_log");
   });
 
   test("detects tables, markdown, code, and flat", () => {
-    const table = ["| a | b | c |", "| 1 | 2 | 3 |", "| 4 | 5 | 6 |", "| 7 | 8 | 9 |"].join("\n");
+    const table = [
+      "| a | b | c |",
+      "| 1 | 2 | 3 |",
+      "| 4 | 5 | 6 |",
+      "| 7 | 8 | 9 |",
+    ].join("\n");
     expect(classifyDoc(table)).toBe("table");
     expect(classifyDoc("anything", "csv")).toBe("table");
     const md = ["# One", "text", "## Two", "more"].join("\n");
     expect(classifyDoc(md)).toBe("markdown");
-    const code = ["function a() {", "const b = 1;", "class C {", "text"].join("\n");
+    const code = ["function a() {", "const b = 1;", "class C {", "text"].join(
+      "\n",
+    );
     expect(classifyDoc(code)).toBe("code");
     expect(classifyDoc(code, "md")).toBe("flat");
     expect(classifyDoc("just some prose\nsecond line")).toBe("flat");
@@ -109,7 +136,9 @@ describe("sh digest coverage: parseChunks and structural maps", () => {
   test("markdown chunks include intro, nesting, and boilerplate", () => {
     const chunks = parseChunks(md, "markdown");
     expect(chunks.some((c) => c.heading === "(intro)")).toBe(true);
-    expect(chunks.some((c) => c.breadcrumb.includes("Top > Child > Deep"))).toBe(true);
+    expect(
+      chunks.some((c) => c.breadcrumb.includes("Top > Child > Deep")),
+    ).toBe(true);
     expect(chunks.some((c) => c.isBoilerplate)).toBe(true);
   });
 
@@ -132,7 +161,12 @@ describe("sh digest coverage: parseChunks and structural maps", () => {
     const map = buildStructuralMap(big, "doc.md", undefined, 2000);
     expect(map).toContain("[digest:");
     expect(map).toContain("Drill down");
-    const noPreview = buildStructuralMap("## H\n\n\n\n\n\n", "x.md", undefined, 10);
+    const noPreview = buildStructuralMap(
+      "## H\n\n\n\n\n\n",
+      "x.md",
+      undefined,
+      10,
+    );
     expect(typeof noPreview).toBe("string");
   });
 });

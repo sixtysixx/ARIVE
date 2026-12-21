@@ -84,9 +84,9 @@ describe("sh session coverage", () => {
     const dir = tempDir();
     const file = path.join(dir, "notdir");
     fs.writeFileSync(file, "x");
-    await expect(
-      manager.start({ cmd: "echo hi", cwd: file }),
-    ).rejects.toThrow(/not an existing directory/);
+    await expect(manager.start({ cmd: "echo hi", cwd: file })).rejects.toThrow(
+      /not an existing directory/,
+    );
   });
 
   test("wait_for timeout and early exit report errors", async () => {
@@ -111,7 +111,9 @@ describe("sh session coverage", () => {
 
   test("wait_for port succeeds against a listening socket", async () => {
     const server = net.createServer();
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
     const address = server.address();
     const port = typeof address === "object" && address ? address.port : 0;
     try {
@@ -130,7 +132,9 @@ describe("sh session coverage", () => {
 
   test("wait_for port times out on a closed port", async () => {
     const server = net.createServer();
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
     const address = server.address();
     const port = typeof address === "object" && address ? address.port : 0;
     await new Promise<void>((resolve) => server.close(() => resolve()));

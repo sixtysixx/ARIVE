@@ -173,7 +173,10 @@ export function createVerifyTools(deps: VerifyDeps = {}): LocalTool[] {
               };
             }),
           );
-          return textResult({ ok: tools.every((tool) => tool.available), tools });
+          return textResult({
+            ok: tools.every((tool) => tool.available),
+            tools,
+          });
         } catch (error) {
           return errorResult(errorMessage(error));
         }
@@ -181,7 +184,8 @@ export function createVerifyTools(deps: VerifyDeps = {}): LocalTool[] {
     },
     {
       name: "verify_init",
-      description: "[VERIFY] Scaffold a Lean test project when files are missing.",
+      description:
+        "[VERIFY] Scaffold a Lean test project when files are missing.",
       canonicalDescription:
         "[VERIFY] Create lean-toolchain, lakefile.lean, and Test.lean under path, skipping any file that already exists.",
       inputSchema: {
@@ -193,13 +197,15 @@ export function createVerifyTools(deps: VerifyDeps = {}): LocalTool[] {
           },
           name: {
             type: "string",
-            description: "Optional Lake package name (default derived from path).",
+            description:
+              "Optional Lake package name (default derived from path).",
           },
         },
         required: ["path"],
       },
       suggest: {
-        useWhen: "scaffold a minimal Lean test project when its files are missing",
+        useWhen:
+          "scaffold a minimal Lean test project when its files are missing",
         next: ["verify_statement", "verify_lean"],
       },
       handler: async (args) => {
@@ -242,7 +248,8 @@ export function createVerifyTools(deps: VerifyDeps = {}): LocalTool[] {
     },
     {
       name: "verify_statement",
-      description: "[VERIFY] Test a theorem statement before writing its proof.",
+      description:
+        "[VERIFY] Test a theorem statement before writing its proof.",
       canonicalDescription:
         "[VERIFY] Elaborate a Lean theorem statement with a temporary sorry proof to catch syntax and type errors before proving it.",
       inputSchema: {
@@ -261,7 +268,8 @@ export function createVerifyTools(deps: VerifyDeps = {}): LocalTool[] {
           imports: {
             type: "array",
             items: { type: "string" },
-            description: "Optional module imports prepended before the statement.",
+            description:
+              "Optional module imports prepended before the statement.",
           },
           timeout_ms: {
             type: "integer",
@@ -367,7 +375,8 @@ export function createVerifyTools(deps: VerifyDeps = {}): LocalTool[] {
     },
     {
       name: "verify_lean",
-      description: "[VERIFY] Check Lean file or Lake project for errors and sorry.",
+      description:
+        "[VERIFY] Check Lean file or Lake project for errors and sorry.",
       canonicalDescription:
         "[VERIFY] Run lake build for a Lake project or lake env lean / lean for a file; reports exit status, diagnostics, and any declaration uses 'sorry' warnings.",
       inputSchema: {
@@ -379,7 +388,8 @@ export function createVerifyTools(deps: VerifyDeps = {}): LocalTool[] {
           },
           target: {
             type: "string",
-            description: "Optional Lake target when path is a project directory.",
+            description:
+              "Optional Lake target when path is a project directory.",
           },
           timeout_ms: {
             type: "integer",
@@ -448,9 +458,7 @@ export function createVerifyTools(deps: VerifyDeps = {}): LocalTool[] {
               `${result.stdout}\n${result.stderr}`
                 .split(/\r?\n/)
                 .map((line) => line.trim())
-                .filter((line) =>
-                  /declaration uses ['"]sorry['"]/i.test(line),
-                ),
+                .filter((line) => /declaration uses ['"]sorry['"]/i.test(line)),
             ),
           ];
           const ok =

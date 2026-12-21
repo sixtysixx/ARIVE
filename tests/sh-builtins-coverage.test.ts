@@ -100,7 +100,11 @@ describe("sh builtins coverage: readInputLines", () => {
     );
     expect(fromFile).toEqual({ ok: true, lines: ["one", "two", "three"] });
 
-    const missing = readInputLines([path.join(dir, "nope.txt")], ctx({ cwd: dir }), "cut");
+    const missing = readInputLines(
+      [path.join(dir, "nope.txt")],
+      ctx({ cwd: dir }),
+      "cut",
+    );
     expect(missing.ok).toBe(false);
     if (!missing.ok) expect(missing.res.stderr).toContain("cut:");
 
@@ -118,7 +122,9 @@ describe("sh builtins coverage: cut and tr", () => {
   test("cut handles fields, chars, delimiters, and errors", () => {
     const base = ctx({ stdin: "a,b,c\nd,e,f\nplain\n" });
     expect(runCut(["-d,", "-f1,3"], base).stdout).toBe("a,c\nd,f\nplain\n");
-    expect(runCut(["-d", ",", "-f", "2-"], base).stdout).toBe("b,c\ne,f\nplain\n");
+    expect(runCut(["-d", ",", "-f", "2-"], base).stdout).toBe(
+      "b,c\ne,f\nplain\n",
+    );
     expect(runCut(["-d,", "-f", "1", "-s"], base).stdout).toBe("a\nd\n");
     expect(runCut(["-c", "1-2"], ctx({ stdin: "hello\nworld\n" })).stdout).toBe(
       "he\nwo\n",
@@ -128,18 +134,20 @@ describe("sh builtins coverage: cut and tr", () => {
       "b\n",
     );
     expect(runCut(["-b", "1"], ctx({ stdin: "abc\n" })).stdout).toBe("a\n");
-    expect(runCut(["-f", "1", "--delimiter", ":"], ctx({ stdin: "x:y\n" })).stdout).toBe(
-      "x\n",
-    );
-    expect(runCut(["-f", "1", "--fields", "1"], ctx({ stdin: "x\n" })).stdout).toBe(
-      "x\n",
-    );
+    expect(
+      runCut(["-f", "1", "--delimiter", ":"], ctx({ stdin: "x:y\n" })).stdout,
+    ).toBe("x\n");
+    expect(
+      runCut(["-f", "1", "--fields", "1"], ctx({ stdin: "x\n" })).stdout,
+    ).toBe("x\n");
     const badFlag = runCut(["-z"], base);
     expect(badFlag.exitCode).toBe(1);
     expect(badFlag.stderr).toContain("unsupported flag");
     const noSpec = runCut([], base);
     expect(noSpec.exitCode).toBe(1);
-    expect(runCut(["-d", ":", "-f", "1-2"], ctx({ stdin: "" })).stdout).toBe("");
+    expect(runCut(["-d", ":", "-f", "1-2"], ctx({ stdin: "" })).stdout).toBe(
+      "",
+    );
   });
 
   test("tr handles delete, squeeze, and translation", () => {
@@ -148,7 +156,9 @@ describe("sh builtins coverage: cut and tr", () => {
     expect(runTr(["-ds", "a"], ctx({ stdin: "aaab" })).stdout).toBe("b");
     expect(runTr(["-sd", "a"], ctx({ stdin: "aaab" })).stdout).toBe("b");
     expect(runTr(["a-z", "A-Z"], ctx({ stdin: "abc" })).stdout).toBe("ABC");
-    expect(runTr(["-d", "[:digit:]"], ctx({ stdin: "a1b2" })).stdout).toBe("ab");
+    expect(runTr(["-d", "[:digit:]"], ctx({ stdin: "a1b2" })).stdout).toBe(
+      "ab",
+    );
     expect(runTr(["-d", "[:space:]"], ctx({ stdin: "a b\tc\nd" })).stdout).toBe(
       "abcd",
     );
@@ -174,59 +184,61 @@ describe("sh builtins coverage: awk", () => {
     expect(
       runAwk(["-v", "n=5", "{print n}"], ctx({ stdin: "line\n" })).stdout,
     ).toBe("5\n");
+    expect(runAwk(["{print $1 + $2}"], ctx({ stdin: "2 3\n" })).stdout).toBe(
+      "5\n",
+    );
     expect(
-      runAwk(["{print $1 + $2}"], ctx({ stdin: "2 3\n" })).stdout,
-    ).toBe("5\n");
-    expect(
-      runAwk(["{print $1 - 1; print $1 * 2; print $1 / 2; print $1 / 0}"], ctx({ stdin: "4\n" })).stdout,
+      runAwk(
+        ["{print $1 - 1; print $1 * 2; print $1 / 2; print $1 / 0}"],
+        ctx({ stdin: "4\n" }),
+      ).stdout,
     ).toBe("3\n8\n2\n0\n");
-    expect(
-      runAwk(["{print NR, NF}"], ctx({ stdin: "a b c\n" })).stdout,
-    ).toBe("1 3\n");
-    expect(
-      runAwk(['{print FS, OFS}'], ctx({ stdin: "x\n" })).stdout,
-    ).toBe("/\\s+/  \n");
-    expect(
-      runAwk(['{print "lit\\tval"}'], ctx({ stdin: "x\n" })).stdout,
-    ).toBe("lit\tval\n");
-    expect(
-      runAwk(["{print 'q'}"], ctx({ stdin: "x\n" })).stdout,
-    ).toBe("q\n");
+    expect(runAwk(["{print NR, NF}"], ctx({ stdin: "a b c\n" })).stdout).toBe(
+      "1 3\n",
+    );
+    expect(runAwk(["{print FS, OFS}"], ctx({ stdin: "x\n" })).stdout).toBe(
+      "/\\s+/  \n",
+    );
+    expect(runAwk(['{print "lit\\tval"}'], ctx({ stdin: "x\n" })).stdout).toBe(
+      "lit\tval\n",
+    );
+    expect(runAwk(["{print 'q'}"], ctx({ stdin: "x\n" })).stdout).toBe("q\n");
   });
 
   test("supports patterns, BEGIN/END, counters, and printf", () => {
     const data = ctx({ stdin: "keep 1\ndrop 2\nkeep 3\n" });
-    expect(runAwk(['/keep/ {print $1}'], data).stdout).toBe("keep\nkeep\n");
+    expect(runAwk(["/keep/ {print $1}"], data).stdout).toBe("keep\nkeep\n");
     expect(runAwk(["/keep/"], data).stdout).toBe("keep 1\nkeep 3\n");
     expect(
-      runAwk(['BEGIN {print "start"} {print $1} END {print "end"}'], data).stdout,
+      runAwk(['BEGIN {print "start"} {print $1} END {print "end"}'], data)
+        .stdout,
     ).toBe("start\nkeep\ndrop\nkeep\nend\n");
-    expect(
-      runAwk(["BEGIN {x = 1; x++; x += 2; print x}"], data).stdout,
-    ).toBe("4\n");
-    expect(
-      runAwk(['BEGIN {OFS = ","} {print $1, $2}'], data).stdout,
-    ).toBe("keep,1\ndrop,2\nkeep,3\n");
+    expect(runAwk(["BEGIN {x = 1; x++; x += 2; print x}"], data).stdout).toBe(
+      "4\n",
+    );
+    expect(runAwk(['BEGIN {OFS = ","} {print $1, $2}'], data).stdout).toBe(
+      "keep,1\ndrop,2\nkeep,3\n",
+    );
     expect(
       runAwk(['BEGIN {FS = ","} {print $2}'], ctx({ stdin: "a,b\n" })).stdout,
     ).toBe("b\n");
-    expect(
-      runAwk(['{printf "%s=%d\\n", $1, $2}'], data).stdout,
-    ).toBe("keep=1\ndrop=2\nkeep=3\n");
+    expect(runAwk(['{printf "%s=%d\\n", $1, $2}'], data).stdout).toBe(
+      "keep=1\ndrop=2\nkeep=3\n",
+    );
     expect(runAwk(["{print}"], ctx({ stdin: "x\n" })).stdout).toBe("x\n");
     expect(runAwk(["{}"], ctx({ stdin: "x\n" })).stdout).toBe("");
-    expect(runAwk(["{print 42; print unknownvar}"], ctx({ stdin: "x\n" })).stdout).toBe(
-      "42\n\n",
-    );
+    expect(
+      runAwk(["{print 42; print unknownvar}"], ctx({ stdin: "x\n" })).stdout,
+    ).toBe("42\n\n");
   });
 
   test("reads files and handles -- separator", () => {
     const dir = tempDir();
     const file = path.join(dir, "data.txt");
     fs.writeFileSync(file, "f1 f2\n");
-    expect(
-      runAwk(["{print $1}", "--", file], ctx({ cwd: dir })).stdout,
-    ).toBe("f1\n");
+    expect(runAwk(["{print $1}", "--", file], ctx({ cwd: dir })).stdout).toBe(
+      "f1\n",
+    );
   });
 });
 
@@ -234,7 +246,9 @@ describe("sh builtins coverage: jq", () => {
   test("filters JSON and handles options", () => {
     const data = ctx({ stdin: '{"a":1,"b":{"c":2},"arr":[10,20]}' });
     expect(runJq([], data).stdout).toContain('"a": 1');
-    expect(runJq(["-c", "."], data).stdout).toBe('{"a":1,"b":{"c":2},"arr":[10,20]}\n');
+    expect(runJq(["-c", "."], data).stdout).toBe(
+      '{"a":1,"b":{"c":2},"arr":[10,20]}\n',
+    );
     expect(runJq(["-r", ".b.c"], data).stdout).toBe("2\n");
     expect(runJq(["-rc", ".arr"], data).stdout).toBe("[10,20]\n");
     expect(runJq(["-cr", ".arr[0]"], data).stdout).toBe("10\n");
@@ -273,8 +287,13 @@ describe("sh builtins coverage: jq", () => {
     const file = path.join(dir, "data.json");
     fs.writeFileSync(file, '{"x":7}');
     expect(runJq([".x", file], ctx({ cwd: dir })).stdout).toBe("7\n");
-    expect(runJq([".x", "-"], ctx({ cwd: dir, stdin: '{"x":8}' })).stdout).toBe("8\n");
-    const missing = runJq([".x", path.join(dir, "missing.json")], ctx({ cwd: dir }));
+    expect(runJq([".x", "-"], ctx({ cwd: dir, stdin: '{"x":8}' })).stdout).toBe(
+      "8\n",
+    );
+    const missing = runJq(
+      [".x", path.join(dir, "missing.json")],
+      ctx({ cwd: dir }),
+    );
     expect(missing.exitCode).toBe(2);
     expect(missing.stderr).toContain("jq:");
     expect(runJq(["."], ctx({ stdin: "   " })).stdout).toBe("");
@@ -287,9 +306,13 @@ describe("sh builtins coverage: outline, slice, diff, sed", () => {
     const file = path.join(dir, "a.ts");
     fs.writeFileSync(
       file,
-      ["# Heading", "function foo() {}", "class Bar {}", "plain line", "## Sub"].join(
-        "\n",
-      ),
+      [
+        "# Heading",
+        "function foo() {}",
+        "class Bar {}",
+        "plain line",
+        "## Sub",
+      ].join("\n"),
     );
     const out = runOutline([file], ctx({ cwd: dir }));
     expect(out.stdout).toContain("L1: # Heading");
@@ -314,7 +337,9 @@ describe("sh builtins coverage: outline, slice, diff, sed", () => {
     expect(runSlice([`${file}:2-3`], ctx({ cwd: dir })).stdout).toBe(
       "L2: two\nL3: three\n",
     );
-    expect(runSlice([`${file}:2`], ctx({ cwd: dir })).stdout).toContain("L2: two");
+    expect(runSlice([`${file}:2`], ctx({ cwd: dir })).stdout).toContain(
+      "L2: two",
+    );
     expect(runSlice([file], ctx({ cwd: dir })).stdout).toContain("L1: one");
     expect(runSlice([`${file}:99-100`], ctx({ cwd: dir })).stdout).toBe("");
     expect(runSlice([], ctx({ cwd: dir })).exitCode).toBe(2);
@@ -361,7 +386,9 @@ describe("sh builtins coverage: outline, slice, diff, sed", () => {
     const dir = tempDir();
     const file = path.join(dir, "in.txt");
     fs.writeFileSync(file, "foo\n");
-    expect(runSed(["s/foo/bar/", file], ctx({ cwd: dir })).stdout).toBe("bar\n");
+    expect(runSed(["s/foo/bar/", file], ctx({ cwd: dir })).stdout).toBe(
+      "bar\n",
+    );
     const blocked = runSed(
       ["s/a/b/", path.join(dir, "..", "x.txt")],
       ctx({ cwd: dir, root: dir }),
@@ -377,15 +404,19 @@ describe("sh builtins coverage extras 2", () => {
     const dir = tempDir();
     const file = path.join(dir, "data.txt");
     fs.writeFileSync(file, "a:b:c\nd:e:f\n");
-    expect(runCut(["-d:", "-f", "2", file], ctx({ cwd: dir })).stdout).toBe("b\ne\n");
+    expect(runCut(["-d:", "-f", "2", file], ctx({ cwd: dir })).stdout).toBe(
+      "b\ne\n",
+    );
 
     expect(runAwk(["print $1"], ctx({ stdin: "hello world\n" })).stdout).toBe(
       "hello\n",
     );
-    expect(
-      runAwk(['BEGIN {printf "plain"}'], ctx({ stdin: "" })).stdout,
-    ).toBe("plain\n");
-    expect(runAwk(["{print }"], ctx({ stdin: "line\n" })).stdout).toBe("line\n");
+    expect(runAwk(['BEGIN {printf "plain"}'], ctx({ stdin: "" })).stdout).toBe(
+      "plain\n",
+    );
+    expect(runAwk(["{print }"], ctx({ stdin: "line\n" })).stdout).toBe(
+      "line\n",
+    );
   });
 
   test("jq returns null for missing keys on non-objects", () => {

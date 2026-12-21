@@ -2,14 +2,15 @@ import { describe, expect, test } from "bun:test";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { checkCoverage, parseLcov, runGate } from "../scripts/check-coverage.js";
+import {
+  checkCoverage,
+  parseLcov,
+  runGate,
+} from "../scripts/check-coverage.js";
 
 const root = "/repo";
 
-function lcovFor(
-  file: string,
-  body: string[],
-): string {
+function lcovFor(file: string, body: string[]): string {
   return ["SF:" + file, ...body, "end_of_record"].join("\n");
 }
 
@@ -31,7 +32,9 @@ describe("coverage gate", () => {
       ["src/a.ts", "src/b.ts"],
       root,
     );
-    expect(failures).toEqual([{ file: "src/b.ts", reasons: ["missing from lcov"] }]);
+    expect(failures).toEqual([
+      { file: "src/b.ts", reasons: ["missing from lcov"] },
+    ]);
   });
 
   test("fails on zero-hit lines, functions, and branches", () => {
@@ -74,7 +77,8 @@ describe("coverage gate", () => {
       let stderr = "";
       const original = process.stderr.write.bind(process.stderr);
       process.stderr.write = ((chunk: string | Uint8Array) => {
-        stderr += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString();
+        stderr +=
+          typeof chunk === "string" ? chunk : Buffer.from(chunk).toString();
         return true;
       }) as typeof process.stderr.write;
       try {
@@ -102,7 +106,8 @@ describe("coverage gate", () => {
       let stdout = "";
       const original = process.stdout.write.bind(process.stdout);
       process.stdout.write = ((chunk: string | Uint8Array) => {
-        stdout += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString();
+        stdout +=
+          typeof chunk === "string" ? chunk : Buffer.from(chunk).toString();
         return true;
       }) as typeof process.stdout.write;
       try {
@@ -110,7 +115,9 @@ describe("coverage gate", () => {
       } finally {
         process.stdout.write = original;
       }
-      expect(stdout.trim().split("\n")).toEqual(["src/a.ts: uncovered lines: 1"]);
+      expect(stdout.trim().split("\n")).toEqual([
+        "src/a.ts: uncovered lines: 1",
+      ]);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

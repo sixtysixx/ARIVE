@@ -4,15 +4,10 @@ import * as http from "node:http";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import {
-  evaluatePreToolUseHook,
-  gooseConfigFor,
-  runInstall,
-  runUninstall,
-  runUpdate,
-  zedDirFor,
-  type HomePaths,
-} from "../src/cli/install.js";
+import { evaluatePreToolUseHook } from "../src/cli/hook-eval.js";
+import { runInstall, runUninstall } from "../src/cli/install.js";
+import { gooseConfigFor, zedDirFor, type HomePaths } from "../src/cli/paths.js";
+import { runUpdate } from "../src/cli/update.js";
 import { buildInstructions } from "../src/core/catalog.js";
 import { defaultConfig } from "../src/core/config.js";
 import { SuggestionIndex } from "../src/core/suggestions.js";
@@ -505,7 +500,11 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
   test("arive_capabilities and buildInstructions surface LSP symbol tools and sh_* tools", () => {
     const index = new SuggestionIndex();
     index.add([
-      { role: "get_symbols_overview", tool: "get_symbols_overview", useWhen: "symbols" },
+      {
+        role: "get_symbols_overview",
+        tool: "get_symbols_overview",
+        useWhen: "symbols",
+      },
       { role: "find_symbol", tool: "find_symbol", useWhen: "find symbol" },
       { role: "sh_run", tool: "sh_run", useWhen: "run shell" },
     ]);

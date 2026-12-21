@@ -362,9 +362,9 @@ describe("verify_init", () => {
       "Test.lean",
     ]);
     expect(payload.existing).toEqual([]);
-    expect(
-      fs.readFileSync(path.join(project, "lean-toolchain"), "utf8"),
-    ).toBe("leanprover/lean4:stable\n");
+    expect(fs.readFileSync(path.join(project, "lean-toolchain"), "utf8")).toBe(
+      "leanprover/lean4:stable\n",
+    );
     expect(
       fs.readFileSync(path.join(project, "lakefile.lean"), "utf8"),
     ).toContain("package my_project");
@@ -373,9 +373,7 @@ describe("verify_init", () => {
     );
 
     const again = await callTool(deps, "verify_init", { path: project });
-    const againPayload = body<{ created: string[]; existing: string[] }>(
-      again,
-    );
+    const againPayload = body<{ created: string[]; existing: string[] }>(again);
     expect(againPayload.created).toEqual([]);
     expect(againPayload.existing).toEqual([
       "lean-toolchain",
@@ -397,9 +395,9 @@ describe("verify_init", () => {
     const payload = body<{ created: string[]; existing: string[] }>(result);
     expect(payload.created).toEqual(["lean-toolchain"]);
     expect(payload.existing).toEqual(["lakefile.lean", "Test.lean"]);
-    expect(
-      fs.readFileSync(path.join(project, "lakefile.lean"), "utf8"),
-    ).toBe("custom lakefile\n");
+    expect(fs.readFileSync(path.join(project, "lakefile.lean"), "utf8")).toBe(
+      "custom lakefile\n",
+    );
     expect(fs.readFileSync(path.join(project, "Test.lean"), "utf8")).toBe(
       "custom test\n",
     );
@@ -597,9 +595,7 @@ describe("verify_statement", () => {
   });
 
   test("marks elaboration errors and timeouts as failures", async () => {
-    const nonzero = makeRun(() =>
-      exec({ code: 1, stderr: "type mismatch\n" }),
-    );
+    const nonzero = makeRun(() => exec({ code: 1, stderr: "type mismatch\n" }));
     const failed = await callTool(
       { run: nonzero.run, env: {}, now: fakeClock() },
       "verify_statement",
@@ -657,9 +653,7 @@ describe("verify_statement", () => {
       install: string;
     }>(result);
     expect(payload.error).toContain("Failed to start lean");
-    expect(payload.error).toContain(
-      "Install: https://lean-lang.org/install/",
-    );
+    expect(payload.error).toContain("Install: https://lean-lang.org/install/");
     expect(payload.install).toBe("https://lean-lang.org/install/");
     expect(payload.cwd).toBe(path.dirname(payload.command[1]!));
   });
@@ -941,11 +935,10 @@ describe("verify_lean", () => {
     fs.writeFileSync(file, "");
 
     const low = makeRun(() => exec());
-    await callTool(
-      { run: low.run, env: {}, now: fakeClock() },
-      "verify_lean",
-      { path: file, timeout_ms: 10 },
-    );
+    await callTool({ run: low.run, env: {}, now: fakeClock() }, "verify_lean", {
+      path: file,
+      timeout_ms: 10,
+    });
     expect(low.calls[0]?.options?.timeoutMs).toBe(1_000);
 
     const high = makeRun(() => exec());

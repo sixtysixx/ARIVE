@@ -77,7 +77,10 @@ beforeAll(() => {
         return new Response("", { status: 302 });
       }
       if (url.pathname === "/notfound") {
-        return new Response("missing", { status: 404, statusText: "Not Found" });
+        return new Response("missing", {
+          status: 404,
+          statusText: "Not Found",
+        });
       }
       if (url.pathname === "/etag") {
         if (req.headers.get("if-none-match") === '"v1"') {
@@ -108,7 +111,12 @@ afterAll(() => {
   if (originalLocalAppData === undefined) delete process.env.LOCALAPPDATA;
   else process.env.LOCALAPPDATA = originalLocalAppData;
   try {
-    fs.rmSync(cacheHome, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
+    fs.rmSync(cacheHome, {
+      recursive: true,
+      force: true,
+      maxRetries: 3,
+      retryDelay: 50,
+    });
   } catch {
     /* windows lock */
   }
@@ -149,17 +157,27 @@ describe("sh web coverage: SSRF validation", () => {
     await expect(validateUrlSsrf("ftp://example.com/x")).rejects.toThrow(
       /invalid URL scheme/,
     );
-    await expect(validateUrlSsrf("http://localhost/")).rejects.toThrow(/SSRF guard/);
+    await expect(validateUrlSsrf("http://localhost/")).rejects.toThrow(
+      /SSRF guard/,
+    );
     await expect(validateUrlSsrf("http://foo.localhost/")).rejects.toThrow(
       /SSRF guard/,
     );
     await expect(validateUrlSsrf("http://thing.internal/")).rejects.toThrow(
       /SSRF guard/,
     );
-    await expect(validateUrlSsrf("http://metadata/")).rejects.toThrow(/SSRF guard/);
-    await expect(validateUrlSsrf("http://10.0.0.1/")).rejects.toThrow(/SSRF guard/);
-    await expect(validateUrlSsrf("http://127.0.0.1/")).rejects.toThrow(/SSRF guard/);
-    await expect(validateUrlSsrf("http://[::1]/")).rejects.toThrow(/SSRF guard/);
+    await expect(validateUrlSsrf("http://metadata/")).rejects.toThrow(
+      /SSRF guard/,
+    );
+    await expect(validateUrlSsrf("http://10.0.0.1/")).rejects.toThrow(
+      /SSRF guard/,
+    );
+    await expect(validateUrlSsrf("http://127.0.0.1/")).rejects.toThrow(
+      /SSRF guard/,
+    );
+    await expect(validateUrlSsrf("http://[::1]/")).rejects.toThrow(
+      /SSRF guard/,
+    );
 
     const publicIp = await validateUrlSsrf("http://8.8.8.8/");
     expect(publicIp.hostname).toBe("8.8.8.8");
@@ -169,7 +187,9 @@ describe("sh web coverage: SSRF validation", () => {
   });
 
   test("validateUrlSsrf tolerates DNS failures", async () => {
-    const parsed = await validateUrlSsrf("http://nonexistent-arive-host.invalid/");
+    const parsed = await validateUrlSsrf(
+      "http://nonexistent-arive-host.invalid/",
+    );
     expect(parsed.hostname).toBe("nonexistent-arive-host.invalid");
   });
 });
@@ -257,7 +277,10 @@ describe("sh web coverage: fetching and formatting", () => {
     });
     expect(rawHtml.stdout).toContain("<h1>Main &amp; Title</h1>");
 
-    const json = await fetchUrl({ url: `${base}/json`, allowLocalForTest: true });
+    const json = await fetchUrl({
+      url: `${base}/json`,
+      allowLocalForTest: true,
+    });
     expect(json.stdout).toContain('"a":1');
 
     const md = await fetchUrl({ url: `${base}/md`, allowLocalForTest: true });
@@ -296,7 +319,10 @@ describe("sh web coverage: fetching and formatting", () => {
   test("handles 304 revalidation from disk cache", async () => {
     clearWebCacheForTest();
     const url = `${base}/etag`;
-    const key = createHash("sha256").update(`clean:${url}`).digest("hex").slice(0, 32);
+    const key = createHash("sha256")
+      .update(`clean:${url}`)
+      .digest("hex")
+      .slice(0, 32);
     const dir = path.join(cacheHome, "arive", "cache", "web");
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, `${key}.txt`), "etag body\n");
@@ -320,7 +346,10 @@ describe("sh web coverage: fetching and formatting", () => {
   test("tolerates corrupt disk cache and unwritable cache dirs", async () => {
     clearWebCacheForTest();
     const url = `${base}/plain?t=corrupt`;
-    const key = createHash("sha256").update(`clean:${url}`).digest("hex").slice(0, 32);
+    const key = createHash("sha256")
+      .update(`clean:${url}`)
+      .digest("hex")
+      .slice(0, 32);
     const dir = path.join(cacheHome, "arive", "cache", "web");
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, `${key}.meta.json`), "{not json");
@@ -329,7 +358,9 @@ describe("sh web coverage: fetching and formatting", () => {
     expect(out.exitCode).toBe(0);
 
     // A file where the cache directory should be makes disk writes fail.
-    const badHome = fs.mkdtempSync(path.join(os.tmpdir(), "arive-webcache-bad-"));
+    const badHome = fs.mkdtempSync(
+      path.join(os.tmpdir(), "arive-webcache-bad-"),
+    );
     fs.writeFileSync(path.join(badHome, "arive"), "not a dir");
     const saved = process.env.LOCALAPPDATA;
     process.env.LOCALAPPDATA = badHome;

@@ -1,8 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { DownstreamClient, downstreamEnvForPlatform } from "../src/core/mcp-client.js";
+import {
+  DownstreamClient,
+  downstreamEnvForPlatform,
+} from "../src/core/mcp-client.js";
 import type { DownstreamConfig } from "../src/core/config.js";
 
-function makeConfig(overrides: Partial<DownstreamConfig> = {}): DownstreamConfig {
+function makeConfig(
+  overrides: Partial<DownstreamConfig> = {},
+): DownstreamConfig {
   return {
     namespace: "think",
     enabled: true,
@@ -81,7 +86,9 @@ describe("mcp-client coverage extras", () => {
       },
       close: async () => {},
     };
-    await expect(c.listTools(true)).rejects.toThrow(/closed during tools\/list/);
+    await expect(c.listTools(true)).rejects.toThrow(
+      /closed during tools\/list/,
+    );
     self = c;
   });
 

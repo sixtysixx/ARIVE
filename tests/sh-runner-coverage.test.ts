@@ -48,14 +48,20 @@ function fakeSpawn(opts: FakeChildOptions = {}): {
     child.killed.push(signal ?? "default");
     if (opts.killThrows) throw new Error("kill failed");
   };
-  const spawnFn = (() => child) as unknown as typeof import("node:child_process").spawn;
+  const spawnFn = (() =>
+    child) as unknown as typeof import("node:child_process").spawn;
   return { spawnFn, child };
 }
 
 describe("sh runner coverage", () => {
   test("collects stdout and stderr and resolves on close", async () => {
     const { spawnFn, child } = fakeSpawn();
-    const pending = runExternalProcess("cmd", [], { cwd: process.cwd() }, spawnFn);
+    const pending = runExternalProcess(
+      "cmd",
+      [],
+      { cwd: process.cwd() },
+      spawnFn,
+    );
     child.stdout.emit("data", Buffer.from("out"));
     child.stderr.emit("data", Buffer.from("err"));
     child.emit("close", 0);
@@ -92,7 +98,12 @@ describe("sh runner coverage", () => {
 
   test("spawn errors resolve with code 127", async () => {
     const { spawnFn, child } = fakeSpawn();
-    const pending = runExternalProcess("cmd", [], { cwd: process.cwd() }, spawnFn);
+    const pending = runExternalProcess(
+      "cmd",
+      [],
+      { cwd: process.cwd() },
+      spawnFn,
+    );
     child.emit("error", new Error("ENOENT"));
     const result = await pending;
     expect(result.exitCode).toBe(127);
@@ -100,7 +111,10 @@ describe("sh runner coverage", () => {
   });
 
   test("timeouts kill the child and resolve 124", async () => {
-    const { spawnFn, child } = fakeSpawn({ killThrows: true, destroyThrows: true });
+    const { spawnFn, child } = fakeSpawn({
+      killThrows: true,
+      destroyThrows: true,
+    });
     const result = await runExternalProcess(
       "cmd",
       [],

@@ -80,7 +80,12 @@ describe("suggest coverage", () => {
   test("SuggestionIndex afterTool failure uses onError", () => {
     const index = new SuggestionIndex();
     const specs: SuggestionSpec[] = [
-      { role: "role.a", tool: "tool.a", useWhen: "when a", onError: ["role.b"] },
+      {
+        role: "role.a",
+        tool: "tool.a",
+        useWhen: "when a",
+        onError: ["role.b"],
+      },
       { role: "role.b", tool: "tool.b", useWhen: "when b" },
     ];
     index.add(specs);

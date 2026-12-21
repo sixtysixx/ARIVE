@@ -25,10 +25,22 @@ interface Redirect {
   target: string;
 }
 
+interface Arg {
+  value: string;
+  glob: boolean;
+}
+
 interface SimpleCmd {
-  argv: string[];
+  argv: Arg[];
   redirects: Redirect[];
   envAssigns: Record<string, string>;
+  stdinFile?: string;
+}
+
+interface Token {
+  kind: "word" | "op";
+  value: string;
+  glob: boolean;
 }
 
 type Pipeline = SimpleCmd[];
@@ -48,16 +60,13 @@ function expandTokenVars(raw: string, env: Record<string, string>): string {
   );
 }
 
-function tokenizeCommand(
-  input: string,
-  env: Record<string, string>,
-): Array<{ kind: "word" | "op"; value: string }> {
-  const tokens: Array<{ kind: "word" | "op"; value: string }> = [];
+function tokenizeCommand(input: string, env: Record<string, string>): Token[] {
+  const tokens: Token[] = [];
   let i = 0;
   const len = input.length;
 
-  const pushWord = (w: string) => {
-    tokens.push({ kind: "word", value: w });
+  const pushWord = (w: string, glob: boolean) => {
+    tokens.push({ kind: "word", value: w, glob });
   };
 
   while (i < len) {
@@ -72,28 +81,30 @@ function tokenizeCommand(
     }
     const two = input.slice(i, i + 2);
     if (two === "&&" || two === "||" || two === ">>" || two === "&>") {
-      tokens.push({ kind: "op", value: two });
+      tokens.push({ kind: "op", value: two, glob: false });
       i += 2;
       continue;
     }
     if (input.slice(i, i + 4) === "2>&1") {
-      tokens.push({ kind: "op", value: "2>&1" });
+      tokens.push({ kind: "op", value: "2>&1", glob: false });
       i += 4;
       continue;
     }
     if (input.slice(i, i + 2) === "2>" || input.slice(i, i + 3) === "2>>") {
       const op = input.slice(i, i + 3) === "2>>" ? "2>>" : "2>";
-      tokens.push({ kind: "op", value: op });
+      tokens.push({ kind: "op", value: op, glob: false });
       i += op.length;
       continue;
     }
     if (ch === "|" || ch === ";" || ch === ">" || ch === "<") {
-      tokens.push({ kind: "op", value: ch });
+      tokens.push({ kind: "op", value: ch, glob: false });
       i += 1;
       continue;
     }
 
     let word = "";
+    let hasGlob = false;
+    let hadQuote = false;
     while (i < len) {
       const c = input[i]!;
       if (
@@ -107,12 +118,14 @@ function tokenizeCommand(
         break;
       }
       if (c === "'") {
+        hadQuote = true;
         i += 1;
         while (i < len && input[i] !== "'") {
           word += input[i++];
         }
         i += 1; // closing '
       } else if (c === '"') {
+        hadQuote = true;
         i += 1;
         let inner = "";
         while (i < len && input[i] !== '"') {
@@ -136,6 +149,7 @@ function tokenizeCommand(
         i + 1 < len &&
         !/^[A-Za-z]:\\/.test(input.slice(Math.max(0, i - 2), i + 2))
       ) {
+        hadQuote = true;
         // Preserve Windows path backslashes when token starts with drive letter; otherwise unescape.
         if (word.includes(":\\") || word.includes(":/")) {
           word += c;
@@ -153,10 +167,21 @@ function tokenizeCommand(
         ) {
           rawChunk += input[i++];
         }
+        if (/[*?[]/.test(rawChunk)) hasGlob = true;
         word += expandTokenVars(rawChunk, env);
       }
     }
-    pushWord(word === "/dev/null" ? "NUL" : normalizeWindowsPath(word));
+    if (
+      !hadQuote &&
+      (word === "~" || word.startsWith("~/") || word.startsWith("~\\"))
+    ) {
+      const home = os.homedir();
+      word = `${home}${word.slice(1)}`;
+    }
+    pushWord(
+      word === "/dev/null" ? "NUL" : normalizeWindowsPath(word),
+      hasGlob,
+    );
   }
   return tokens;
 }
@@ -187,6 +212,16 @@ function parseSequence(input: string, env: Record<string, string>): SeqItem[] {
             idx += 1;
             continue;
           }
+          if (tok.value === "<") {
+            const target = toks[idx + 1]?.value;
+            if (!target)
+              throw new Error(
+                "syntax error: missing redirect target after '<'",
+              );
+            cmd.stdinFile = target;
+            idx += 2;
+            continue;
+          }
           if (
             tok.value === ">" ||
             tok.value === ">>" ||
@@ -211,8 +246,6 @@ function parseSequence(input: string, env: Record<string, string>): SeqItem[] {
             idx += 2;
             continue;
           }
-          idx += 1;
-          continue;
         }
 
         if (
@@ -222,7 +255,7 @@ function parseSequence(input: string, env: Record<string, string>): SeqItem[] {
           const eq = tok.value.indexOf("=");
           cmd.envAssigns[tok.value.slice(0, eq)] = tok.value.slice(eq + 1);
         } else {
-          cmd.argv.push(tok.value);
+          cmd.argv.push({ value: tok.value, glob: tok.glob });
         }
         idx += 1;
       }
@@ -251,6 +284,122 @@ function parseSequence(input: string, env: Record<string, string>): SeqItem[] {
   }
 
   return seq;
+}
+
+function globSegmentToRegExp(segment: string): RegExp {
+  let re = "^";
+  for (let i = 0; i < segment.length; i++) {
+    const c = segment[i]!;
+    if (c === "*") re += ".*";
+    else if (c === "?") re += ".";
+    else if (c === "[") {
+      const end = segment.indexOf("]", i + 1);
+      if (end === -1) {
+        re += "\\[";
+      } else {
+        let body = segment.slice(i + 1, end);
+        if (body.startsWith("!")) body = `^${body.slice(1)}`;
+        re += `[${body}]`;
+        i = end;
+      }
+    } else if (".^$+(){}|\\".includes(c)) {
+      re += `\\${c}`;
+    } else re += c;
+  }
+  return new RegExp(`${re}$`);
+}
+
+export function expandGlob(
+  pattern: string,
+  cwd: string,
+  root?: string,
+): string[] {
+  const normalized = pattern.replace(/\\/g, "/");
+  const hasDrive = /^[A-Za-z]:\//.test(normalized);
+  const isUnixAbs = normalized.startsWith("/");
+  const prefix = hasDrive ? `${normalized.slice(0, 2)}/` : isUnixAbs ? "/" : "";
+  const rest = hasDrive
+    ? normalized.slice(2)
+    : isUnixAbs
+      ? normalized.slice(1)
+      : normalized;
+  const segments = rest.split("/").filter((s) => s.length > 0);
+  const startAbs = hasDrive ? prefix : isUnixAbs ? "/" : cwd;
+  const found: string[] = [];
+  const walk = (absDir: string, disp: string, idx: number): void => {
+    if (idx >= segments.length) {
+      found.push(disp);
+      return;
+    }
+    const seg = segments[idx]!;
+    if (seg === "**") {
+      walk(absDir, disp, idx + 1);
+      for (const e of fs.readdirSync(absDir, { withFileTypes: true })) {
+        if (!e.isDirectory() || e.name.startsWith(".")) continue;
+        walk(
+          path.join(absDir, e.name),
+          disp === "" ? e.name : `${disp}/${e.name}`,
+          idx,
+        );
+      }
+      return;
+    }
+    if (!/[*?[]/.test(seg)) {
+      const nextAbs = path.join(absDir, seg);
+      if (!fs.existsSync(nextAbs)) return;
+      const nextDisp = disp === "" ? seg : `${disp}/${seg}`;
+      if (idx === segments.length - 1) found.push(nextDisp);
+      else if (fs.statSync(nextAbs).isDirectory())
+        walk(nextAbs, nextDisp, idx + 1);
+      return;
+    }
+    const re = globSegmentToRegExp(seg);
+    for (const e of fs.readdirSync(absDir, { withFileTypes: true })) {
+      if (e.name.startsWith(".") && !seg.startsWith(".")) continue;
+      if (!re.test(e.name)) continue;
+      const nextDisp = disp === "" ? e.name : `${disp}/${e.name}`;
+      if (idx === segments.length - 1) found.push(nextDisp);
+      else if (e.isDirectory())
+        walk(path.join(absDir, e.name), nextDisp, idx + 1);
+    }
+  };
+  walk(startAbs, "", 0);
+  let results = found.map((part) => `${prefix}${part}`);
+  if (root) {
+    results = results.filter((r) => {
+      try {
+        resolvePathScoped(cwd, r, root, "read");
+        return true;
+      } catch {
+        return false;
+      }
+    });
+  }
+  return results.sort();
+}
+
+function expandStageArgs(
+  cmd: SimpleCmd,
+  cwd: string,
+  root?: string,
+): SimpleCmd {
+  if (!cmd.argv.some((a) => a.glob)) return cmd;
+  const argv: Arg[] = [];
+  for (const a of cmd.argv) {
+    if (!a.glob) {
+      argv.push(a);
+      continue;
+    }
+    let matches: string[] = [];
+    try {
+      matches = expandGlob(a.value, cwd, root);
+    } catch {
+      matches = [];
+    }
+    if (matches.length === 0) argv.push(a);
+    else for (const m of matches) argv.push({ value: m, glob: false });
+  }
+  return { ...cmd, argv };
 }
 
 function parseFetchArgs(args: string[], ctx: BuiltinCtx): FetchOptions {
@@ -340,8 +489,9 @@ async function runSimple(
     };
   }
 
-  const [bin, ...rest] = cmd.argv;
-  const lower = bin!.toLowerCase();
+  const bin = cmd.argv[0]!.value;
+  const rest = cmd.argv.slice(1).map((a) => a.value);
+  const lower = bin.toLowerCase();
 
   if (lower === "fetch") {
     try {
@@ -378,7 +528,11 @@ async function runSimple(
     const subBin = rest[0] ?? "echo";
     const subArgs = [...rest.slice(1), ...items];
     return runSimple(
-      { argv: [subBin, ...subArgs], redirects: [], envAssigns: {} },
+      {
+        argv: [subBin, ...subArgs].map((value) => ({ value, glob: false })),
+        redirects: [],
+        envAssigns: {},
+      },
       ctx,
       timeoutMs,
       fetch,
@@ -404,7 +558,7 @@ async function runSimple(
     };
   }
 
-  const ext = await runExternalProcess(bin!, rest, {
+  const ext = await runExternalProcess(bin, rest, {
     cwd: ctx.cwd,
     timeoutMs,
     stdin: ctx.stdin,
@@ -500,14 +654,30 @@ export async function runShellCommand(
     let pipeCode = 0;
 
     for (let pIdx = 0; pIdx < item.pipeline.length; pIdx++) {
-      const stage = item.pipeline[pIdx]!;
+      const stage = expandStageArgs(item.pipeline[pIdx]!, cwd, root);
+      let stageInput = pipeInput;
+      if (stage.stdinFile !== undefined) {
+        if (stage.stdinFile === "NUL") {
+          stageInput = "";
+        } else
+          try {
+            const abs = resolvePathScoped(cwd, stage.stdinFile, root, "read");
+            stageInput = workspaceCache.readTextVerified(abs);
+          } catch (err) {
+            pipeStderr += `${stage.stdinFile}: ${(err as Error).message}\n`;
+            pipeInput = "";
+            pipeStdout = "";
+            pipeCode = 1;
+            continue;
+          }
+      }
       const res = await runSimple(
         stage,
         {
           cwd,
           root,
           env,
-          stdin: pipeInput,
+          stdin: stageInput,
           onWriteFile: (abs) => workspaceCache.invalidatePath(abs),
         },
         timeoutMs,

@@ -123,14 +123,30 @@ describe("hooks coverage", () => {
       content: [{ type: "text", text: "result" }],
       isError: false,
     } as any;
-    const outcome = { violations: [{ rule: "warn-rule", action: "warn" as const, kind: "violation" as const, guidance: "fixme", match: "todo" }], degraded: [], blocked: false, scannedChars: 0 };
+    const outcome = {
+      violations: [
+        {
+          rule: "warn-rule",
+          action: "warn" as const,
+          kind: "violation" as const,
+          guidance: "fixme",
+          match: "todo",
+        },
+      ],
+      degraded: [],
+      blocked: false,
+      scannedChars: 0,
+    };
     const out = hooks.annotate("tool", result, outcome);
     expect(out.content.length).toBeGreaterThan(1);
   });
 
   test("annotate disabled returns result unchanged", () => {
     const hooks = new HookEngine(makeHooksConfig({ enabled: false }));
-    const result = { content: [{ type: "text", text: "result" }], isError: false } as any;
+    const result = {
+      content: [{ type: "text", text: "result" }],
+      isError: false,
+    } as any;
     const out = hooks.annotate("tool", result);
     expect(out).toBe(result);
   });
@@ -144,7 +160,12 @@ describe("hooks coverage", () => {
   });
 
   test("blockedResult returns CallToolResult", () => {
-    const outcome = { violations: [], blocked: true, degraded: [], scannedChars: 0 };
+    const outcome = {
+      violations: [],
+      blocked: true,
+      degraded: [],
+      scannedChars: 0,
+    };
     const result = blockedResult(outcome);
     expect(result.isError).toBe(true);
     expect(result.content[0].type).toBe("text");
@@ -158,7 +179,12 @@ describe("hooks coverage", () => {
             id: "ast-rule",
             scope: "args",
             action: "block",
-            astCondition: { pattern: "foo", lang: "typescript", selector: "", strictness: "ast" },
+            astCondition: {
+              pattern: "foo",
+              lang: "typescript",
+              selector: "",
+              strictness: "ast",
+            },
             guidance: "ast match",
           },
         ],
@@ -203,7 +229,11 @@ function astConfig(): HooksConfig {
 describe("hooks coverage extras", () => {
   test("invalid JSON from ast-grep is reported as failed", async () => {
     const hooks = new HookEngine(astConfig(), {
-      run: fakeRun({ code: 0, stdout: "not json", stderr: "Error: bad output" }),
+      run: fakeRun({
+        code: 0,
+        stdout: "not json",
+        stderr: "Error: bad output",
+      }),
     });
     const outcome = await hooks.checkCall("tool", { x: "foo" });
     expect(outcome.degraded.length).toBeGreaterThan(0);

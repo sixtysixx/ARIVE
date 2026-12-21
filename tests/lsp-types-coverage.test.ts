@@ -20,13 +20,22 @@ describe("lsp types coverage", () => {
   });
 
   test("LspRange", () => {
-    const r: LspRange = { start: { line: 0, character: 0 }, end: { line: 1, character: 5 } };
+    const r: LspRange = {
+      start: { line: 0, character: 0 },
+      end: { line: 1, character: 5 },
+    };
     expect(r.start.line).toBe(0);
     expect(r.end.character).toBe(5);
   });
 
   test("LspTextEdit", () => {
-    const e: LspTextEdit = { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } }, newText: "abc" };
+    const e: LspTextEdit = {
+      range: {
+        start: { line: 0, character: 0 },
+        end: { line: 0, character: 3 },
+      },
+      newText: "abc",
+    };
     expect(e.newText).toBe("abc");
   });
 
@@ -34,8 +43,14 @@ describe("lsp types coverage", () => {
     const s: LspDocumentSymbol = {
       name: "foo",
       kind: 1,
-      range: { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } },
-      selectionRange: { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } },
+      range: {
+        start: { line: 0, character: 0 },
+        end: { line: 0, character: 3 },
+      },
+      selectionRange: {
+        start: { line: 0, character: 0 },
+        end: { line: 0, character: 3 },
+      },
     };
     expect(s.name).toBe("foo");
   });
@@ -44,19 +59,34 @@ describe("lsp types coverage", () => {
     const s: LspSymbolInformation = {
       name: "bar",
       kind: 2,
-      location: { uri: "file:///x", range: { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } } },
+      location: {
+        uri: "file:///x",
+        range: {
+          start: { line: 0, character: 0 },
+          end: { line: 0, character: 3 },
+        },
+      },
     };
     expect(s.name).toBe("bar");
   });
 
   test("LspLocation", () => {
-    const l: LspLocation = { uri: "file:///x", range: { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } } };
+    const l: LspLocation = {
+      uri: "file:///x",
+      range: {
+        start: { line: 0, character: 0 },
+        end: { line: 0, character: 3 },
+      },
+    };
     expect(l.uri).toBe("file:///x");
   });
 
   test("LspDiagnostic", () => {
     const d: LspDiagnostic = {
-      range: { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } },
+      range: {
+        start: { line: 0, character: 0 },
+        end: { line: 0, character: 3 },
+      },
       message: "error",
       severity: 1,
       source: "tsc",
@@ -68,14 +98,32 @@ describe("lsp types coverage", () => {
   test("LspTextDocumentEdit", () => {
     const e: LspTextDocumentEdit = {
       textDocument: { uri: "file:///x" },
-      edits: [{ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } }, newText: "abc" }],
+      edits: [
+        {
+          range: {
+            start: { line: 0, character: 0 },
+            end: { line: 0, character: 3 },
+          },
+          newText: "abc",
+        },
+      ],
     };
     expect(e.textDocument.uri).toBe("file:///x");
   });
 
   test("LspWorkspaceEdit", () => {
     const e: LspWorkspaceEdit = {
-      changes: { "file:///x": [{ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } }, newText: "abc" }] },
+      changes: {
+        "file:///x": [
+          {
+            range: {
+              start: { line: 0, character: 0 },
+              end: { line: 0, character: 3 },
+            },
+            newText: "abc",
+          },
+        ],
+      },
     };
     expect(Object.keys(e.changes ?? {}).length).toBe(1);
   });

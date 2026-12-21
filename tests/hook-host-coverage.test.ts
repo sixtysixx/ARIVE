@@ -26,18 +26,22 @@ describe("hook-host coverage", () => {
       expect(support).toBeDefined();
       expect(support.host).toBe(host);
       expect(["json", "yaml", "managed-ts"]).toContain(support.format);
-      expect([
-        "decision",
-        "hookSpecificOutput",
-        "action",
-      ]).toContain(support.denyShape);
+      expect(["decision", "hookSpecificOutput", "action"]).toContain(
+        support.denyShape,
+      );
       expect(typeof support.timeout).toBe("number");
       expect(typeof support.allow).toBe("string");
     }
   });
 
   test("JSON hosts use json format", () => {
-    for (const host of ["antigravity", "claude-code", "zcode", "gemini-cli", "dsh"] as HookHost[]) {
+    for (const host of [
+      "antigravity",
+      "claude-code",
+      "zcode",
+      "gemini-cli",
+      "dsh",
+    ] as HookHost[]) {
       expect(CLIENT_HOOK_SUPPORT[host].format).toBe("json");
     }
   });
@@ -47,7 +51,13 @@ describe("hook-host coverage", () => {
   });
 
   test("managed hosts use managed-ts format", () => {
-    for (const host of ["pi", "omp", "omo", "opencode", "kilo-code"] as HookHost[]) {
+    for (const host of [
+      "pi",
+      "omp",
+      "omo",
+      "opencode",
+      "kilo-code",
+    ] as HookHost[]) {
       expect(CLIENT_HOOK_SUPPORT[host].format).toBe("managed-ts");
     }
   });

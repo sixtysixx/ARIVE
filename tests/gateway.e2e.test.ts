@@ -155,7 +155,9 @@ describe("gateway end to end", () => {
       },
     });
     // The retired ruleset must not resurface as a tool.
-    expect(names.some((name) => name.startsWith(`${["fa", "ble"].join("")}_`))).toBe(false);
+    expect(
+      names.some((name) => name.startsWith(`${["fa", "ble"].join("")}_`)),
+    ).toBe(false);
     expect(names.every((name) => !name.startsWith("think_"))).toBe(true);
 
     expect(await waitForTool("lsp_echo")).toBe(true);
@@ -194,7 +196,6 @@ describe("gateway end to end", () => {
     expect(tools).toContain("lh_start_run");
     expect(payload.namespaces.lh?.usable).toBe(true);
   }, 20_000);
-
 
   test("blocks a tool call before it executes", async () => {
     const result = await client.callTool({
