@@ -324,17 +324,35 @@ describe("verify_status", () => {
     expect(byName.get("lake")?.available).toBe(true);
   });
 
-  test("returns errorResult when the runner throws", async () => {
-    const { run } = makeRun(() => {
-      throw new Error("runner exploded");
+  test("reports a rejected version check without hiding the other tool", async () => {
+    const { run } = makeRun((command) => {
+      if (command === "lean") {
+        throw new Error("runner exploded");
+      }
+      return exec({ stdout: "Lake version\n" });
     });
     const result = await callTool(
       { run, env: {}, now: fakeClock() },
       "verify_status",
       {},
     );
-    expect(result.isError).toBe(true);
-    expect(body<{ error: string }>(result).error).toBe("runner exploded");
+    expect(result.isError).toBeUndefined();
+    const payload = body<{
+      ok: boolean;
+      tools: Array<{
+        name: string;
+        available: boolean;
+        version: string;
+        error?: string;
+      }>;
+    }>(result);
+    expect(payload.ok).toBe(false);
+    const byName = new Map(payload.tools.map((entry) => [entry.name, entry]));
+    expect(byName.get("lean")?.available).toBe(false);
+    expect(byName.get("lean")?.version).toBe("");
+    expect(byName.get("lean")?.error).toBe("runner exploded");
+    expect(byName.get("lake")?.available).toBe(true);
+    expect(byName.get("lake")?.version).toBe("Lake version");
   });
 });
 

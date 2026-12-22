@@ -45,7 +45,7 @@ def fieldValue (fm : String) (key : String) : Option String :=
 
 def tailLines (text : String) (n : Nat) : String :=
   let lines := text.splitOn "\n"
-  let start := lines.length - n
+  let start := if n >= lines.length then 0 else lines.length - n
   String.intercalate "\n" (lines.drop start)
 
 def parseJsonFile (path : System.FilePath) : IO Lean.Json := do

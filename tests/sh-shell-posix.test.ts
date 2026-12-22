@@ -96,7 +96,7 @@ describe("sh shell posix: expandGlob helper", () => {
       const matches = expandGlob(`${fwd}/a*.ts`, dir);
       expect(matches).toContain(`${fwd}/a.ts`);
     } else {
-      expect(() => expandGlob("C:/nope/*.ts", dir)).toThrow();
+      expect(expandGlob("C:/nope/*.ts", dir)).toEqual([]);
       const matches = expandGlob(`${fwd}/a*.ts`, dir);
       expect(matches).toContain(`${fwd}/a.ts`);
     }

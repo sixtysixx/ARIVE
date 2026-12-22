@@ -319,6 +319,30 @@ describe("index coverage: gateway wiring", () => {
     await gateway.shutdown("test");
   });
 
+  test("dispatches pipeline tools through gateway role resolution", async () => {
+    const dir = tempDir();
+    const config = testConfig(dir);
+    const gateway = createGateway(config);
+    const handlers = handlersOf(gateway.server);
+    const result = (await handlers.get("tools/call")!({
+      method: "tools/call",
+      params: {
+        name: "arive_reasoned_debug",
+        arguments: { symptom: "pipeline wiring" },
+      },
+    })) as CallToolResult;
+    expect(result.isError).toBeUndefined();
+    const payload = JSON.parse(textOf(result)) as {
+      ok: boolean;
+      steps: Array<{ step: string; status: string }>;
+    };
+    expect(payload.ok).toBe(false);
+    expect(payload.steps.some((step) => step.step === "dap_launch")).toBe(
+      true,
+    );
+    await gateway.shutdown("test");
+  });
+
   test("compression applies only to compressible tools when enabled", async () => {
     const dir = tempDir();
     const config = testConfig(dir);

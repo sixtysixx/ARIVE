@@ -1,6 +1,6 @@
 ---
 name: grill-me
-description: A relentless interview to sharpen a plan or design.
+description: "A relentless frontier-round interview that sharpens a plan or design before building. Use when the user asks to grill, stress-test, or pressure-check a plan, spec, or design."
 disable-model-invocation: true
 ---
 

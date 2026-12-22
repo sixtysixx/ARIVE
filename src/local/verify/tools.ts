@@ -130,56 +130,63 @@ export function createVerifyTools(deps: VerifyDeps = {}): LocalTool[] {
         next: ["verify_init", "verify_lean"],
       },
       handler: async () => {
-        try {
-          const specs = [
-            {
-              name: "lean",
-              binary: leanBin,
-              args: ["--version"],
-              install: LEAN_INSTALL,
-            },
-            {
-              name: "lake",
-              binary: lakeBin,
-              args: ["--version"],
-              install: LEAN_INSTALL,
-            },
-          ];
-          const tools = await Promise.all(
-            specs.map(async (spec) => {
-              const result = await run(spec.binary, spec.args, {
-                timeoutMs: 5_000,
-                maxBytes: STATUS_MAX_OUTPUT_BYTES,
-              });
-              const available =
-                result.outcome === "exited" && result.code === 0;
-              const version = available
-                ? firstLine(result.stdout) || firstLine(result.stderr)
-                : "";
-              const error = available
-                ? undefined
-                : firstLine(result.stderr) ||
-                  firstLine(result.stdout) ||
-                  (result.outcome === "exited"
-                    ? "exit code " + result.code
-                    : result.outcome);
-              return {
-                name: spec.name,
-                binary: spec.binary,
-                available,
-                version,
-                install: spec.install,
-                ...(error !== undefined ? { error } : {}),
-              };
-            }),
-          );
-          return textResult({
-            ok: tools.every((tool) => tool.available),
-            tools,
-          });
-        } catch (error) {
-          return errorResult(errorMessage(error));
-        }
+        const specs = [
+          {
+            name: "lean",
+            binary: leanBin,
+            args: ["--version"],
+            install: LEAN_INSTALL,
+          },
+          {
+            name: "lake",
+            binary: lakeBin,
+            args: ["--version"],
+            install: LEAN_INSTALL,
+          },
+        ];
+        const settled = await Promise.allSettled(
+          specs.map(async (spec) => {
+            const result = await run(spec.binary, spec.args, {
+              timeoutMs: 5_000,
+              maxBytes: STATUS_MAX_OUTPUT_BYTES,
+            });
+            const available = result.outcome === "exited" && result.code === 0;
+            const version = available
+              ? firstLine(result.stdout) || firstLine(result.stderr)
+              : "";
+            const error = available
+              ? undefined
+              : firstLine(result.stderr) ||
+                firstLine(result.stdout) ||
+                (result.outcome === "exited"
+                  ? "exit code " + result.code
+                  : result.outcome);
+            return {
+              name: spec.name,
+              binary: spec.binary,
+              available,
+              version,
+              install: spec.install,
+              ...(error !== undefined ? { error } : {}),
+            };
+          }),
+        );
+        const tools = settled.map((outcome, index) => {
+          if (outcome.status === "fulfilled") return outcome.value;
+          const spec = specs[index]!;
+          return {
+            name: spec.name,
+            binary: spec.binary,
+            available: false,
+            version: "",
+            install: spec.install,
+            error: errorMessage(outcome.reason),
+          };
+        });
+        return textResult({
+          ok: tools.every((tool) => tool.available),
+          tools,
+        });
       },
     },
     {
@@ -211,13 +218,14 @@ export function createVerifyTools(deps: VerifyDeps = {}): LocalTool[] {
       handler: async (args) => {
         try {
           const abs = path.resolve(requireString(args, "path", "verify_init"));
-          if (fs.existsSync(abs) && !fs.statSync(abs).isDirectory()) {
+          const stat = await fs.promises.stat(abs).catch(() => undefined);
+          if (stat && !stat.isDirectory()) {
             throw new Error(`Path is a file: ${abs}.`);
           }
           const name = sanitizePackageName(
             optionalString(args, "name") ?? path.basename(abs),
           );
-          fs.mkdirSync(abs, { recursive: true });
+          await fs.promises.mkdir(abs, { recursive: true });
           const scaffold: Array<[string, string]> = [
             ["lean-toolchain", "leanprover/lean4:stable\n"],
             [
@@ -233,10 +241,16 @@ export function createVerifyTools(deps: VerifyDeps = {}): LocalTool[] {
           const existing: string[] = [];
           for (const [file, content] of scaffold) {
             const full = path.join(abs, file);
-            if (fs.existsSync(full)) {
+            const alreadyThere = await fs.promises
+              .stat(full)
+              .then(
+                () => true,
+                () => false,
+              );
+            if (alreadyThere) {
               existing.push(file);
             } else {
-              fs.writeFileSync(full, content);
+              await fs.promises.writeFile(full, content);
               created.push(file);
             }
           }

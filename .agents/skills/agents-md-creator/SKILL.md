@@ -1,21 +1,14 @@
 ---
 name: agents-md-creator
-description: >-
-  Create an AGENTS.md (or equivalent agent-recognized markdown file such as CLAUDE.md,
-  .cursorrules, .github/copilot-instructions.md) that coding agents automatically read.
-  Prompts the agent to use ARIVE and to research online for the best solution(s) whenever
-  available. Use when bootstrapping a repo, onboarding agents, or standardizing agent guidance.
+description: "Creates an AGENTS.md (or equivalent agent-recognized markdown file such as CLAUDE.md, .cursorrules, or .github/copilot-instructions.md) that coding agents automatically read. Prompts the agent to use ARIVE tools and to research online for the best solution when available. Use when bootstrapping a repo, onboarding agents, or standardizing agent guidance. Not for editing README or API docs."
 version: 1.0.0
 ---
 
-# Agent-Recognized Markdown Creator (`agents-md-creator`)
+# Agent-Recognized Markdown Creator
 
-Creates a markdown file that coding agents automatically discover and read, instructing them
-to leverage ARIVE and to research online for the best available solutions.
+Creates a markdown file that coding agents automatically discover and read, instructing them to use ARIVE and to research online for the best available solution. Keep the generated file short and actionable; agents read it on every task.
 
----
-
-## Recognized Files (in priority order)
+## Recognized files (in priority order)
 
 1. `AGENTS.md` (root) — universal; read by most agents (omp, Codex, Claude Code, Cursor, Copilot).
 2. `CLAUDE.md` (root) — Claude Code.
@@ -25,101 +18,85 @@ to leverage ARIVE and to research online for the best available solutions.
 
 Prefer `AGENTS.md` unless the user targets a specific agent.
 
----
-
-## Core Directives
-
-1. **ARIVE-first**: Instruct the agent to use ARIVE tools (search, rag, mem, fable, guard, context, lsp, dap) before ad-hoc exploration.
-2. **Research online**: Instruct the agent to search the web for best practices/solutions when a task is non-trivial or unfamiliar, citing sources.
-3. **Project-specific**: Capture build/test/lint commands, conventions, architecture, and constraints from the actual repo.
-4. **Concise & actionable**: Short sections, imperative language, no filler.
-
----
-
 ## Workflow
 
-### 1. Detect project context
+1. **Detect project context.** Read the manifest and docs before writing:
+   - Manifests/task files: `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `Makefile`, CI config.
+   - Existing `README.md`, `AGENTS.md`, `CLAUDE.md` (merge, do not clobber).
+   - Identify language, framework, test runner, linter, build tool, and the real verification commands.
+2. **Determine the target file.** Default to `AGENTS.md` at the repo root. If the user targets a specific agent, use its recognized file from the list above.
+3. **Generate the required sections.** Fill in real commands and conventions from the repo, not placeholders:
 
-- Read `package.json` / `pyproject.toml` / `Cargo.toml` / `go.mod` / `Makefile` for commands.
-- Read existing `README.md`, `AGENTS.md`, `CLAUDE.md` if present (merge, don't clobber).
-- Identify language, framework, test runner, linter, build tool.
+   ```markdown
+   # AGENTS.md
 
-### 2. Determine target file
+   ## Project
 
-- Default `AGENTS.md` at repo root.
-- If user specifies agent/tool, use its recognized file.
+   <one-line description + stack>
 
-### 3. Generate content with required sections
+   ## Commands
 
-```markdown
-# AGENTS.md
+   - Build: `<cmd>`
+   - Test: `<cmd>`
+   - Lint/Typecheck: `<cmd>`
 
-## Project
+   ## Conventions
 
-<one-line description + stack>
+   <bullets: imports, naming, style, module resolution>
 
-## Commands
+   ## Architecture
 
-- Build: `<cmd>`
-- Test: `<cmd>`
-- Lint/Typecheck: `<cmd>`
+   <key dirs/modules, data flow>
 
-## Conventions
+   ## Agent Instructions
 
-<bullets: imports, naming, style, module resolution>
+   - Use ARIVE tools before ad-hoc exploration (see ARIVE Usage).
+   - For non-trivial or unfamiliar tasks, research online and cite sources.
+   - Run the project's lint/typecheck/tests before declaring done.
+   - Do not fabricate output; verify claims.
+   ```
 
-## Architecture
+4. **Always include the ARIVE usage block.** List only tools that exist in the current gateway; check with `arive_capabilities` when unsure:
 
-<key dirs/modules, data flow>
+   ```markdown
+   ## ARIVE Usage
 
-## Agent Instructions
+   - `search_query` / `search_files`: locate literal strings and files.
+   - `lsp_*` (`get_symbols_overview`, `find_symbol`, `find_referencing_symbols`, `get_diagnostics`): navigate and edit symbols.
+   - `rag_index` + `rag_query`: retrieve passages by concept from an indexed corpus.
+   - `mem_recall` / `mem_remember`: persist durable decisions and findings.
+   - `sh_run` / `sh_run_batch` / `sh_session`: run shell commands and tests.
+   - `web_search` / `read_url`: research current docs and APIs online.
+   - `verify_status` → `verify_init` → `verify_statement` → `verify_lean`: check Lean toolchains and proofs when relevant.
+   - `arive_guard`: check generated text against guard rules.
+   - `context_compress` / `context_retrieve`: handle oversized outputs losslessly.
+   ```
 
-- Use ARIVE for code search (search_query/search_files), retrieval (rag_query), memory (mem_recall/mem_remember), planning (fable_plan), and verification (fable_judge) before ad-hoc exploration.
-- For non-trivial or unfamiliar tasks, research online (web_search) for best practices and cite sources; prefer primary/official docs.
-- Run the project's lint/typecheck/tests before declaring done.
-- Do not fabricate output; verify claims.
-```
+5. **Always include the online research block.**
 
-### 4. ARIVE usage block (always include)
+   ```markdown
+   ## Online Research
 
-```markdown
-## ARIVE Usage
+   - For unfamiliar APIs, frameworks, or error messages, search the web first.
+   - Prefer official docs, RFCs, and primary sources; cite URLs.
+   - Cross-check multiple sources before adopting a solution.
+   ```
 
-- `search_query` / `search_files`: locate code.
-- `rag_index` + `rag_query`: retrieve from indexed corpus.
-- `mem_recall` / `mem_remember`: durable decisions/findings.
-- `fable_method` → `fable_plan` → `fable_judge`: plan and verify work.
-- `arive_guard`: check generated text against rules.
-- `context_compress` / `context_retrieve`: handle oversized outputs.
-```
-
-### 5. Online research block (always include)
-
-```markdown
-## Online Research
-
-- For unfamiliar APIs, frameworks, or error messages, search the web first.
-- Prefer official docs, RFCs, and primary sources; cite URLs.
-- Cross-check multiple sources before adopting a solution.
-```
-
-### 6. Write file
-
-- Use `write` for new file; for existing, merge sections preserving user content.
-- Never delete unrelated content.
-
----
+6. **Write the file.** Use `write` for a new file. For an existing file, merge sections and preserve user-authored content; never delete unrelated content. Point to other agent files instead of duplicating when they must stay in sync.
 
 ## Verification
 
-- Confirm file exists at expected path.
-- Confirm required sections present (Project, Commands, Conventions, Agent Instructions, ARIVE Usage, Online Research).
-- Run a quick grep for "ARIVE" and "research" to ensure directives included.
+Before finishing, confirm:
 
----
+- [ ] The file exists at the expected path and keeps pre-existing user content.
+- [ ] Required sections are present: Project, Commands, Conventions, Architecture, Agent Instructions, ARIVE Usage, Online Research.
+- [ ] Commands are real commands from the repo's manifest or docs (not guessed).
+- [ ] The text mentions ARIVE and online research so the directives survive edits.
+- [ ] The file stays under about 200 lines.
 
-## Notes
+## Rules
 
-- Keep under ~200 lines; agents read these on every task.
-- Update when commands/conventions change.
-- If multiple agent files exist, keep them in sync or point one to the other.
+- Read the repo first; do not invent commands, structure, or conventions.
+- Prefer `AGENTS.md` unless the user targets a specific agent.
+- Keep the generated file concise: short sections, imperative language, no filler.
+- Update the file when commands or conventions change; if multiple agent files exist, keep them in sync or cross-reference them.
