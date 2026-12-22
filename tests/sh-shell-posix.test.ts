@@ -106,6 +106,7 @@ describe("sh shell posix: expandGlob helper", () => {
     const dir = tempDir();
     const root = path.join(dir, "sub");
     expect(expandGlob("*.ts", root, root)).toEqual(["d.ts"]);
+    expect(expandGlob("../a.ts", root, root)).toEqual([]);
     expect(expandGlob("../*.ts", dir, root)).toEqual([]);
   });
 });
