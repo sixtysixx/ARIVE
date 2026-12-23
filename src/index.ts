@@ -13,6 +13,7 @@ import {
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { ContextCompressor } from "./core/compressor.js";
 import { buildInstructions, namespaceOfTool } from "./core/catalog.js";
+import { VERSION } from "./core/version.js";
 import { loadConfig, type AriveConfig } from "./core/config.js";
 import { blockedResult, HookEngine } from "./core/hooks.js";
 import { errorMessage, log } from "./core/log.js";
@@ -39,6 +40,12 @@ import { evaluatePreToolUseHook } from "./cli/hook-eval.js";
 import { runDoctor, runInstall, runUninstall } from "./cli/install.js";
 import { type HomePaths } from "./cli/paths.js";
 import { runUpdate } from "./cli/update.js";
+import {
+  compareChangelog,
+  formatChangelogDiff,
+  readStoredUpdateVersion,
+  writeStoredUpdateVersion,
+} from "./cli/changelog.js";
 import { CLIENT_HOOK_SUPPORT, type HookHost } from "./core/hook-host.js";
 export type CliAction =
   | { kind: "mcp"; configPath?: string; verbose: boolean; error?: string }
@@ -232,6 +239,8 @@ export async function handleCli(
       (await runUpdate({ branch: parsed.branch, dryRun: parsed.dryRun })) +
         "\n",
     );
+    const diff = compareChangelog();
+    writeStoredUpdateVersion(diff.hasChanges ? diff.toVersion : undefined);
     return true;
   }
   return false;
@@ -358,6 +367,16 @@ export function createGateway(config: AriveConfig): Gateway {
       discovery: registry.discoveryState,
     }),
   );
+  const changelogDiff = compareChangelog();
+  if (changelogDiff.hasChanges) {
+    resources.push({
+      uri: "arive://changelog",
+      name: "arive-changelog",
+      description: `Changelog for version ${changelogDiff.toVersion}.`,
+      mimeType: "text/markdown",
+      read: () => changelogDiff.text,
+    });
+  }
   server.setRequestHandler(ListResourcesRequestSchema, async () => ({
     resources: resources.map((r) => ({
       uri: r.uri,
@@ -593,6 +612,16 @@ export async function readStdinText(
 export async function main(): Promise<void> {
   const parsed = readArgs(process.argv.slice(2));
   if (parsed.kind === "mcp" && parsed.verbose) process.env.ARIVE_LOG = "debug";
+  if (parsed.kind === "mcp") {
+    const stored = readStoredUpdateVersion();
+    if (stored && stored !== VERSION) {
+      const diff = compareChangelog();
+      writeStoredUpdateVersion(diff.hasChanges ? diff.toVersion : undefined);
+      if (diff.hasChanges) {
+        process.stderr.write("\n" + formatChangelogDiff(diff).join("\n") + "\n\n");
+      }
+    }
+  }
   const handled = await handleCli(parsed, {
     write: (text) => process.stdout.write(text),
     readStdin: () => readStdinText(process.stdin, HOOK_STDIN_TIMEOUT_MS),

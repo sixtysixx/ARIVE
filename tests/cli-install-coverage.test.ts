@@ -14,6 +14,12 @@ import {
 } from "../src/cli/paths.js";
 import { detectTargets } from "../src/cli/targets.js";
 import { resolveRemoteCommit, runUpdate } from "../src/cli/update.js";
+import {
+  compareChangelog,
+  formatChangelogDiff,
+  readStoredUpdateVersion,
+  writeStoredUpdateVersion,
+} from "../src/cli/changelog.js";
 
 function tempDir(prefix = "arive-installcov-"): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -870,6 +876,45 @@ describe("cli install coverage extras", () => {
             : { exitCode: 3, stdout: "", stderr: "" },
       }),
     ).rejects.toThrow(/exit code 3/);
+  });
+
+  test("compareChangelog extracts the latest changelog section and handles missing files", () => {
+    const diff = compareChangelog(
+      "/fake/root",
+      (root) =>
+        root === "/fake/root" ? "# Changelog\n\n## 1.0.0 - 2024-01-01\n\n### Added\n\n- A new feature\n" : undefined,
+      (root) => (root === "/fake/root" ? '{"version":"1.0.0"}' : undefined),
+    );
+    expect(diff.hasChanges).toBe(true);
+    expect(diff.toVersion).toBe("1.0.0");
+    expect(diff.text).toContain("# Changelog for version 1.0.0");
+    expect(diff.text).toContain("- A new feature");
+
+    const noneDiff = compareChangelog(
+      "/fake/root",
+      () => undefined,
+      () => undefined,
+    );
+    expect(noneDiff.hasChanges).toBe(false);
+    expect(noneDiff.text).toBe("");
+
+    const lines = formatChangelogDiff(diff);
+    expect(lines[0]).toBe("─── Changelog ───");
+    expect(lines[1]).toBe("Version 1.0.0");
+    expect(lines[2]).toContain("# Changelog for version 1.0.0");
+
+    writeStoredUpdateVersion("1.0.0", process.cwd());
+    expect(readStoredUpdateVersion(process.cwd())).toBe("1.0.0");
+
+    const brokenDir = tempDir("arive-changelog-broken-");
+    fs.writeFileSync(
+      path.join(brokenDir, "package.json"),
+      JSON.stringify({ name: "arive-mcp", version: "1.0.0" }),
+    );
+    expect(compareChangelog(brokenDir).hasChanges).toBe(false);
+
+    writeStoredUpdateVersion(undefined, process.cwd());
+    expect(readStoredUpdateVersion(process.cwd())).toBeUndefined();
   });
 
   test("evaluatePreToolUseHook tolerates antigravity payloads without toolCall", () => {

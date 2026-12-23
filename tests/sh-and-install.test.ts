@@ -583,6 +583,7 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
       ["bun", "add", "-g", "--no-cache", "github:sixtysixx/ARIVE"],
     ]);
     expect(ok).toContain("arive update");
+    expect(ok).toContain("─── Changelog ───");
     expect(ok).toContain("installed arive-mcp@3.4.0");
 
     await expect(

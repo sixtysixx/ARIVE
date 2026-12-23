@@ -15,6 +15,12 @@ import {
   type CliAction,
 } from "../src/index.js";
 import { defaultConfig } from "../src/core/config.js";
+import {
+  compareChangelog,
+  formatChangelogDiff,
+  readStoredUpdateVersion,
+  writeStoredUpdateVersion,
+} from "../src/cli/changelog.js";
 import type { AriveConfig } from "../src/core/config.js";
 import { ContextCompressor } from "../src/core/compressor.js";
 import { MemoryStore } from "../src/local/memory.js";
@@ -497,6 +503,7 @@ describe("index coverage: signals, startGateway, and main", () => {
 
   test("main handles help and config errors", async () => {
     const origArgv = process.argv;
+    const origCwd = process.cwd;
     try {
       process.argv = ["bun", "index.ts", "--help"];
       await main();
@@ -521,11 +528,29 @@ describe("index coverage: signals, startGateway, and main", () => {
       );
       const origStart = StdioServerTransport.prototype.start;
       StdioServerTransport.prototype.start = async () => {};
+      const origStderrWrite = process.stderr.write.bind(process.stderr);
+      let stderr = "";
+      process.stderr.write = ((chunk: string | Uint8Array) => {
+        stderr += chunk;
+        return true;
+      }) as typeof process.stderr.write;
       try {
         process.argv = ["bun", "index.ts", "--config", configFile];
         await main();
+
+        fs.writeFileSync(
+          path.join(dir, "package.json"),
+          JSON.stringify({ name: "arive-mcp", version: "4.5.6" }),
+        );
+        fs.writeFileSync(path.join(dir, "CHANGELOG.md"), "# Changelog\n\n## 4.5.6 - x\n\n### Added\n\n- New thing\n");
+        process.cwd = () => dir;
+        process.argv = ["bun", "index.ts", "--config", configFile];
+        await main();
+        expect(readStoredUpdateVersion(dir)).toBe("4.5.6");
       } finally {
+        process.stderr.write = origStderrWrite;
         StdioServerTransport.prototype.start = origStart;
+        process.cwd = origCwd;
       }
     } finally {
       process.argv = origArgv;
@@ -537,6 +562,25 @@ import { readStdinText, runMain } from "../src/index.js";
 import type { LocalTool } from "../src/core/results.js";
 
 describe("index coverage extras", () => {
+  test("compareChangelog returns empty when cwd is not a package root", async () => {
+    const dir = tempDir();
+    const origCwd = process.cwd;
+    process.cwd = () => dir;
+    try {
+      expect(compareChangelog()).toEqual({ hasChanges: false, text: "" });
+      expect(readStoredUpdateVersion()).toBeUndefined();
+      expect(formatChangelogDiff({ hasChanges: false, text: "" })).toEqual([
+        "─── Changelog ───",
+        "",
+      ]);
+      writeStoredUpdateVersion("1.2.3");
+      expect(fs.existsSync(path.join(dir, ".arive", "update-version"))).toBe(
+        false,
+      );
+    } finally {
+      process.cwd = origCwd;
+    }
+  });
   test("reads the status resource and logs list_changed failures", async () => {
     const dir = tempDir();
     const gateway = createGateway(testConfig(dir));

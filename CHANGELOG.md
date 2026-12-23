@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.2 - 2026-12-23
+
+### Added
+
+- `arive update` should now show changelog between past and updated version(s)
+
 ## 3.5.1 - 2026-12-21
 
 ### Fixed
