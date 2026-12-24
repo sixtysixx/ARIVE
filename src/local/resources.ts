@@ -19,6 +19,7 @@ export interface ResourceTemplateDef {
 export function buildResources(
   instructions: string,
   statusJson: () => string,
+  changelog?: string,
 ): { resources: ResourceDef[]; templates: ResourceTemplateDef[] } {
   const resources: ResourceDef[] = [
     {
@@ -59,6 +60,15 @@ export function buildResources(
       read: () => "Guard rules enforced before every tool call.\n",
     },
   ];
+  if (changelog) {
+    resources.push({
+      uri: "arive://changelog",
+      name: "arive-changelog",
+      description: "Changelog for the installed version.",
+      mimeType: "text/markdown",
+      read: () => changelog,
+    });
+  }
   const templates: ResourceTemplateDef[] = [
     {
       uriTemplate: "arive://status/{namespace}",

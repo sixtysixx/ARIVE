@@ -32,7 +32,7 @@ describe("client-policy coverage", () => {
     expect(policy.reason).toBe("disabled");
   });
 
-  test("not disabled by \"0\"", () => {
+  test('not disabled by "0"', () => {
     process.env.ARIVE_DISABLE_HOOK = "0";
     const policy = checkClientPolicy("claude-code");
     expect(policy.enforced).toBe(true);

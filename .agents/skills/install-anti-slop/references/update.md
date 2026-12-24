@@ -2,6 +2,17 @@
 
 Use this procedure for an existing anti-slop installation. Local edits are owned policy, not drift to erase. An update is a reviewed merge, not a directory replacement.
 
+## Contents
+
+1. Establish scope and protect local work
+2. Stage incoming source and recover the base
+3. Classify and merge (known base: three-way merge; no base: conservative port; apply reviewed changes)
+4. Reconcile configuration and dependencies
+5. Verify local and incoming behavior
+6. Record the merge and hand back ownership
+
+---
+
 ## 1. Establish scope and protect local work
 
 Locate the active generic and optional Effect entry points through lint configuration, then inspect their rules, helpers, tests, options, severities, overrides, and dependency versions. Read any `UPSTREAM.md` or equivalent provenance record and relevant Git history. Follow local imports: filenames and plugin names may differ from upstream.

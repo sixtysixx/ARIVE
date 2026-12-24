@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { CLIENT_HOOK_SUPPORT, type HookHost } from "../src/core/hook-host.js";
 import { checkClientPolicy } from "../src/core/client-policy.js";
-import { defaultHomePaths, detectTargets } from "../src/cli/install.js";
+import { defaultHomePaths } from "../src/cli/paths.js";
+import { detectTargets } from "../src/cli/targets.js";
 
 describe("CLIENT_HOOK_SUPPORT", () => {
   test("every known host has a support entry", () => {

@@ -81,48 +81,70 @@ describe("skills coverage extras", () => {
     // A directory named SKILL.md makes readFileSync throw (EISDIR).
     const broken = path.join(root, "broken");
     fs.mkdirSync(path.join(broken, "SKILL.md"), { recursive: true });
-    await withEnv({ ARIVE_SKILLS_PATHS: `${filePath}${path.delimiter}${root}` }, async () => {
-      const summaries = listSkillSummaries();
-      expect(Array.isArray(summaries)).toBe(true);
-    });
+    await withEnv(
+      { ARIVE_SKILLS_PATHS: `${filePath}${path.delimiter}${root}` },
+      async () => {
+        const summaries = listSkillSummaries();
+        expect(Array.isArray(summaries)).toBe(true);
+      },
+    );
   });
 
   test("skills_list reports when no skills exist", async () => {
     const root = tempDir("arive-skills-");
     const home = tempDir("arive-home-");
     const cwd = process.cwd();
-    await withEnv({ ARIVE_SKILLS_PATHS: root, HOME: home, USERPROFILE: home }, async () => {
-      process.chdir(root);
-      try {
-        const tools = createSkillsTools();
-        const list = tools.find((t) => t.name === "skills_list")!;
-        expect(textOf(await list.handler({}))).toBe("No skills found.");
-      } finally {
-        process.chdir(cwd);
-      }
-    });
+    await withEnv(
+      { ARIVE_SKILLS_PATHS: root, HOME: home, USERPROFILE: home },
+      async () => {
+        process.chdir(root);
+        try {
+          const tools = createSkillsTools();
+          const list = tools.find((t) => t.name === "skills_list")!;
+          expect(textOf(await list.handler({}))).toBe("No skills found.");
+        } finally {
+          process.chdir(cwd);
+        }
+      },
+    );
   });
 
   test("skills_read handles missing and present skills", async () => {
     const root = tempDir("arive-skills-");
-    makeSkill(root, "beta", "---\nname: beta\ndescription: Beta skill\n---\nbeta body\n");
+    makeSkill(
+      root,
+      "beta",
+      "---\nname: beta\ndescription: Beta skill\n---\nbeta body\n",
+    );
     await withEnv({ ARIVE_SKILLS_PATHS: root }, async () => {
       const tools = createSkillsTools();
       const read = tools.find((t) => t.name === "skills_read")!;
       expect(textOf(await read.handler({}))).toContain("Skill not found");
-      expect(textOf(await read.handler({ name: "beta" }))).toContain("beta body");
+      expect(textOf(await read.handler({ name: "beta" }))).toContain(
+        "beta body",
+      );
     });
   });
 
   test("skills_search validates query and finds matches", async () => {
     const root = tempDir("arive-skills-");
-    makeSkill(root, "gamma", "---\nname: gamma\ndescription: Gamma skill\n---\nneedle content\n");
+    makeSkill(
+      root,
+      "gamma",
+      "---\nname: gamma\ndescription: Gamma skill\n---\nneedle content\n",
+    );
     await withEnv({ ARIVE_SKILLS_PATHS: root }, async () => {
       const tools = createSkillsTools();
       const search = tools.find((t) => t.name === "skills_search")!;
-      expect(textOf(await search.handler({}))).toContain("query must not be empty");
-      expect(textOf(await search.handler({ query: "needle" }))).toContain("gamma");
-      expect(textOf(await search.handler({ query: "zzz-nothing" }))).toBe("No matches.");
+      expect(textOf(await search.handler({}))).toContain(
+        "query must not be empty",
+      );
+      expect(textOf(await search.handler({ query: "needle" }))).toContain(
+        "gamma",
+      );
+      expect(textOf(await search.handler({ query: "zzz-nothing" }))).toBe(
+        "No matches.",
+      );
     });
   });
 
@@ -138,9 +160,9 @@ describe("skills coverage extras", () => {
       expect(textOf(await fetch.handler({ url: "/local/path" }))).toContain(
         "local paths are not allowed",
       );
-      expect(textOf(await fetch.handler({ url: "ftp://host/repo.git" }))).toContain(
-        "URL scheme not allowed",
-      );
+      expect(
+        textOf(await fetch.handler({ url: "ftp://host/repo.git" })),
+      ).toContain("URL scheme not allowed");
       expect(
         textOf(
           await fetch.handler({
@@ -191,7 +213,11 @@ describe("skills coverage extras", () => {
 describe("skills coverage extras 2", () => {
   test("read failures are reported by skills_read and skipped by search", async () => {
     const root = tempDir("arive-skills-");
-    makeSkill(root, "delta", "---\nname: delta\ndescription: Delta\n---\ndelta body\n");
+    makeSkill(
+      root,
+      "delta",
+      "---\nname: delta\ndescription: Delta\n---\ndelta body\n",
+    );
     await withEnv({ ARIVE_SKILLS_PATHS: root }, async () => {
       const tools = createSkillsTools({
         readFile: () => {
@@ -203,7 +229,9 @@ describe("skills coverage extras 2", () => {
         "Failed to read skill",
       );
       const search = tools.find((t) => t.name === "skills_search")!;
-      expect(textOf(await search.handler({ query: "delta" }))).toBe("No matches.");
+      expect(textOf(await search.handler({ query: "delta" }))).toBe(
+        "No matches.",
+      );
     });
   });
 });

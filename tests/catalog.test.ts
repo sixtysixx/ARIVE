@@ -69,7 +69,11 @@ describe("namespace catalogue", () => {
   test("instructions name every namespace and the retrieval path", () => {
     const index = new SuggestionIndex();
     index.add([
-      { role: "context_retrieve", tool: "context_retrieve", useWhen: "retrieve compressed context" },
+      {
+        role: "context_retrieve",
+        tool: "context_retrieve",
+        useWhen: "retrieve compressed context",
+      },
       { role: "arive_status", tool: "arive_status", useWhen: "gateway health" },
     ]);
     const runtime = {
@@ -111,12 +115,7 @@ describe("namespace catalogue", () => {
       resolveDynamic: () => undefined,
       isAvailable: () => true,
     };
-    const instructions = buildInstructions(
-      config.hooks,
-      [],
-      index,
-      runtime,
-    );
+    const instructions = buildInstructions(config.hooks, [], index, runtime);
     expect(instructions).toContain("no-rm (args)");
     expect(instructions).toContain("arive_guard");
 
@@ -164,6 +163,10 @@ describe("namespace catalogue", () => {
     expect(registry.isCompressible("lsp_echo")).toBe(false);
     // An unrouted name is not a reason to skip compression.
     expect(registry.isCompressible("nope_missing")).toBe(true);
+  });
+
+  test("verification diagnostics stay out of compression envelopes", () => {
+    expect(NAMESPACE_INFO.verify.compressible).toBe(false);
   });
 
   test("README namespace table matches the catalogue", () => {

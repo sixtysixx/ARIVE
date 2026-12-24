@@ -2,21 +2,24 @@ import { describe, expect, test } from "bun:test";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { evaluatePreToolUseHook } from "../src/cli/hook-eval.js";
+import { runDoctor, runInstall, runUninstall } from "../src/cli/install.js";
 import {
-  defaultHomePaths,
   defaultHermesRoot,
-  detectTargets,
-  evaluatePreToolUseHook,
+  defaultHomePaths,
   gooseConfigFor,
-  resolveRemoteCommit,
-  runDoctor,
-  runInstall,
-  runUninstall,
-  runUpdate,
   vscodeUserDirFor,
   zedDirFor,
   type HomePaths,
-} from "../src/cli/install.js";
+} from "../src/cli/paths.js";
+import { detectTargets } from "../src/cli/targets.js";
+import { resolveRemoteCommit, runUpdate } from "../src/cli/update.js";
+import {
+  compareChangelog,
+  formatChangelogDiff,
+  readStoredUpdateVersion,
+  writeStoredUpdateVersion,
+} from "../src/cli/changelog.js";
 
 function tempDir(prefix = "arive-installcov-"): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -95,7 +98,10 @@ function richHome(): string {
     path.join(root, ".dsh", "profiles", "web", "cordis.patch.yml"),
     "plugins: []\n",
   );
-  writeText(path.join(root, ".dsh", "profiles", "tui", "cordis.patch.yml"), "x: 1\n");
+  writeText(
+    path.join(root, ".dsh", "profiles", "tui", "cordis.patch.yml"),
+    "x: 1\n",
+  );
   writeText(
     path.join(root, ".dsh", "profiles", "headless", "cordis.patch.yml"),
     "x: 1\n",
@@ -154,7 +160,9 @@ describe("cli install coverage: path helpers", () => {
       path.join("/home/u", ".hermes"),
     );
     expect(vscodeUserDirFor("win32", required)).toContain("Code");
-    expect(vscodeUserDirFor("darwin", required)).toContain("Application Support");
+    expect(vscodeUserDirFor("darwin", required)).toContain(
+      "Application Support",
+    );
     expect(vscodeUserDirFor("linux", required)).toContain(".config");
     expect(gooseConfigFor("win32", required)).toContain("Block");
     expect(gooseConfigFor("darwin", required)).toContain(".config");
@@ -189,7 +197,9 @@ describe("cli install coverage: path helpers", () => {
       () => {
         const paths = defaultHomePaths();
         expect(paths.xdgConfig).toBe(path.join(root, "xdg"));
-        expect(paths.hermesHome).toBe(path.join(hermesRoot, "profiles", "work"));
+        expect(paths.hermesHome).toBe(
+          path.join(hermesRoot, "profiles", "work"),
+        );
         expect(paths.piAgentHome).toBe(ompAgentDir);
         expect(paths.codexHome).toBe(path.join(root, "codex-home"));
         expect(paths.copilotHome).toBe(path.join(root, "copilot-home"));
@@ -213,10 +223,10 @@ describe("cli install coverage: path helpers", () => {
         OMP_PROFILE: "default",
       },
       () => {
-      const paths = defaultHomePaths();
-      expect(paths.hermesHome).toBe(hermesRoot);
-      expect(paths.ompAgentHome).toBe(path.join(root, ".omp", "agent"));
-      expect(paths.xdgConfig).toBe(path.join(root, ".config"));
+        const paths = defaultHomePaths();
+        expect(paths.hermesHome).toBe(hermesRoot);
+        expect(paths.ompAgentHome).toBe(path.join(root, ".omp", "agent"));
+        expect(paths.xdgConfig).toBe(path.join(root, ".config"));
       },
     );
   });
@@ -257,7 +267,10 @@ describe("cli install coverage: install and uninstall across all clients", () =>
     expect(claude.mcpServers.arive.command).toBe("bun");
 
     const muse = JSON.parse(
-      fs.readFileSync(path.join(root, ".config", "muse", "settings.json"), "utf8"),
+      fs.readFileSync(
+        path.join(root, ".config", "muse", "settings.json"),
+        "utf8",
+      ),
     ) as { schema_version?: number; mcpServers: { arive: { type: string } } };
     expect(muse.schema_version).toBe(1);
     expect(muse.mcpServers.arive.type).toBe("stdio");
@@ -285,7 +298,12 @@ describe("cli install coverage: install and uninstall across all clients", () =>
 
     const cline = JSON.parse(
       fs.readFileSync(
-        path.join(homes.clineDir!, "data", "settings", "cline_mcp_settings.json"),
+        path.join(
+          homes.clineDir!,
+          "data",
+          "settings",
+          "cline_mcp_settings.json",
+        ),
         "utf8",
       ),
     ) as { mcpServers: { arive: { disabled: boolean } } };
@@ -297,20 +315,30 @@ describe("cli install coverage: install and uninstall across all clients", () =>
     );
     expect(hermes).toContain("mcp_servers:");
     expect(hermes).toContain("arive:");
-    expect(fs.existsSync(path.join(homes.hermesHome!, "agent-hooks", "arive-guard.mjs"))).toBe(
-      true,
-    );
+    expect(
+      fs.existsSync(
+        path.join(homes.hermesHome!, "agent-hooks", "arive-guard.mjs"),
+      ),
+    ).toBe(true);
     const hermes2 = fs.readFileSync(
       path.join(homes.hermesHome!, "config.yaml"),
       "utf8",
     );
     expect(hermes2).toContain("hooks:");
 
-    const dshWeb = path.join(root, ".dsh", "profiles", "web", "cordis.patch.yml");
-    expect(fs.readFileSync(dshWeb, "utf8")).toContain("# arive:start");
-    expect(fs.existsSync(path.join(root, ".dsh", "profiles", "web", "arive-guard.mjs"))).toBe(
-      true,
+    const dshWeb = path.join(
+      root,
+      ".dsh",
+      "profiles",
+      "web",
+      "cordis.patch.yml",
     );
+    expect(fs.readFileSync(dshWeb, "utf8")).toContain("# arive:start");
+    expect(
+      fs.existsSync(
+        path.join(root, ".dsh", "profiles", "web", "arive-guard.mjs"),
+      ),
+    ).toBe(true);
 
     // Uninstall cleans everything back out.
     const uninstallOut = runUninstall({ homes });
@@ -321,13 +349,17 @@ describe("cli install coverage: install and uninstall across all clients", () =>
     ) as { mcpServers: Record<string, unknown> };
     expect(claudeAfter.mcpServers.arive).toBeUndefined();
     expect(
-      fs.existsSync(path.join(root, ".dsh", "profiles", "web", "arive-guard.mjs")),
+      fs.existsSync(
+        path.join(root, ".dsh", "profiles", "web", "arive-guard.mjs"),
+      ),
     ).toBe(false);
     expect(
       fs.readFileSync(path.join(homes.hermesHome!, "config.yaml"), "utf8"),
     ).not.toContain("arive");
     expect(
-      fs.existsSync(path.join(homes.userProfile, ".claude", "rules", "arive.md")),
+      fs.existsSync(
+        path.join(homes.userProfile, ".claude", "rules", "arive.md"),
+      ),
     ).toBe(false);
 
     // Second uninstall reports absent/not found.
@@ -459,8 +491,14 @@ describe("cli install coverage: install edge cases", () => {
     writeJson(path.join(root, ".claude", "settings.json"), {
       hooks: {
         PreToolUse: [
-          { matcher: "Custom", hooks: [{ type: "command", command: "user-hook" }] },
-          { matcher: "AriveOld", hooks: [{ type: "command", command: "arive old" }] },
+          {
+            matcher: "Custom",
+            hooks: [{ type: "command", command: "user-hook" }],
+          },
+          {
+            matcher: "AriveOld",
+            hooks: [{ type: "command", command: "arive old" }],
+          },
         ],
       },
     });
@@ -532,7 +570,10 @@ describe("cli install coverage: install edge cases", () => {
     const homes = homesFor(root);
     writeJson(path.join(root, ".claude.json"), { mcpServers: {} });
     const geminiMd = path.join(root, ".gemini", "GEMINI.md");
-    writeText(geminiMd, "user intro\n<!-- arive:start -->\nold\n<!-- arive:end -->\n");
+    writeText(
+      geminiMd,
+      "user intro\n<!-- arive:start -->\nold\n<!-- arive:end -->\n",
+    );
     runInstall({ withRules: true, homes });
     const afterInstall = fs.readFileSync(geminiMd, "utf8");
     expect(afterInstall).toContain("user intro");
@@ -566,7 +607,11 @@ describe("cli install coverage: doctor, update, and hook decisions", () => {
     const ok = await runUpdate({
       runner: async (cmd) => {
         if (cmd[0] === "git") {
-          return { exitCode: 0, stdout: "abc1234\trefs/heads/main\n", stderr: "" };
+          return {
+            exitCode: 0,
+            stdout: "abc1234\trefs/heads/main\n",
+            stderr: "",
+          };
         }
         return { exitCode: 0, stdout: "installed", stderr: "" };
       },
@@ -678,7 +723,9 @@ describe("cli install coverage: doctor, update, and hook decisions", () => {
   });
 });
 
-import { atomicWriteText, upsertHermesHook, upsertYamlMapEntry } from "../src/cli/install.js";
+import { atomicWriteText } from "../src/cli/files.js";
+import { upsertHermesHook } from "../src/cli/upserts.js";
+import { upsertYamlMapEntry } from "../src/cli/yaml.js";
 
 describe("cli install coverage extras", () => {
   test("atomicWriteText cleans up and rethrows on failure", () => {
@@ -722,7 +769,12 @@ describe("cli install coverage extras", () => {
     fs.rmSync(path.join(hermesRoot, "active_profile"), { force: true });
     fs.mkdirSync(path.join(hermesRoot, "active_profile"));
     withEnv(
-      { USERPROFILE: root, HOME: root, HERMES_HOME: hermesRoot, PI_CODING_AGENT_DIR: undefined },
+      {
+        USERPROFILE: root,
+        HOME: root,
+        HERMES_HOME: hermesRoot,
+        PI_CODING_AGENT_DIR: undefined,
+      },
       () => {
         expect(defaultHomePaths().hermesHome).toBe(hermesRoot);
       },
@@ -772,16 +824,14 @@ describe("cli install coverage extras", () => {
       recursive: true,
     });
     // Managed hook path is a directory -> readFileSync fails.
-    fs.mkdirSync(
-      path.join(homes.piAgentHome, "extensions", "arive-guard.ts"),
-      { recursive: true },
-    );
+    fs.mkdirSync(path.join(homes.piAgentHome, "extensions", "arive-guard.ts"), {
+      recursive: true,
+    });
     writeJson(path.join(homes.piAgentHome, "mcp.json"), {});
     // Command path is a directory -> readFileSync fails.
-    fs.mkdirSync(
-      path.join(root, ".claude", "commands", "arive-debug.md"),
-      { recursive: true },
-    );
+    fs.mkdirSync(path.join(root, ".claude", "commands", "arive-debug.md"), {
+      recursive: true,
+    });
     const out = runInstall({ withRules: true, homes });
     expect(out).toContain("failed");
     expect(out).toContain("failed hook");
@@ -800,10 +850,9 @@ describe("cli install coverage extras", () => {
     expect(dry).toContain("would clean");
 
     // Command path as a directory -> readFileSync throws in uninstall.
-    fs.mkdirSync(
-      path.join(root, ".claude", "commands", "arive-status.md"),
-      { recursive: true },
-    );
+    fs.mkdirSync(path.join(root, ".claude", "commands", "arive-status.md"), {
+      recursive: true,
+    });
     const out = runUninstall({ homes });
     expect(out).toContain("failed");
     expect(out).toContain("failed command");
@@ -829,9 +878,52 @@ describe("cli install coverage extras", () => {
     ).rejects.toThrow(/exit code 3/);
   });
 
+  test("compareChangelog extracts the latest changelog section and handles missing files", () => {
+    const diff = compareChangelog(
+      "/fake/root",
+      (root) =>
+        root === "/fake/root" ? "# Changelog\n\n## 1.0.0 - 2024-01-01\n\n### Added\n\n- A new feature\n" : undefined,
+      (root) => (root === "/fake/root" ? '{"version":"1.0.0"}' : undefined),
+    );
+    expect(diff.hasChanges).toBe(true);
+    expect(diff.toVersion).toBe("1.0.0");
+    expect(diff.text).toContain("# Changelog for version 1.0.0");
+    expect(diff.text).toContain("- A new feature");
+
+    const noneDiff = compareChangelog(
+      "/fake/root",
+      () => undefined,
+      () => undefined,
+    );
+    expect(noneDiff.hasChanges).toBe(false);
+    expect(noneDiff.text).toBe("");
+
+    const lines = formatChangelogDiff(diff);
+    expect(lines[0]).toBe("─── Changelog ───");
+    expect(lines[1]).toBe("Version 1.0.0");
+    expect(lines[2]).toContain("# Changelog for version 1.0.0");
+
+    writeStoredUpdateVersion("1.0.0", process.cwd());
+    expect(readStoredUpdateVersion(process.cwd())).toBe("1.0.0");
+
+    const brokenDir = tempDir("arive-changelog-broken-");
+    fs.writeFileSync(
+      path.join(brokenDir, "package.json"),
+      JSON.stringify({ name: "arive-mcp", version: "1.0.0" }),
+    );
+    expect(compareChangelog(brokenDir).hasChanges).toBe(false);
+
+    writeStoredUpdateVersion(undefined, process.cwd());
+    expect(readStoredUpdateVersion(process.cwd())).toBeUndefined();
+  });
+
   test("evaluatePreToolUseHook tolerates antigravity payloads without toolCall", () => {
-    expect(evaluatePreToolUseHook("antigravity", "{}")).toBe('{"decision":"ask"}');
-    expect(evaluatePreToolUseHook("antigravity", "null")).toBe('{"decision":"ask"}');
+    expect(evaluatePreToolUseHook("antigravity", "{}")).toBe(
+      '{"decision":"ask"}',
+    );
+    expect(evaluatePreToolUseHook("antigravity", "null")).toBe(
+      '{"decision":"ask"}',
+    );
   });
 });
 

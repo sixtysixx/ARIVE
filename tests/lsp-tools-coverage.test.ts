@@ -22,7 +22,10 @@ function payload(result: CallToolResult): any {
   return JSON.parse(textOf(result));
 }
 
-function call(name: string, args: { [k: string]: unknown }): Promise<CallToolResult> {
+function call(
+  name: string,
+  args: { [k: string]: unknown },
+): Promise<CallToolResult> {
   const tool = tools.get(name);
   if (!tool) throw new Error(`missing tool ${name}`);
   return tool.handler(args) as Promise<CallToolResult>;
@@ -32,7 +35,10 @@ function tempDir(prefix: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
-function makeProject(files: Record<string, string>, prefix = "arive-lspt-"): string {
+function makeProject(
+  files: Record<string, string>,
+  prefix = "arive-lspt-",
+): string {
   const dir = tempDir(prefix);
   fs.writeFileSync(path.join(dir, "package.json"), "{}");
   for (const [rel, content] of Object.entries(files)) {
@@ -104,7 +110,9 @@ describe("lsp tools coverage: overview and kinds", () => {
       "path is required",
     );
     expect(
-      textOf(await call("get_symbols_overview", { path: "/nope/does-not-exist" })),
+      textOf(
+        await call("get_symbols_overview", { path: "/nope/does-not-exist" }),
+      ),
     ).toContain("Path not found");
 
     const emptyDir = tempDir("arive-lsp-empty-");
@@ -132,7 +140,10 @@ describe("lsp tools coverage: overview and kinds", () => {
   });
 
   test("kindName maps every symbol kind", async () => {
-    const kindRoot = makeProject({ "src/k.ts": "function K() {}\n" }, "arive-lsp-kinds-");
+    const kindRoot = makeProject(
+      { "src/k.ts": "function K() {}\n" },
+      "arive-lsp-kinds-",
+    );
     const out = await withEnv({ FAKE_LSP_ALL_KINDS: "1" }, async () => {
       const result = await call("get_symbols_overview", {
         path: path.join(kindRoot, "src/k.ts"),
@@ -160,10 +171,7 @@ describe("lsp tools coverage: overview and kinds", () => {
   });
 
   test("SymbolInformation results are flattened with receiver names", async () => {
-    const infoRoot = makeProject(
-      { "src/i.ts": A_TS },
-      "arive-lsp-info-",
-    );
+    const infoRoot = makeProject({ "src/i.ts": A_TS }, "arive-lsp-info-");
     const out = await withEnv({ FAKE_LSP_SYMBOL_INFO: "1" }, async () =>
       payload(
         await call("get_symbols_overview", {
@@ -260,7 +268,9 @@ describe("lsp tools coverage: symbol queries", () => {
     expect(classOut.matches[0].children.length).toBeGreaterThan(0);
 
     // Project-wide lookup without a file argument.
-    const projectOut = payload(await call("find_symbol", { name_path: "Alpha" }));
+    const projectOut = payload(
+      await call("find_symbol", { name_path: "Alpha" }),
+    );
     expect(projectOut.matches.length).toBeGreaterThan(0);
   });
 
@@ -316,9 +326,9 @@ describe("lsp tools coverage: diagnostics", () => {
     ).toContain("Path not found");
     const emptyDir = tempDir("arive-lsp-diagempty-");
     fs.writeFileSync(path.join(emptyDir, "readme.txt"), "hi");
-    expect(
-      textOf(await call("get_diagnostics", { path: emptyDir })),
-    ).toContain("No LSP server configured for any source language");
+    expect(textOf(await call("get_diagnostics", { path: emptyDir }))).toContain(
+      "No LSP server configured for any source language",
+    );
   });
 
   test("get_diagnostics reports pushed diagnostics for a file", async () => {
@@ -375,8 +385,7 @@ describe("lsp tools coverage: diagnostics", () => {
         }),
         FAKE_LSP_DIAG_JSON: JSON.stringify(diag),
       },
-      async () =>
-        payload(await call("get_diagnostics", { path: pullRoot })),
+      async () => payload(await call("get_diagnostics", { path: pullRoot })),
     );
     expect(out.files.length).toBeGreaterThan(0);
     expect(out.files[0].diagnostics[0].message).toBe("pulled diagnostic");
@@ -398,8 +407,7 @@ describe("lsp tools coverage: diagnostics", () => {
           diagnosticProvider: {},
         }),
       },
-      async () =>
-        payload(await call("get_diagnostics", { path: mixedRoot })),
+      async () => payload(await call("get_diagnostics", { path: mixedRoot })),
     );
     expect(out.root).toBe(mixedRoot);
     expect(Array.isArray(out.files)).toBe(true);
@@ -427,10 +435,29 @@ describe("lsp tools coverage: diagnostics", () => {
     expect(fileOut.diagnostics[0].message).toContain("fake type error");
 
     // Directory path: compiler pass handles each TS file.
-    const dirOut = payload(
-      await call("get_diagnostics", { path: tscRoot }),
+    const dirOut = payload(await call("get_diagnostics", { path: tscRoot }));
+    expect(dirOut.files.some((f: any) => f.source === "tsc --noEmit")).toBe(
+      true,
     );
-    expect(dirOut.files.some((f: any) => f.source === "tsc --noEmit")).toBe(true);
+  }, 20000);
+
+  test("compiler fallback parses TypeScript 6 pretty output with ANSI colors", async () => {
+    const tscRoot = makeProject(
+      { "src/a.ts": "function A() {\n  return 1;\n}\n" },
+      "arive-lsp-tsc6-",
+    );
+    const tscBin = path.join(tscRoot, "node_modules", "typescript", "bin");
+    fs.mkdirSync(tscBin, { recursive: true });
+    // TypeScript 6 emits pretty diagnostics with SGR colors even when piped.
+    fs.writeFileSync(
+      path.join(tscBin, "tsc"),
+      'console.log("\\u001b[96msrc/a.ts\\u001b[0m:\\u001b[93m2\\u001b[0m:\\u001b[93m3\\u001b[0m - \\u001b[91merror\\u001b[0m\\u001b[90m TS2322: \\u001b[0mfake pretty type error");\n',
+    );
+    const fileOut = payload(
+      await call("get_diagnostics", { path: path.join(tscRoot, "src/a.ts") }),
+    );
+    expect(fileOut.source).toBe("tsc --noEmit");
+    expect(fileOut.diagnostics[0].message).toContain("fake pretty type error");
   }, 20000);
 });
 
@@ -520,10 +547,14 @@ describe("lsp tools coverage: edits", () => {
       "name_path is required",
     );
     expect(
-      textOf(await call("rename_symbol", { name_path: "Alpha", new_name: "1bad" })),
+      textOf(
+        await call("rename_symbol", { name_path: "Alpha", new_name: "1bad" }),
+      ),
     ).toContain("not a valid identifier");
     expect(
-      textOf(await call("rename_symbol", { name_path: "Alpha", new_name: "Alpha" })),
+      textOf(
+        await call("rename_symbol", { name_path: "Alpha", new_name: "Alpha" }),
+      ),
     ).toContain("nothing to rename");
 
     const renameRoot = makeProject(
@@ -539,12 +570,12 @@ describe("lsp tools coverage: edits", () => {
     );
     expect(out.newName).toBe("AlphaRenamed");
     expect(out.filesChanged.length).toBeGreaterThan(0);
-    expect(fs.readFileSync(path.join(renameRoot, "src/a.ts"), "utf8")).toContain(
-      "AlphaRenamed",
-    );
-    expect(fs.readFileSync(path.join(renameRoot, "src/b.ts"), "utf8")).toContain(
-      "AlphaRenamed",
-    );
+    expect(
+      fs.readFileSync(path.join(renameRoot, "src/a.ts"), "utf8"),
+    ).toContain("AlphaRenamed");
+    expect(
+      fs.readFileSync(path.join(renameRoot, "src/b.ts"), "utf8"),
+    ).toContain("AlphaRenamed");
   });
 
   test("rename_symbol applies documentChanges edits", async () => {
@@ -605,26 +636,30 @@ describe("lsp tools coverage: edits", () => {
 
   test("rename_symbol refuses missing targets and bad ranges", async () => {
     const root6 = makeProject({ "src/a.ts": A_TS }, "arive-lsp-rename-miss-");
-    const missingOut = await withEnv({ FAKE_LSP_RENAME: "missing-file" }, async () =>
-      textOf(
-        await call("rename_symbol", {
-          name_path: "Alpha",
-          file: path.join(root6, "src/a.ts"),
-          new_name: "NewAlpha",
-        }),
-      ),
+    const missingOut = await withEnv(
+      { FAKE_LSP_RENAME: "missing-file" },
+      async () =>
+        textOf(
+          await call("rename_symbol", {
+            name_path: "Alpha",
+            file: path.join(root6, "src/a.ts"),
+            new_name: "NewAlpha",
+          }),
+        ),
     );
     expect(missingOut).toContain("targets missing file");
 
     const root7 = makeProject({ "src/a.ts": A_TS }, "arive-lsp-rename-range-");
-    const badRangeOut = await withEnv({ FAKE_LSP_RENAME: "bad-range" }, async () =>
-      textOf(
-        await call("rename_symbol", {
-          name_path: "Alpha",
-          file: path.join(root7, "src/a.ts"),
-          new_name: "NewAlpha",
-        }),
-      ),
+    const badRangeOut = await withEnv(
+      { FAKE_LSP_RENAME: "bad-range" },
+      async () =>
+        textOf(
+          await call("rename_symbol", {
+            name_path: "Alpha",
+            file: path.join(root7, "src/a.ts"),
+            new_name: "NewAlpha",
+          }),
+        ),
     );
     expect(badRangeOut).toContain("Invalid edit range");
   });
@@ -771,7 +806,9 @@ describe("lsp tools coverage: more edge paths", () => {
   });
 
   test("find_symbol project-wide miss mentions files searched", async () => {
-    const out = textOf(await call("find_symbol", { name_path: "TotallyMissing" }));
+    const out = textOf(
+      await call("find_symbol", { name_path: "TotallyMissing" }),
+    );
     expect(out).toContain("files searched");
   });
 
@@ -952,7 +989,10 @@ describe("lsp tools coverage: more edge paths", () => {
       { "src/a.ts": A_TS, "src/b.ts": B_TS },
       "arive-lsp-rollback-",
     );
-    const originalA = fs.readFileSync(path.join(rollbackRoot, "src/a.ts"), "utf8");
+    const originalA = fs.readFileSync(
+      path.join(rollbackRoot, "src/a.ts"),
+      "utf8",
+    );
     let calls = 0;
     const injected = new Map(
       createLspTools({

@@ -13,6 +13,7 @@ import {
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { ContextCompressor } from "./core/compressor.js";
 import { buildInstructions, namespaceOfTool } from "./core/catalog.js";
+import { VERSION } from "./core/version.js";
 import { loadConfig, type AriveConfig } from "./core/config.js";
 import { blockedResult, HookEngine } from "./core/hooks.js";
 import { errorMessage, log } from "./core/log.js";
@@ -35,14 +36,16 @@ import { RagStore } from "./local/rag/store.js";
 import { shutdownShTools } from "./local/sh/tools.js";
 import { shutdownLspTools } from "./local/lsp/tools.js";
 import { createPipelineTools } from "./pipelines/index.js";
+import { evaluatePreToolUseHook } from "./cli/hook-eval.js";
+import { runDoctor, runInstall, runUninstall } from "./cli/install.js";
+import { type HomePaths } from "./cli/paths.js";
+import { runUpdate } from "./cli/update.js";
 import {
-  evaluatePreToolUseHook,
-  runDoctor,
-  runInstall,
-  runUninstall,
-  runUpdate,
-  type HomePaths,
-} from "./cli/install.js";
+  compareChangelog,
+  formatChangelogDiff,
+  readStoredUpdateVersion,
+  writeStoredUpdateVersion,
+} from "./cli/changelog.js";
 import { CLIENT_HOOK_SUPPORT, type HookHost } from "./core/hook-host.js";
 export type CliAction =
   | { kind: "mcp"; configPath?: string; verbose: boolean; error?: string }
@@ -199,13 +202,22 @@ export async function handleCli(
   if (parsed.kind === "hook") {
     const hostRaw = parsed.host.trim().toLowerCase();
     const alias: Record<string, HookHost> = {
-      antigravity: "antigravity", agy: "antigravity",
-      "claude-code": "claude-code", claude: "claude-code",
-      "gemini-cli": "gemini-cli", gemini: "gemini-cli",
-      hermes: "hermes", "hermes-agent": "hermes",
-      zcode: "zcode", "zcode-cli": "zcode",
-      pi: "pi", omp: "omp", omo: "omo", opencode: "opencode",
-      "kilo-code": "kilo-code", dsh: "dsh",
+      antigravity: "antigravity",
+      agy: "antigravity",
+      "claude-code": "claude-code",
+      claude: "claude-code",
+      "gemini-cli": "gemini-cli",
+      gemini: "gemini-cli",
+      hermes: "hermes",
+      "hermes-agent": "hermes",
+      zcode: "zcode",
+      "zcode-cli": "zcode",
+      pi: "pi",
+      omp: "omp",
+      omo: "omo",
+      opencode: "opencode",
+      "kilo-code": "kilo-code",
+      dsh: "dsh",
     };
     const host = alias[hostRaw];
     if (!host) {
@@ -224,8 +236,11 @@ export async function handleCli(
   }
   if (parsed.kind === "update") {
     io.write(
-      (await runUpdate({ branch: parsed.branch, dryRun: parsed.dryRun })) + "\n",
+      (await runUpdate({ branch: parsed.branch, dryRun: parsed.dryRun })) +
+        "\n",
     );
+    const diff = compareChangelog();
+    writeStoredUpdateVersion(diff.hasChanges ? diff.toVersion : undefined);
     return true;
   }
   return false;
@@ -259,7 +274,8 @@ export function createGateway(config: AriveConfig): Gateway {
 
   const pipelines = createPipelineTools({
     call: (name, args) => registry.callTool(name, args),
-    resolve: (role) => registry.suggestions.resolveRole(role, registry.suggestionRuntime),
+    resolve: (role) =>
+      registry.suggestions.resolveRole(role, registry.suggestionRuntime),
     refresh: () => registry.refresh(),
   });
 
@@ -267,11 +283,14 @@ export function createGateway(config: AriveConfig): Gateway {
     name: "arive_status",
     // Health stays readable: an envelope would hide the report being asked for.
     compressible: false,
-    description: "[ARIVE] Gateway health, namespaces, downstreams, and compression.",
-      canonicalDescription: "[ARIVE] Gateway health: per-namespace tool counts, downstream connection state, and compression store usage.",
+    description:
+      "[ARIVE] Gateway health, namespaces, downstreams, and compression.",
+    canonicalDescription:
+      "[ARIVE] Gateway health: per-namespace tool counts, downstream connection state, and compression store usage.",
     inputSchema: { type: "object", properties: {} },
     suggest: {
-      useWhen: "gateway health: per-namespace tool counts, downstream connection state, and compression store usage",
+      useWhen:
+        "gateway health: per-namespace tool counts, downstream connection state, and compression store usage",
     },
     handler: () =>
       textResult({
@@ -348,6 +367,16 @@ export function createGateway(config: AriveConfig): Gateway {
       discovery: registry.discoveryState,
     }),
   );
+  const changelogDiff = compareChangelog();
+  if (changelogDiff.hasChanges) {
+    resources.push({
+      uri: "arive://changelog",
+      name: "arive-changelog",
+      description: `Changelog for version ${changelogDiff.toVersion}.`,
+      mimeType: "text/markdown",
+      read: () => changelogDiff.text,
+    });
+  }
   server.setRequestHandler(ListResourcesRequestSchema, async () => ({
     resources: resources.map((r) => ({
       uri: r.uri,
@@ -550,20 +579,52 @@ export async function startGateway(
   return gateway;
 }
 
+export const HOOK_STDIN_TIMEOUT_MS = 2000;
+
 export async function readStdinText(
   stream: AsyncIterable<unknown> = process.stdin,
+  timeoutMs = 0,
 ): Promise<string> {
   const chunks: Buffer[] = [];
-  for await (const chunk of stream) chunks.push(chunk as Buffer);
+  const iter = stream[Symbol.asyncIterator]();
+  const reading = (async () => {
+    let next = await iter.next();
+    while (!next.done) {
+      chunks.push(next.value as Buffer);
+      next = await iter.next();
+    }
+  })();
+  if (timeoutMs <= 0) {
+    await reading;
+    return Buffer.concat(chunks).toString("utf8");
+  }
+  const timeout = new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, timeoutMs);
+    timer.unref();
+  });
+  await Promise.race([reading, timeout]);
+  if (typeof iter.return === "function") void iter.return();
+  const closable = stream as { destroy?: () => void };
+  if (typeof closable.destroy === "function") closable.destroy();
   return Buffer.concat(chunks).toString("utf8");
 }
 
 export async function main(): Promise<void> {
   const parsed = readArgs(process.argv.slice(2));
   if (parsed.kind === "mcp" && parsed.verbose) process.env.ARIVE_LOG = "debug";
+  if (parsed.kind === "mcp") {
+    const stored = readStoredUpdateVersion();
+    if (stored && stored !== VERSION) {
+      const diff = compareChangelog();
+      writeStoredUpdateVersion(diff.hasChanges ? diff.toVersion : undefined);
+      if (diff.hasChanges) {
+        process.stderr.write("\n" + formatChangelogDiff(diff).join("\n") + "\n\n");
+      }
+    }
+  }
   const handled = await handleCli(parsed, {
     write: (text) => process.stdout.write(text),
-    readStdin: () => readStdinText(),
+    readStdin: () => readStdinText(process.stdin, HOOK_STDIN_TIMEOUT_MS),
   });
   if (handled) return;
   if (parsed.kind !== "mcp") return;

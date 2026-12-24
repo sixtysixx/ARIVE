@@ -67,13 +67,15 @@ export const DOWNSTREAM_SUGGESTIONS: SuggestionSpec[] = [
   {
     role: "lh.start",
     tool: "lh:*",
-    useWhen: "hand a multi-round or unattended task to the manager/executor/auditor loop",
+    useWhen:
+      "hand a multi-round or unattended task to the manager/executor/auditor loop",
     aliases: ["start_run", "lh_start_run"],
   },
   {
     role: "lh.status",
     tool: "lh:*",
-    useWhen: "poll a run; steer it with lh_inject_feedback and stop it with lh_stop_run",
+    useWhen:
+      "poll a run; steer it with lh_inject_feedback and stop it with lh_stop_run",
     aliases: ["run_status", "lh_run_status"],
   },
   {

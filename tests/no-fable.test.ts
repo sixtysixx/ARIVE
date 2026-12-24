@@ -35,8 +35,9 @@ function textFiles(): string[] {
   return files.filter((file) => {
     const ext = path.extname(file).toLowerCase();
     return (
-      [".ts", ".md", ".json", ".js", ".mjs", ".toml", ".yaml", ".yml"].includes(ext) &&
-      fs.statSync(file).isFile()
+      [".ts", ".md", ".json", ".js", ".mjs", ".toml", ".yaml", ".yml"].includes(
+        ext,
+      ) && fs.statSync(file).isFile()
     );
   });
 }

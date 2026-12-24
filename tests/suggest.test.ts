@@ -26,9 +26,7 @@ function makeIndex(specs: SuggestionSpec[]) {
 describe("suggest index", () => {
   test("duplicate roles throw", () => {
     const index = new SuggestionIndex();
-    index.add([
-      { role: "dup", tool: "dup_tool", useWhen: "first" },
-    ]);
+    index.add([{ role: "dup", tool: "dup_tool", useWhen: "first" }]);
     expect(() =>
       index.add([{ role: "dup", tool: "dup_tool", useWhen: "second" }]),
     ).toThrow('Duplicate suggestion role "dup"');
@@ -77,7 +75,12 @@ describe("suggest index", () => {
 
   test("afterTool returns declared next roles on success", () => {
     const index = makeIndex([
-      { role: "arive_guard", tool: "arive_guard", useWhen: "guard", next: ["mem.remember"] },
+      {
+        role: "arive_guard",
+        tool: "arive_guard",
+        useWhen: "guard",
+        next: ["mem.remember"],
+      },
       { role: "mem.remember", tool: "mem_remember", useWhen: "remember" },
     ]);
     const out = index.afterTool("arive_guard", true, runtime);
@@ -86,8 +89,17 @@ describe("suggest index", () => {
 
   test("afterTool returns onError roles on failure", () => {
     const index = makeIndex([
-      { role: "get_diagnostics", tool: "get_diagnostics", useWhen: "diagnostics", onError: ["arive_capabilities"] },
-      { role: "arive_capabilities", tool: "arive_capabilities", useWhen: "capabilities" },
+      {
+        role: "get_diagnostics",
+        tool: "get_diagnostics",
+        useWhen: "diagnostics",
+        onError: ["arive_capabilities"],
+      },
+      {
+        role: "arive_capabilities",
+        tool: "arive_capabilities",
+        useWhen: "capabilities",
+      },
     ]);
     const out = index.afterTool("get_diagnostics", false, runtime);
     expect(out.map((s) => s.tool)).toEqual(["arive_capabilities"]);
@@ -96,7 +108,11 @@ describe("suggest index", () => {
   test("afterTool defaults to arive_capabilities on error with no onError", () => {
     const index = makeIndex([
       { role: "search_query", tool: "search_query", useWhen: "search" },
-      { role: "arive_capabilities", tool: "arive_capabilities", useWhen: "capabilities" },
+      {
+        role: "arive_capabilities",
+        tool: "arive_capabilities",
+        useWhen: "capabilities",
+      },
     ]);
     const out = index.afterTool("search_query", false, runtime);
     expect(out.map((s) => s.tool)).toEqual(["arive_capabilities"]);

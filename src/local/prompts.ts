@@ -86,7 +86,11 @@ export const PROMPTS: PromptDef[] = [
     name: "arive-guard",
     description: "Check tool-call text with the ARIVE guard.",
     arguments: [
-      { name: "text", description: "Tool call text to evaluate", required: true },
+      {
+        name: "text",
+        description: "Tool call text to evaluate",
+        required: true,
+      },
     ],
     render: (a) => [
       {
@@ -119,7 +123,10 @@ export const PROMPTS: PromptDef[] = [
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PATTERNS_DIR = path.join(HERE, "patterns");
 const STRATEGIES_DIR = path.join(HERE, "strategies");
-const SUGGEST_PATTERN_DIR = path.join(HERE, "suggest_pattern");
+// Single source of truth: the meta-pattern lives in the patterns library
+// (list_patterns/render_pattern serve it) and the suggest_pattern tool reads
+// the same copy.
+const SUGGEST_PATTERN_DIR = path.join(PATTERNS_DIR, "suggest_pattern");
 
 // Token guard: list tools never dump the whole library into one prompt.
 const MAX_LIST = 50;
@@ -156,9 +163,7 @@ export function readStrategy(
 ): { description: string; prompt: string } | null {
   if (!/^[a-z0-9_-]+$/.test(name)) return null;
   try {
-    return JSON.parse(
-      fs.readFileSync(path.join(dir, `${name}.json`), "utf8"),
-    );
+    return JSON.parse(fs.readFileSync(path.join(dir, `${name}.json`), "utf8"));
   } catch {
     return null;
   }
@@ -176,7 +181,9 @@ export function listStrategyNames(dir: string = STRATEGIES_DIR): string[] {
   }
 }
 
-export function readSuggestSystem(dir: string = SUGGEST_PATTERN_DIR): string | null {
+export function readSuggestSystem(
+  dir: string = SUGGEST_PATTERN_DIR,
+): string | null {
   try {
     return fs.readFileSync(path.join(dir, "system.md"), "utf8");
   } catch {
@@ -203,8 +210,10 @@ export function createPromptTools(deps: PromptToolDeps = {}): LocalTool[] {
     {
       name: "list_patterns",
       compressible: true,
-      description: "List prompt patterns (name + summary), paginated; use search/limit.",
-        canonicalDescription: "List prompt patterns (name + 1-line description), paginated. Use search/limit; never returns all ~270 at once.",
+      description:
+        "List prompt patterns (name + summary), paginated; use search/limit.",
+      canonicalDescription:
+        "List prompt patterns (name + 1-line description), paginated. Use search/limit; never returns all ~270 at once.",
       inputSchema: {
         type: "object",
         properties: {
@@ -220,7 +229,8 @@ export function createPromptTools(deps: PromptToolDeps = {}): LocalTool[] {
         },
       },
       suggest: {
-        useWhen: "list available prompt patterns from the vendored patterns library",
+        useWhen:
+          "list available prompt patterns from the vendored patterns library",
       },
       handler: async (args) => {
         const search = optionalString(args, "search")?.toLowerCase();
@@ -262,7 +272,8 @@ export function createPromptTools(deps: PromptToolDeps = {}): LocalTool[] {
         return textResult(body);
       },
       suggest: {
-        useWhen: "render a pattern's system.md content for a given pattern name",
+        useWhen:
+          "render a pattern's system.md content for a given pattern name",
       },
     },
     {
@@ -300,13 +311,15 @@ export function createPromptTools(deps: PromptToolDeps = {}): LocalTool[] {
         const s = readStrategy(name);
         if (!s) return errorResult(`Strategy not found: ${name}`);
         return textResult(s.prompt);
-    },
+      },
     },
     {
       name: "suggest_pattern",
       compressible: true,
-      description: "Return the suggest_pattern meta-prompt for a task; large, explicit.",
-        canonicalDescription: "Return the suggest_pattern meta-prompt (system+task) for a task. Large; explicit call only, ctx-compressible.",
+      description:
+        "Return the suggest_pattern meta-prompt for a task; large, explicit.",
+      canonicalDescription:
+        "Return the suggest_pattern meta-prompt (system+task) for a task. Large; explicit call only, ctx-compressible.",
       inputSchema: {
         type: "object",
         properties: { task: { type: "string" } },

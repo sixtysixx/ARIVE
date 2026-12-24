@@ -34,7 +34,7 @@ describe("config", () => {
   test("defaults cover every spawnable namespace exactly once", () => {
     const config = defaultConfig();
     const spawnable = NAMESPACES.filter(
-      (namespace) => namespace !== "sh",
+      (namespace) => namespace !== "sh" && namespace !== "verify",
     );
     const namespaces = config.downstreams.map((d) => d.namespace).sort();
     expect(namespaces).toEqual([...spawnable].sort());
@@ -81,11 +81,20 @@ describe("config", () => {
         },
       ],
     });
-    expect(config.downstreams).toHaveLength(NAMESPACES.length - 1);
+    const spawnable = NAMESPACES.filter(
+      (namespace) => namespace !== "sh" && namespace !== "verify",
+    );
+    expect(config.downstreams).toHaveLength(spawnable.length);
     const search = config.downstreams.find((d) => d.namespace === "search");
     expect(search?.enabled).toBe(true);
     expect(search?.command).toBe("custom-search");
     expect(search?.args).toEqual(["--stdio"]);
+  });
+
+  test("rejects a downstream override for the local-only verify namespace", () => {
+    expect(() =>
+      mergeConfig({ downstreams: [{ namespace: "verify", enabled: true }] }),
+    ).toThrow(/served in-process/);
   });
 
   test("rejects unknown namespaces", () => {

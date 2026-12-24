@@ -57,7 +57,7 @@ beforeAll(async () => {
       memory: { dbPath: path.join(tempDir, "memory.db") },
       rag: { dbPath: path.join(tempDir, "rag.db") },
       downstreams: NAMESPACES.filter(
-        (namespace) => namespace !== "sh",
+        (namespace) => namespace !== "sh" && namespace !== "verify",
       ).map((namespace) => ({
         namespace,
         enabled: namespace === "lsp" || namespace === "lh",
@@ -100,6 +100,10 @@ beforeAll(async () => {
     args: ["run", "src/index.ts", "--config", configPath],
     cwd: projectRoot,
     stderr: "pipe",
+    env: {
+      ARIVE_LEAN_BIN: path.join(tempDir, "missing-lean"),
+      ARIVE_LAKE_BIN: path.join(tempDir, "missing-lake"),
+    },
   });
   client = new Client(
     { name: "arive-e2e", version: "1.0.0" },
@@ -132,6 +136,9 @@ describe("gateway end to end", () => {
       "rag_stats",
       "arive_reasoned_debug",
       "arive_status",
+      "verify_status",
+      "verify_init",
+      "verify_statement",
     ]) {
       expect(names).toContain(expected);
     }
@@ -148,7 +155,9 @@ describe("gateway end to end", () => {
       },
     });
     // The retired ruleset must not resurface as a tool.
-    expect(names.some((name) => name.startsWith(`${["fa", "ble"].join("")}_`))).toBe(false);
+    expect(
+      names.some((name) => name.startsWith(`${["fa", "ble"].join("")}_`)),
+    ).toBe(false);
     expect(names.every((name) => !name.startsWith("think_"))).toBe(true);
 
     expect(await waitForTool("lsp_echo")).toBe(true);
@@ -187,7 +196,6 @@ describe("gateway end to end", () => {
     expect(tools).toContain("lh_start_run");
     expect(payload.namespaces.lh?.usable).toBe(true);
   }, 20_000);
-
 
   test("blocks a tool call before it executes", async () => {
     const result = await client.callTool({
@@ -331,6 +339,43 @@ describe("gateway end to end", () => {
       2,
     );
   });
+
+  test("reports verification toolchains and namespace health", async () => {
+    const result = await client.callTool({
+      name: "verify_status",
+      arguments: {},
+    });
+    expect((result as { isError?: boolean }).isError).toBeUndefined();
+    const payload = JSON.parse(textOf(result)) as {
+      ok: boolean;
+      tools: Array<{
+        name: string;
+        binary: string;
+        available: boolean;
+        version: string;
+        install: string;
+        error?: string;
+      }>;
+    };
+    expect(payload.ok).toBe(false);
+    expect(payload.tools.map((entry) => entry.name)).toEqual(["lean", "lake"]);
+    for (const entry of payload.tools) {
+      expect(entry.available).toBe(false);
+      expect(entry.version).toBe("");
+      expect(entry.install).toBe("https://lean-lang.org/install/");
+      expect(typeof entry.error).toBe("string");
+    }
+
+    const status = await client.callTool({
+      name: "arive_status",
+      arguments: {},
+    });
+    const health = JSON.parse(textOf(status)) as {
+      namespaces: Record<string, { configured: boolean; usable: boolean }>;
+    };
+    expect(health.namespaces.verify?.configured).toBe(true);
+    expect(health.namespaces.verify?.usable).toBe(true);
+  }, 20_000);
 
   test("returns a structured error for unknown tools", async () => {
     const result = await client.callTool({

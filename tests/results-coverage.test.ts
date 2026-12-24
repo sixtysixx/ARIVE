@@ -39,7 +39,9 @@ describe("results coverage", () => {
 
   test("withSuggestions attaches suggestions in meta", () => {
     const base = textResult("ok");
-    const suggestions: Suggestion[] = [{ tool: "arive_guard", reason: "check" }];
+    const suggestions: Suggestion[] = [
+      { tool: "arive_guard", reason: "check" },
+    ];
     const result = withSuggestions(base, suggestions);
     const meta = (result._meta ?? {}) as { arive?: { suggest?: Suggestion[] } };
     expect(meta.arive?.suggest).toEqual([
@@ -49,7 +51,9 @@ describe("results coverage", () => {
 
   test("isTextBlock narrows", () => {
     expect(isTextBlock({ type: "text", text: "hi" })).toBe(true);
-    expect(isTextBlock({ type: "image", data: "x", mimeType: "x" })).toBe(false);
+    expect(isTextBlock({ type: "image", data: "x", mimeType: "x" })).toBe(
+      false,
+    );
     expect(isTextBlock(null)).toBe(false);
   });
 

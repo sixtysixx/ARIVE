@@ -1,6 +1,44 @@
 # Changelog
 
-## 3.4.0
+## 3.5.2 - 2026-12-24
+
+### Added
+
+- `performance-alternatives` skill: evidence-backed research workflow for finding faster libraries, algorithms, and coding methods with mandatory security, visual fidelity, and functionality non-regression gates.
+- `arive update` should now show changelog between past and updated version(s)
+
+### Tests
+
+- Added an explicit escaping match to `tests/sh-shell-posix.test.ts` so the `expandGlob` root filter's catch path runs on every platform, fixing the Linux coverage gate.
+
+## 3.5.1 - 2026-12-21
+
+### Fixed
+
+- **Client hook stdin stall.** `arive hook <host>` no longer waits forever when the client keeps stdin open. `readStdinText` now has a 2 second timeout for hook calls (`src/index.ts`): it stops reading, closes the stream, and returns the data read so far. The Hermes hook wrapper (`src/cli/upserts.ts`) has the same 2 second timeout.
+
+### Tests
+
+- Added open-stdin timeout tests to `tests/index-coverage.test.ts`.
+
+## 3.5.0 — 2026-12-20
+
+### Added
+
+- **`verify_*` namespace (in-process).** Added `verify_status`, `verify_init`, `verify_statement`, and `verify_lean` (`src/local/verify/tools.ts`) for Lean/Lake toolchain discovery, minimal project scaffolding, statement elaboration with a temporary `sorry`, and Lean file/project checks with `sorry` detection. Binaries resolve from `ARIVE_LEAN_BIN` / `ARIVE_LAKE_BIN` with `lean` / `lake` fallbacks; ARIVE never installs toolchains. Registered in the namespace catalog, tool annotations, config validation, and suggestion routing.
+- **Repository Lean checks.** Added the `lean/` Lake project and `bun run check:lean`. `lean/RepoChecks.lean` validates required files, package version consistency across `package.json` / `src/core/version.ts` / `arive.config.example.json` / `CHANGELOG.md`, skill frontmatter across `.agents/skills`, `grill-me` provenance and rejected-skill absence, then runs `bun run verify` (typecheck + tests + coverage gate). Requires Lean and Lake on `PATH`; separate from `bun run verify`.
+- **`grill-me` skill.** Vendored the self-contained `grilling` interview protocol from `mattpocock/skills` (MIT) as `.agents/skills/grill-me/SKILL.md` with `LICENSE` and `CREDITS.md` provenance. The upstream delegator and sibling skills are not vendored.
+
+### Changed
+
+- **Documentation.** README gains the `verify_*` namespace row, Formal verification section, `check:lean` command, and Lean layout entry; `AGENTS.md` documents the namespace, verification tool chain, `check:lean`, and `lean/` project. `.gitignore` ignores `.agents/` and Lean build outputs.
+- **Version 3.5.0.** Bumped `package.json`, `src/core/version.ts`, `arive.config.example.json`, and `package-lock.json`.
+
+### Tests
+
+- Added `tests/verify-coverage.test.ts` (100% coverage of the verify tools), plus `tests/catalog.test.ts`, `tests/config.test.ts`, `tests/config-coverage.test.ts`, and `tests/gateway.e2e.test.ts` coverage for the `verify_*` namespace and missing-binary paths.
+
+## 3.4.0 — 2026-12-13
 
 ### Added
 

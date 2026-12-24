@@ -17,7 +17,9 @@ const localTool: LocalTool = {
   handler: async () => ({ content: [{ type: "text", text: "ok" }] }),
 };
 
-function makeClient(overrides: Partial<DownstreamConfig> = {}): DownstreamClient {
+function makeClient(
+  overrides: Partial<DownstreamConfig> = {},
+): DownstreamClient {
   return new DownstreamClient({
     namespace: "think",
     enabled: false,
@@ -105,7 +107,11 @@ type FakeClient = {
   listTools: () => Promise<Tool[]>;
   setCloseHandler: (fn: () => void) => void;
   status: () => { connected: boolean };
-  callTool: (name: string, args: Record<string, unknown>, opts?: unknown) => Promise<unknown>;
+  callTool: (
+    name: string,
+    args: Record<string, unknown>,
+    opts?: unknown,
+  ) => Promise<unknown>;
   close: () => Promise<void>;
 };
 
@@ -219,7 +225,8 @@ describe("registry coverage extras", () => {
     const failed = await registry.callTool("think_fail", {});
     expect(failed.isError).toBe(true);
     const text = failed.content[0];
-    if (text.type === "text") expect(text.text).toContain("downstream exploded");
+    if (text.type === "text")
+      expect(text.text).toContain("downstream exploded");
   });
 
   test("downstream tool descriptions fall back to title and name", async () => {
@@ -291,13 +298,16 @@ describe("tool description optimization", () => {
   test("local tools keep the canonical description in _meta", () => {
     const canonical =
       "A very long canonical description for the local tool that exceeds the eighty character budget by a wide margin.";
-    const registry = new ToolRegistry([], [
-      {
-        ...localTool,
-        description: "Short local description.",
-        canonicalDescription: canonical,
-      },
-    ]);
+    const registry = new ToolRegistry(
+      [],
+      [
+        {
+          ...localTool,
+          description: "Short local description.",
+          canonicalDescription: canonical,
+        },
+      ],
+    );
     const listed = registry.staticListTools();
     const tool = listed.find((t) => t.name === "arive_local_tool")!;
     expect(tool.description).toBe("Short local description.");

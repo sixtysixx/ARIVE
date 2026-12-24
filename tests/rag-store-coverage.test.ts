@@ -19,7 +19,16 @@ describe("rag store coverage", () => {
     const stats = store.stats();
     expect(stats).toBeDefined();
     store.close();
-    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }); } catch { /* windows lock */ }
+    try {
+      fs.rmSync(dir, {
+        recursive: true,
+        force: true,
+        maxRetries: 3,
+        retryDelay: 50,
+      });
+    } catch {
+      /* windows lock */
+    }
   });
 
   test("RagStore index and query", async () => {
@@ -30,6 +39,15 @@ describe("rag store coverage", () => {
     const results = await store.query({ query: "hello", topK: 5 });
     expect(results).toBeDefined();
     store.close();
-    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }); } catch { /* windows lock */ }
+    try {
+      fs.rmSync(dir, {
+        recursive: true,
+        force: true,
+        maxRetries: 3,
+        retryDelay: 50,
+      });
+    } catch {
+      /* windows lock */
+    }
   });
 });

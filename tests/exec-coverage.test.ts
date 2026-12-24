@@ -9,7 +9,10 @@ describe("exec coverage", () => {
   });
 
   test("runCommand handles spawn error", async () => {
-    const result = await runCommand("nonexistent-command-that-does-not-exist-12345", []);
+    const result = await runCommand(
+      "nonexistent-command-that-does-not-exist-12345",
+      [],
+    );
     expect(result.outcome).toBe("spawnError");
     expect(result.code).toBeNull();
   });
@@ -22,18 +25,24 @@ describe("exec coverage", () => {
 
   test("runCommand handles stopped by callback", async () => {
     let lines = 0;
-    const result = await runCommand("bash", ["-c", "for i in 1 2 3; do echo line$i; sleep 0.01; done"], {
-      onStdoutLine: () => {
-        lines++;
-        return lines < 2;
+    const result = await runCommand(
+      "bash",
+      ["-c", "for i in 1 2 3; do echo line$i; sleep 0.01; done"],
+      {
+        onStdoutLine: () => {
+          lines++;
+          return lines < 2;
+        },
       },
-    });
+    );
     expect(result.outcome).toBe("stopped");
     expect(lines).toBe(2);
   });
 
   test("runCommand handles cap exceeded", async () => {
-    const result = await runCommand("echo", ["x".repeat(1000)], { maxBytes: 100 });
+    const result = await runCommand("echo", ["x".repeat(1000)], {
+      maxBytes: 100,
+    });
     expect(result.truncated).toBe(true);
     expect(result.stdout.length).toBeLessThanOrEqual(100);
   });

@@ -15,6 +15,12 @@ import {
   type CliAction,
 } from "../src/index.js";
 import { defaultConfig } from "../src/core/config.js";
+import {
+  compareChangelog,
+  formatChangelogDiff,
+  readStoredUpdateVersion,
+  writeStoredUpdateVersion,
+} from "../src/cli/changelog.js";
 import type { AriveConfig } from "../src/core/config.js";
 import { ContextCompressor } from "../src/core/compressor.js";
 import { MemoryStore } from "../src/local/memory.js";
@@ -29,16 +35,17 @@ function testConfig(dir: string): AriveConfig {
   const config = defaultConfig();
   config.memory.dbPath = path.join(dir, "memory.db");
   config.rag.dbPath = path.join(dir, "rag.db");
-  config.downstreams = config.downstreams.map((d) => ({ ...d, enabled: false }));
+  config.downstreams = config.downstreams.map((d) => ({
+    ...d,
+    enabled: false,
+  }));
   config.hooks.docs = [];
   return config;
 }
 
 type Handler = (request: unknown, extra?: unknown) => Promise<unknown>;
 
-function handlersOf(
-  server: unknown,
-): Map<string, Handler> {
+function handlersOf(server: unknown): Map<string, Handler> {
   return (
     server as {
       _requestHandlers: Map<string, Handler>;
@@ -57,9 +64,16 @@ describe("index coverage: readArgs", () => {
     expect(readArgs(["--help"]).kind).toBe("help");
     expect(readArgs(["-h"]).kind).toBe("help");
     expect(readArgs(["help"]).kind).toBe("help");
-    expect(readArgs(["install", "--dry-run", "--with-rules", "--no-hooks", "--root", "x"]).kind).toBe(
-      "install",
-    );
+    expect(
+      readArgs([
+        "install",
+        "--dry-run",
+        "--with-rules",
+        "--no-hooks",
+        "--root",
+        "x",
+      ]).kind,
+    ).toBe("install");
     const install = readArgs([
       "install",
       "--dry-run",
@@ -101,11 +115,18 @@ describe("index coverage: readArgs", () => {
 
 describe("index coverage: matchTemplate", () => {
   test("matches single and multiple params and rejects misses", () => {
-    expect(matchTemplate("arive://status/{namespace}", "arive://status/think")).toEqual({
+    expect(
+      matchTemplate("arive://status/{namespace}", "arive://status/think"),
+    ).toEqual({
       namespace: "think",
     });
-    expect(matchTemplate("arive://{a}/{b}", "arive://x/y")).toEqual({ a: "x", b: "y" });
-    expect(matchTemplate("arive://status/{namespace}", "arive://other/think")).toBeNull();
+    expect(matchTemplate("arive://{a}/{b}", "arive://x/y")).toEqual({
+      a: "x",
+      b: "y",
+    });
+    expect(
+      matchTemplate("arive://status/{namespace}", "arive://other/think"),
+    ).toBeNull();
   });
 });
 
@@ -128,19 +149,20 @@ describe("index coverage: handleCli", () => {
       piAgentHome: path.join(dir, ".pi", "agent"),
     };
     expect(
-      await handleCli({ kind: "install", dryRun: true, withRules: false, noHooks: false }, {
-        ...io,
-        homes,
-      }),
+      await handleCli(
+        { kind: "install", dryRun: true, withRules: false, noHooks: false },
+        {
+          ...io,
+          homes,
+        },
+      ),
     ).toBe(true);
     expect(
       await handleCli({ kind: "uninstall", dryRun: true }, { ...io, homes }),
     ).toBe(true);
     expect(await handleCli({ kind: "doctor" }, io)).toBe(true);
     expect(writes.join("")).toContain("arive doctor");
-    expect(
-      await handleCli({ kind: "update", dryRun: true }, io),
-    ).toBe(true);
+    expect(await handleCli({ kind: "update", dryRun: true }, io)).toBe(true);
   });
 
   test("handles hook invocations and rejects unknown hosts", async () => {
@@ -150,14 +172,18 @@ describe("index coverage: handleCli", () => {
       readStdin: async () =>
         JSON.stringify({ tool_name: "Bash", tool_input: { command: "ls" } }),
     };
-    expect(await handleCli({ kind: "hook", host: "claude-code" }, io)).toBe(true);
+    expect(await handleCli({ kind: "hook", host: "claude-code" }, io)).toBe(
+      true,
+    );
     expect(writes.join("")).toContain("Blocked by arive hook");
 
     const writes2: string[] = [];
     const io2 = {
       write: (text: string) => writes2.push(text),
       readStdin: async () =>
-        JSON.stringify({ toolCall: { name: "run_command", args: { CommandLine: "ls" } } }),
+        JSON.stringify({
+          toolCall: { name: "run_command", args: { CommandLine: "ls" } },
+        }),
     };
     await handleCli({ kind: "hook", host: "agy" }, io2);
     expect(writes2.join("")).toContain("deny");
@@ -183,7 +209,9 @@ describe("index coverage: gateway wiring", () => {
       params: {},
     })) as { tools: Array<{ name: string }> };
     expect(toolsList.tools.some((t) => t.name === "arive_status")).toBe(true);
-    expect(toolsList.tools.some((t) => t.name === "arive_capabilities")).toBe(true);
+    expect(toolsList.tools.some((t) => t.name === "arive_capabilities")).toBe(
+      true,
+    );
 
     const status = (await handlers.get("tools/call")!({
       method: "tools/call",
@@ -272,7 +300,8 @@ describe("index coverage: gateway wiring", () => {
       },
     })) as CallToolResult;
     expect(blocked.isError).toBe(true);
-    const meta = (blocked as { _meta?: { arive?: { suggest?: unknown[] } } })._meta;
+    const meta = (blocked as { _meta?: { arive?: { suggest?: unknown[] } } })
+      ._meta;
     expect(meta?.arive?.suggest?.length).toBeGreaterThan(0);
     await gateway.shutdown("test");
   });
@@ -293,6 +322,30 @@ describe("index coverage: gateway wiring", () => {
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain("dispatch exploded");
     gateway.registry.callTool = original;
+    await gateway.shutdown("test");
+  });
+
+  test("dispatches pipeline tools through gateway role resolution", async () => {
+    const dir = tempDir();
+    const config = testConfig(dir);
+    const gateway = createGateway(config);
+    const handlers = handlersOf(gateway.server);
+    const result = (await handlers.get("tools/call")!({
+      method: "tools/call",
+      params: {
+        name: "arive_reasoned_debug",
+        arguments: { symptom: "pipeline wiring" },
+      },
+    })) as CallToolResult;
+    expect(result.isError).toBeUndefined();
+    const payload = JSON.parse(textOf(result)) as {
+      ok: boolean;
+      steps: Array<{ step: string; status: string }>;
+    };
+    expect(payload.ok).toBe(false);
+    expect(payload.steps.some((step) => step.step === "dap_launch")).toBe(
+      true,
+    );
     await gateway.shutdown("test");
   });
 
@@ -412,7 +465,11 @@ describe("index coverage: signals, startGateway, and main", () => {
     try {
       process.emit("SIGINT", "SIGINT");
       process.emit("SIGTERM", "SIGTERM");
-      process.emit("unhandledRejection", new Error("rejected"), Promise.resolve());
+      process.emit(
+        "unhandledRejection",
+        new Error("rejected"),
+        Promise.resolve(),
+      );
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(exitCalls.length).toBeGreaterThanOrEqual(2);
     } finally {
@@ -446,6 +503,7 @@ describe("index coverage: signals, startGateway, and main", () => {
 
   test("main handles help and config errors", async () => {
     const origArgv = process.argv;
+    const origCwd = process.cwd;
     try {
       process.argv = ["bun", "index.ts", "--help"];
       await main();
@@ -470,11 +528,29 @@ describe("index coverage: signals, startGateway, and main", () => {
       );
       const origStart = StdioServerTransport.prototype.start;
       StdioServerTransport.prototype.start = async () => {};
+      const origStderrWrite = process.stderr.write.bind(process.stderr);
+      let stderr = "";
+      process.stderr.write = ((chunk: string | Uint8Array) => {
+        stderr += chunk;
+        return true;
+      }) as typeof process.stderr.write;
       try {
         process.argv = ["bun", "index.ts", "--config", configFile];
         await main();
+
+        fs.writeFileSync(
+          path.join(dir, "package.json"),
+          JSON.stringify({ name: "arive-mcp", version: "4.5.6" }),
+        );
+        fs.writeFileSync(path.join(dir, "CHANGELOG.md"), "# Changelog\n\n## 4.5.6 - x\n\n### Added\n\n- New thing\n");
+        process.cwd = () => dir;
+        process.argv = ["bun", "index.ts", "--config", configFile];
+        await main();
+        expect(readStoredUpdateVersion(dir)).toBe("4.5.6");
       } finally {
+        process.stderr.write = origStderrWrite;
         StdioServerTransport.prototype.start = origStart;
+        process.cwd = origCwd;
       }
     } finally {
       process.argv = origArgv;
@@ -486,6 +562,25 @@ import { readStdinText, runMain } from "../src/index.js";
 import type { LocalTool } from "../src/core/results.js";
 
 describe("index coverage extras", () => {
+  test("compareChangelog returns empty when cwd is not a package root", async () => {
+    const dir = tempDir();
+    const origCwd = process.cwd;
+    process.cwd = () => dir;
+    try {
+      expect(compareChangelog()).toEqual({ hasChanges: false, text: "" });
+      expect(readStoredUpdateVersion()).toBeUndefined();
+      expect(formatChangelogDiff({ hasChanges: false, text: "" })).toEqual([
+        "─── Changelog ───",
+        "",
+      ]);
+      writeStoredUpdateVersion("1.2.3");
+      expect(fs.existsSync(path.join(dir, ".arive", "update-version"))).toBe(
+        false,
+      );
+    } finally {
+      process.cwd = origCwd;
+    }
+  });
   test("reads the status resource and logs list_changed failures", async () => {
     const dir = tempDir();
     const gateway = createGateway(testConfig(dir));
@@ -567,6 +662,46 @@ describe("index coverage extras", () => {
       yield Buffer.from("world");
     }
     expect(await readStdinText(chunks())).toBe("hello world");
+  });
+
+  test("readStdinText stops waiting when stdin stays open", async () => {
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    async function* stuck(): AsyncIterable<Buffer> {
+      yield Buffer.from("partial");
+      await gate;
+    }
+    expect(await readStdinText(stuck(), 5)).toBe("partial");
+    release?.();
+  });
+
+  test("readStdinText tolerates streams without a return method", async () => {
+    const stream = {
+      [Symbol.asyncIterator]() {
+        return {
+          next: () => new Promise<IteratorResult<unknown>>(() => {}),
+        };
+      },
+    } as unknown as AsyncIterable<unknown>;
+    expect(await readStdinText(stream, 1)).toBe("");
+  });
+
+  test("readStdinText destroys a closable stream after the timeout", async () => {
+    let destroyed = false;
+    const stream = {
+      [Symbol.asyncIterator]() {
+        return {
+          next: () => new Promise<IteratorResult<unknown>>(() => {}),
+        };
+      },
+      destroy: () => {
+        destroyed = true;
+      },
+    } as unknown as AsyncIterable<unknown>;
+    expect(await readStdinText(stream, 1)).toBe("");
+    expect(destroyed).toBe(true);
   });
 
   test("runMain reports fatal errors and exits", async () => {

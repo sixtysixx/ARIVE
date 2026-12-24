@@ -92,7 +92,9 @@ describe("search coverage extras", () => {
     const runner = fakeRunner([match, match, match], {});
     const tools = createSearchTools(10, runner);
     const tool = tools.find((t) => t.name === "search_query")!;
-    const parsed = JSON.parse(textOf(await tool.handler({ pattern: "x", maxResults: 1 })));
+    const parsed = JSON.parse(
+      textOf(await tool.handler({ pattern: "x", maxResults: 1 })),
+    );
     expect(parsed.truncated).toBe(true);
     expect(parsed.count).toBe(1);
   });
@@ -104,10 +106,18 @@ describe("search coverage extras", () => {
       )!;
 
     expect(
-      textOf(await tool({ outcome: "timeout", code: null }).handler({ pattern: "x" })),
+      textOf(
+        await tool({ outcome: "timeout", code: null }).handler({
+          pattern: "x",
+        }),
+      ),
     ).toContain("timed out");
     expect(
-      textOf(await tool({ outcome: "spawnError", code: null }).handler({ pattern: "x" })),
+      textOf(
+        await tool({ outcome: "spawnError", code: null }).handler({
+          pattern: "x",
+        }),
+      ),
     ).toContain("required for search_query");
     expect(
       textOf(
@@ -156,9 +166,9 @@ describe("search coverage extras", () => {
     expect(
       textOf(await tool({ code: null, signal: "SIGKILL" }).handler({})),
     ).toContain("killed by SIGKILL");
-    expect(
-      JSON.parse(textOf(await tool({ code: 1 }).handler({}))).count,
-    ).toBe(0);
+    expect(JSON.parse(textOf(await tool({ code: 1 }).handler({}))).count).toBe(
+      0,
+    );
     expect(
       textOf(await tool({ code: 2, stderr: "boom" }).handler({})),
     ).toContain("ripgrep failed");

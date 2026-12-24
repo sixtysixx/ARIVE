@@ -92,5 +92,7 @@ export function nativeCommandClients(): string[] {
 }
 
 export function isManagedCommandFile(content: string): boolean {
-  return content.includes(MANAGED_MARKER) || content.includes(TOML_MANAGED_MARKER);
+  return (
+    content.includes(MANAGED_MARKER) || content.includes(TOML_MANAGED_MARKER)
+  );
 }

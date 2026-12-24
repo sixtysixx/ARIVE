@@ -68,8 +68,10 @@ export function createPipelineTools(deps: PipelineDeps): LocalTool[] {
   return [
     {
       name: "arive_reasoned_debug",
-      description: "[ARIVE] Reflection + DAP debug: breakpoints, stack, variables, memory.",
-        canonicalDescription: "[ARIVE] Sequential reflection + DAP inspection: reason, set breakpoints, inspect variables, store findings in memory.",
+      description:
+        "[ARIVE] Reflection + DAP debug: breakpoints, stack, variables, memory.",
+      canonicalDescription:
+        "[ARIVE] Sequential reflection + DAP inspection: reason, set breakpoints, inspect variables, store findings in memory.",
       inputSchema: {
         type: "object",
         properties: {

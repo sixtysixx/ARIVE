@@ -12,6 +12,7 @@ import { createRagTools } from "./rag/tools.js";
 import { createSearchTools } from "./search.js";
 import { createShTools } from "./sh/tools.js";
 import { createSkillsTools } from "./skills.js";
+import { createVerifyTools } from "./verify/tools.js";
 import { createWebTools } from "./web/tools.js";
 
 export interface LocalToolOptions {
@@ -34,5 +35,6 @@ export function createLocalTools(options: LocalToolOptions): LocalTool[] {
     ...createSkillsTools(),
     ...createPromptTools(),
     ...createLspTools(),
+    ...createVerifyTools(),
   ];
 }

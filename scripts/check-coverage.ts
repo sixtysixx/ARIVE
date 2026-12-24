@@ -5,7 +5,12 @@ import * as path from "node:path";
 export interface FileCoverage {
   lines: Array<{ line: number; hits: number }>;
   functions: Array<{ name: string; hits: number }>;
-  branches: Array<{ line: number; block: string; branch: string; taken: string }>;
+  branches: Array<{
+    line: number;
+    block: string;
+    branch: string;
+    taken: string;
+  }>;
 }
 
 export interface CoverageFailure {

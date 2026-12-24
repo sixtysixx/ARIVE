@@ -25,7 +25,10 @@ function makeDeps(
   calls: Record<string, CallFn> = {},
 ): {
   deps: {
-    call: (name: string, args: Record<string, unknown>) => Promise<CallToolResult>;
+    call: (
+      name: string,
+      args: Record<string, unknown>,
+    ) => Promise<CallToolResult>;
     resolve: (role: string) => string | undefined;
     refresh: () => Promise<void>;
   };

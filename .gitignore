@@ -3,6 +3,7 @@ docs
 
 # Gateway runtime state: memory DB and compression spill
 .arive/
+.agents/
 .omp/
 
 # Promptfoo cache and generated prompt
@@ -12,3 +13,7 @@ prompt.txt
 
 # Coverage output
 coverage/
+
+# Lean build outputs
+.lake/
+lean/lake-manifest.json

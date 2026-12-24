@@ -27,7 +27,16 @@ describe("memory coverage", () => {
     const results = store.recall({ text: "hello", limit: 10 });
     expect(Array.isArray(results)).toBe(true);
     store.close();
-    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }); } catch { /* windows lock */ }
+    try {
+      fs.rmSync(dir, {
+        recursive: true,
+        force: true,
+        maxRetries: 3,
+        retryDelay: 50,
+      });
+    } catch {
+      /* windows lock */
+    }
   });
 
   test("MemoryStore stats and forget", () => {
@@ -45,7 +54,16 @@ describe("memory coverage", () => {
     const forgot = store.forget("mem:nonexistent");
     expect(forgot.removed).toBe(false);
     store.close();
-    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }); } catch { /* windows lock */ }
+    try {
+      fs.rmSync(dir, {
+        recursive: true,
+        force: true,
+        maxRetries: 3,
+        retryDelay: 50,
+      });
+    } catch {
+      /* windows lock */
+    }
   });
 });
 
@@ -73,7 +91,16 @@ describe("memory coverage extras", () => {
       }),
     ).toThrow("content exceeds 100k characters");
     store.close();
-    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }); } catch { /* windows lock */ }
+    try {
+      fs.rmSync(dir, {
+        recursive: true,
+        force: true,
+        maxRetries: 3,
+        retryDelay: 50,
+      });
+    } catch {
+      /* windows lock */
+    }
   });
 
   test("recall filters by room and hall", () => {
@@ -91,7 +118,16 @@ describe("memory coverage extras", () => {
     expect(store.recall({ hall: "h", limit: 5 }).length).toBe(1);
     expect(store.recall({ wing: "w", limit: 5 }).length).toBe(1);
     store.close();
-    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }); } catch { /* windows lock */ }
+    try {
+      fs.rmSync(dir, {
+        recursive: true,
+        force: true,
+        maxRetries: 3,
+        retryDelay: 50,
+      });
+    } catch {
+      /* windows lock */
+    }
   });
 
   test("corrupt stored tags JSON falls back to empty tags", async () => {
@@ -107,7 +143,9 @@ describe("memory coverage extras", () => {
     });
     const drawerId = String(res.drawerId);
     const raw = new Database(path.join(dir, "memory.db"));
-    raw.prepare("UPDATE drawers SET tags = ? WHERE drawer_id = ?").run("not-json", drawerId);
+    raw
+      .prepare("UPDATE drawers SET tags = ? WHERE drawer_id = ?")
+      .run("not-json", drawerId);
     raw.close();
     // recall hits toEntry catch path while tags is still corrupt
     const rows = store.recall({ text: "gamma", limit: 5 });
@@ -122,6 +160,15 @@ describe("memory coverage extras", () => {
       importance: 5,
     });
     store.close();
-    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }); } catch { /* windows lock */ }
+    try {
+      fs.rmSync(dir, {
+        recursive: true,
+        force: true,
+        maxRetries: 3,
+        retryDelay: 50,
+      });
+    } catch {
+      /* windows lock */
+    }
   });
 });

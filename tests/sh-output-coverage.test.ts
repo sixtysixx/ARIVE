@@ -137,12 +137,16 @@ describe("sh output coverage: foldCompact", () => {
   test("folds build chatter and passing tests", () => {
     expect(foldCompact("")).toBe("");
     const chatter = Array.from({ length: 6 }, (_, i) => `Compiling x${i}`);
-    expect(foldCompact(chatter.join("\n"))).toContain("[folded 6 build/compile progress lines]");
+    expect(foldCompact(chatter.join("\n"))).toContain(
+      "[folded 6 build/compile progress lines]",
+    );
     expect(foldCompact(["Compiling a", "Compiling b"].join("\n"))).toBe(
       "Compiling a\nCompiling b",
     );
     const passing = Array.from({ length: 7 }, (_, i) => `PASS test ${i}`);
-    expect(foldCompact(passing.join("\n"))).toContain("[folded 7 passing test lines]");
+    expect(foldCompact(passing.join("\n"))).toContain(
+      "[folded 7 passing test lines]",
+    );
     expect(foldCompact(["PASS a", "PASS b"].join("\n"))).toBe("PASS a\nPASS b");
   });
 
@@ -174,12 +178,12 @@ describe("sh output coverage: byte slicing", () => {
 describe("sh output coverage: formatting and capping", () => {
   test("timingFooter covers labels and flags", () => {
     expect(timingFooter(run())).toContain("built-in");
-    expect(timingFooter(run({ usedExternal: true, usedBuiltin: false }))).toContain(
-      "external",
-    );
-    expect(timingFooter(run({ usedExternal: true, usedBuiltin: true }))).toContain(
-      "mixed",
-    );
+    expect(
+      timingFooter(run({ usedExternal: true, usedBuiltin: false })),
+    ).toContain("external");
+    expect(
+      timingFooter(run({ usedExternal: true, usedBuiltin: true })),
+    ).toContain("mixed");
     expect(timingFooter(run({ webTag: "web · live" }))).toContain("web · live");
     expect(timingFooter(run({ reapedHelpers: 1 }))).toContain(
       "closed 1 background helper",
@@ -193,9 +197,9 @@ describe("sh output coverage: formatting and capping", () => {
   });
 
   test("formatRunOutput formats streams and stderr marker", () => {
-    expect(formatRunOutput(run({ stdout: "out\n", stderr: "err\n" }))).toContain(
-      "[stderr]",
-    );
+    expect(
+      formatRunOutput(run({ stdout: "out\n", stderr: "err\n" })),
+    ).toContain("[stderr]");
     expect(formatRunOutput(run({ stdout: "only\n" }))).toContain("only");
     const errOnly = formatRunOutput(run({ stderr: "bad\n" }));
     expect(errOnly).toContain("bad");
@@ -205,7 +209,10 @@ describe("sh output coverage: formatting and capping", () => {
   test("capTextWithSpill returns small text and spills large text", () => {
     expect(capTextWithSpill("short", 100)).toEqual({ text: "short" });
     expect(capTextWithSpill("short", 0)).toEqual({ text: "short" });
-    const big = Array.from({ length: 200 }, (_, i) => `line number ${i} with content`).join("\n");
+    const big = Array.from(
+      { length: 200 },
+      (_, i) => `line number ${i} with content`,
+    ).join("\n");
     const capped = capTextWithSpill(big, 400);
     expect(capped.spilledPath).toBeDefined();
     expect(capped.text).toContain("truncated");

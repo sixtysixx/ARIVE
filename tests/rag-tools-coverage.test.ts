@@ -21,7 +21,16 @@ describe("rag tools coverage", () => {
     expect(tools.length).toBeGreaterThan(0);
     expect(tools[0].name).toBe("rag_index");
     store.close();
-    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }); } catch { /* windows lock */ }
+    try {
+      fs.rmSync(dir, {
+        recursive: true,
+        force: true,
+        maxRetries: 3,
+        retryDelay: 50,
+      });
+    } catch {
+      /* windows lock */
+    }
   });
 
   test("rag_stats handler", async () => {
@@ -33,7 +42,16 @@ describe("rag tools coverage", () => {
       expect(result.content).toBeDefined();
     }
     store.close();
-    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }); } catch { /* windows lock */ }
+    try {
+      fs.rmSync(dir, {
+        recursive: true,
+        force: true,
+        maxRetries: 3,
+        retryDelay: 50,
+      });
+    } catch {
+      /* windows lock */
+    }
   });
 });
 
