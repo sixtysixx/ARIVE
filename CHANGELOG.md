@@ -1,10 +1,15 @@
 # Changelog
 
-## 3.5.2 - 2026-12-23
+## 3.5.2 - 2026-12-24
 
 ### Added
 
+- `performance-alternatives` skill: evidence-backed research workflow for finding faster libraries, algorithms, and coding methods with mandatory security, visual fidelity, and functionality non-regression gates.
 - `arive update` should now show changelog between past and updated version(s)
+
+### Tests
+
+- Added an explicit escaping match to `tests/sh-shell-posix.test.ts` so the `expandGlob` root filter's catch path runs on every platform, fixing the Linux coverage gate.
 
 ## 3.5.1 - 2026-12-21
 
