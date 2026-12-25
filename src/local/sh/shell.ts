@@ -566,7 +566,9 @@ async function runSimple(
     timeoutMs,
     stdin: ctx.stdin,
     env: mergedEnv,
-    onTimeout: backgroundOnTimeout ? (child) => shSessions.adopt(child) : undefined,
+    onTimeout: backgroundOnTimeout
+      ? (child) => shSessions.adopt(child)
+      : undefined,
   });
   return {
     stdout: ext.stdout,
@@ -681,9 +683,7 @@ export async function runShellCommand(
       // The watcher can only adopt one process, so it applies to single-stage
       // commands; compound commands fall back to the plain kill-on-timeout.
       const singleStage =
-        backgroundOnTimeout &&
-        seq.length === 1 &&
-        item.pipeline.length === 1;
+        backgroundOnTimeout && seq.length === 1 && item.pipeline.length === 1;
       const res = await runSimple(
         stage,
         {

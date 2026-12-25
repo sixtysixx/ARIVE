@@ -128,7 +128,8 @@ export function runLspDoctor(
   let available = 0;
   for (const [lang, spec] of Object.entries(specs)) {
     const command = spec.server?.command ?? "(no server configured)";
-    const ok = spec.server !== undefined && deps.commandExists(spec.server.command);
+    const ok =
+      spec.server !== undefined && deps.commandExists(spec.server.command);
     if (ok) available += 1;
     lines.push(`  ${ok ? "✓" : "✗"} ${lang.padEnd(12)} ${command}`);
   }

@@ -169,27 +169,24 @@ describe("runLspInstall", () => {
   });
 
   test("reports already-installed servers", () => {
-    const out = runLspInstall(
-      fakeDeps({ commandExists: () => true }),
-      { languages: ["typescript"] },
-    );
+    const out = runLspInstall(fakeDeps({ commandExists: () => true }), {
+      languages: ["typescript"],
+    });
     expect(out).toContain("✓ typescript: already installed");
   });
 
   test("reports manual install for languages without a strategy", () => {
-    const out = runLspInstall(
-      fakeDeps({ commandExists: () => false }),
-      { languages: ["cpp"] },
-    );
+    const out = runLspInstall(fakeDeps({ commandExists: () => false }), {
+      languages: ["cpp"],
+    });
     expect(out).toContain("! cpp: manual install required");
     expect(out).toContain("clangd");
   });
 
   test("reports unknown languages with no server", () => {
-    const out = runLspInstall(
-      fakeDeps({ commandExists: () => false }),
-      { languages: ["definitely-not-a-language"] },
-    );
+    const out = runLspInstall(fakeDeps({ commandExists: () => false }), {
+      languages: ["definitely-not-a-language"],
+    });
     expect(out).toContain(
       "✗ definitely-not-a-language: no LSP server configured",
     );
@@ -198,10 +195,9 @@ describe("runLspInstall", () => {
   test("covers the manual-hint fallback for a language with no hint", () => {
     process.env.ARIVE_LSP_OVERRIDE_TESTLANG = "/bin/true";
     try {
-      const out = runLspInstall(
-        fakeDeps({ commandExists: () => false }),
-        { languages: ["testlang"] },
-      );
+      const out = runLspInstall(fakeDeps({ commandExists: () => false }), {
+        languages: ["testlang"],
+      });
       expect(out).toContain("manual install required");
       expect(out).toContain("see the language server docs");
     } finally {

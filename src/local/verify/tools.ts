@@ -241,12 +241,10 @@ export function createVerifyTools(deps: VerifyDeps = {}): LocalTool[] {
           const existing: string[] = [];
           for (const [file, content] of scaffold) {
             const full = path.join(abs, file);
-            const alreadyThere = await fs.promises
-              .stat(full)
-              .then(
-                () => true,
-                () => false,
-              );
+            const alreadyThere = await fs.promises.stat(full).then(
+              () => true,
+              () => false,
+            );
             if (alreadyThere) {
               existing.push(file);
             } else {

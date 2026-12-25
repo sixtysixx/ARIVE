@@ -17,7 +17,7 @@ Find facts yourself first: inspect the repository, existing skills (`skills_list
 Ask about these decisions, one frontier round at a time:
 
 1. **Repeatable or one-and-done?** Will this workflow run again across tasks, repos, or sessions? A one-off task should be done directly, not turned into a skill. If the user still wants a skill, confirm why.
-2. **Task and trigger.** What does the skill do, in one sentence? What user phrasings, files, or situations should trigger it? What near-miss requests must it *not* take over from another skill?
+2. **Task and trigger.** What does the skill do, in one sentence? What user phrasings, files, or situations should trigger it? What near-miss requests must it _not_ take over from another skill?
 3. **Invocation.** Should the model select it automatically (default), or should only the user invoke it (`disable-model-invocation: true`)?
 4. **Scope and boundaries.** What inputs and outputs does it own? What is explicitly out of scope? Which existing skills overlap, and how should the boundary be stated in the description?
 5. **Procedure and failure modes.** What are the real steps, decision points, validations, stop conditions, and things that have gone wrong before?
@@ -33,7 +33,7 @@ Stop grilling when the frontier is empty and the user confirms the shared unders
    - what the skill does,
    - concrete triggers and verbs a user would type,
    - boundaries/negative triggers when adjacent skills overlap.
-   Keep the description under 1024 characters and put all trigger information there, not in a body "When to use" section.
+     Keep the description under 1024 characters and put all trigger information there, not in a body "When to use" section.
 
    ```markdown
    ---
@@ -50,7 +50,7 @@ Stop grilling when the frontier is empty and the user confirms the shared unders
    - `references/` — long docs, rule catalogs, rubrics, schemas, examples. Keep files one level deep, and add a table of contents to any reference over 100 lines.
    - `scripts/` — deterministic or fragile operations. Tell the agent whether to run the script or read it as reference.
    - `assets/` — output templates and reusable material.
-   Use relative forward-slash paths from the skill directory (for example `references/rules.md`).
+     Use relative forward-slash paths from the skill directory (for example `references/rules.md`).
 5. **Structure the body.** Include only what applies: a short overview, numbered workflow steps, output format when the deliverable shape matters, a verification checklist or feedback loop, scope guardrails, and rules. Record what not to do and when to stop.
 6. **Respect ARIVE conventions.** Mention specific ARIVE tools only when the skill uses them (for example `skills_list` / `skills_read`, `search_query`, `rag_query`, `sh_run`). If the skill edits code or docs, tell the agent to verify with the project's own commands found in its docs or CI config rather than hardcoding one toolchain.
 

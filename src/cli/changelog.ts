@@ -20,8 +20,26 @@ function findPackageRoot(): string | undefined {
       // not a package root here
     }
     const parent = path.dirname(dir);
-    if (parent === dir) return undefined;
+    if (parent === dir) break;
     dir = parent;
+  }
+  try {
+    let dir = import.meta.dir;
+    for (;;) {
+      try {
+        const pkg = JSON.parse(
+          readFileSync(path.join(dir, "package.json"), "utf8"),
+        ) as { name?: string };
+        if (pkg.name === "arive-mcp") return dir;
+      } catch {
+        // not a package root here
+      }
+      const parent = path.dirname(dir);
+      if (parent === dir) return undefined;
+      dir = parent;
+    }
+  } catch {
+    return undefined;
   }
 }
 
@@ -55,7 +73,9 @@ export function compareChangelog(
   const changelog = readChangelogFile?.(dir) ?? readChangelog(dir);
   if (!changelog) return { hasChanges: false, text: "" };
   try {
-    const pkgText = readPackageJson?.(dir) ?? readFileSync(path.join(dir, "package.json"), "utf8");
+    const pkgText =
+      readPackageJson?.(dir) ??
+      readFileSync(path.join(dir, "package.json"), "utf8");
     const pkg = JSON.parse(pkgText) as { version?: string };
     const toVersion = pkg.version;
     const fromSection = sectionOf(changelog, toVersion ?? "");
@@ -72,18 +92,20 @@ export function compareChangelog(
 
 export function formatChangelogDiff(diff: ChangelogDiff): string[] {
   const lines = ["─── Changelog ───"];
-  if (diff.fromVersion) lines.push(`Version ${diff.fromVersion} → ${diff.toVersion}`);
+  if (diff.fromVersion)
+    lines.push(`Version ${diff.fromVersion} → ${diff.toVersion}`);
   else if (diff.toVersion) lines.push(`Version ${diff.toVersion}`);
   return [...lines, diff.text];
 }
 
-export function readStoredUpdateVersion(
-  root?: string,
-): string | undefined {
+export function readStoredUpdateVersion(root?: string): string | undefined {
   const dir = root ?? findPackageRoot();
   if (!dir) return undefined;
   try {
-    const stored = readFileSync(path.join(dir, ".arive", "update-version"), "utf8").trim();
+    const stored = readFileSync(
+      path.join(dir, ".arive", "update-version"),
+      "utf8",
+    ).trim();
     return stored || undefined;
   } catch {
     return undefined;

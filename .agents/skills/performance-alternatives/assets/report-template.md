@@ -19,7 +19,7 @@ Generated: {{timestamp}}
 ## Candidates
 
 | Rank | Candidate | Change | Expected Gain | Effort | Confidence | Security | Visual | Functionality | Verdict |
-|------|-----------|--------|---------------|--------|------------|----------|--------|---------------|---------|
+| ---- | --------- | ------ | ------------- | ------ | ---------- | -------- | ------ | ------------- | ------- |
 {{#each candidates}}
 | {{rank}} | {{name}} | {{change}} | {{expected_gain}} | {{effort}} | {{confidence}} | {{security_status}} | {{visual_status}} | {{functionality_status}} | {{verdict}} |
 {{/each}}
@@ -27,6 +27,7 @@ Generated: {{timestamp}}
 ## Details
 
 ### {{candidate_name}}
+
 - **Current**: {{current_approach}}
 - **Proposed**: {{proposed_alternative}}
 - **Evidence**: {{evidence_sources}}

@@ -2,13 +2,6 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { resolveRootDir } from "../local/sh/builtins.js";
 import { runShellCommand } from "../local/sh/shell.js";
-import { PROMPTS } from "../local/prompts.js";
-import {
-  commandPath,
-  isManagedCommandFile,
-  nativeCommandClients,
-  renderCommandFile,
-} from "./commands.js";
 import {
   atomicWriteText,
   DSH_HOOK_END,
@@ -201,37 +194,6 @@ export function runInstall(opts: {
         }
       }
     }
-
-    if (!opts.noHooks) {
-      lines.push("", "Slash Commands:");
-      for (const client of nativeCommandClients()) {
-        for (const prompt of PROMPTS) {
-          const rendered = renderCommandFile(client as any, prompt);
-          if (!rendered) continue;
-          const targetPath = commandPath(client as any, prompt.name, homes);
-          if (dryRun) {
-            lines.push(`  ✔ would write ${targetPath}`);
-            continue;
-          }
-          try {
-            if (
-              fs.existsSync(targetPath) &&
-              !isManagedCommandFile(fs.readFileSync(targetPath, "utf8"))
-            ) {
-              lines.push(`  - skipped ${targetPath} (user-owned file)`);
-              continue;
-            }
-            fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-            atomicWriteText(targetPath, rendered.content);
-            lines.push(`  ✔ wrote ${targetPath}`);
-          } catch (err) {
-            lines.push(
-              `  ✗ failed command ${targetPath}: ${(err as Error).message}`,
-            );
-          }
-        }
-      }
-    }
   }
 
   lines.push(
@@ -336,31 +298,6 @@ export function runUninstall(
       else if (fs.readFileSync(h.path, "utf8").startsWith(h.marker)) {
         fs.rmSync(h.path, { force: true });
         lines.push(`  ✔ removed ${h.path}`);
-      }
-    }
-  }
-
-  lines.push("", "Slash Commands:");
-  for (const client of nativeCommandClients()) {
-    for (const prompt of PROMPTS) {
-      const targetPath = commandPath(client as any, prompt.name, homes);
-      if (dryRun) {
-        lines.push(`  ✔ would remove ${targetPath}`);
-        continue;
-      }
-      if (fs.existsSync(targetPath)) {
-        try {
-          if (isManagedCommandFile(fs.readFileSync(targetPath, "utf8"))) {
-            fs.rmSync(targetPath, { force: true });
-            lines.push(`  ✔ removed ${targetPath}`);
-          } else {
-            lines.push(`  - skipped ${targetPath} (user-owned file)`);
-          }
-        } catch (err) {
-          lines.push(
-            `  ✗ failed command ${targetPath}: ${(err as Error).message}`,
-          );
-        }
       }
     }
   }

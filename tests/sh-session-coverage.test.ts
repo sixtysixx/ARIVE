@@ -3,10 +3,7 @@ import * as fs from "node:fs";
 import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
-import {
-  ShSessionManager,
-  waitTimeoutCapMs,
-} from "../src/local/sh/session.js";
+import { ShSessionManager, waitTimeoutCapMs } from "../src/local/sh/session.js";
 
 function tempDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), "arive-shsession-"));
@@ -209,10 +206,7 @@ describe("sh session coverage extras", () => {
     expect(manager.list()).toContain(`${slowId}  running`);
     const deadline = Date.now() + 3000;
     let listing = manager.list();
-    while (
-      !listing.includes(`${quickId}  exited`) &&
-      Date.now() < deadline
-    ) {
+    while (!listing.includes(`${quickId}  exited`) && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 25));
       listing = manager.list();
     }
@@ -234,8 +228,7 @@ describe("sh session coverage extras", () => {
       process.env.ARIVE_SH_MAX_WAIT_MS = "5000";
       expect(waitTimeoutCapMs()).toBe(5000);
     } finally {
-      if (original === undefined)
-        delete process.env.ARIVE_SH_MAX_WAIT_MS;
+      if (original === undefined) delete process.env.ARIVE_SH_MAX_WAIT_MS;
       else process.env.ARIVE_SH_MAX_WAIT_MS = original;
     }
   });

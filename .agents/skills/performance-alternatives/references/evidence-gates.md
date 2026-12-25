@@ -3,6 +3,7 @@
 Use this checklist for every candidate before recommending it.
 
 ## Table of Contents
+
 - Gate 1: Security
 - Gate 2: Visual Fidelity
 - Gate 3: Functionality
@@ -47,12 +48,12 @@ Preserve public APIs, error behavior, edge cases, data formats, accessibility, a
 
 ## Evidence Confidence
 
-| Confidence | Evidence |
-|------------|----------|
-| High | Measured baseline and post-change result on the actual repo/workload, plus all gates passing. |
-| Medium | Measured proxy/benchmark or strong primary-source benchmark, with a concrete validation plan. |
-| Low | Estimated from docs or comparable systems; no local measurement yet. |
-| Unproven | Gate cannot be verified; do not recommend without explicit escalation. |
+| Confidence | Evidence                                                                                      |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| High       | Measured baseline and post-change result on the actual repo/workload, plus all gates passing. |
+| Medium     | Measured proxy/benchmark or strong primary-source benchmark, with a concrete validation plan. |
+| Low        | Estimated from docs or comparable systems; no local measurement yet.                          |
+| Unproven   | Gate cannot be verified; do not recommend without explicit escalation.                        |
 
 ## Ranking Rubric
 

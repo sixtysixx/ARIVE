@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.5.3 - 2026-12-25 - woah christmas update!!
+
+### Added
+
+- Removed slash-command generation from install/uninstall; MCP prompts remain available.
+- `arive hook <host>` now prints a readable success/deny message when run interactively (JSON preserved when piped).
+- `arive-guard.ts` extension placeholder now exports a valid no-op factory, eliminating the "does not export a valid factory function" warning.
+- `arive update` changelog now resolves when invoked outside the package root (installed binary location fallback).
+
+### Fixed
+
+- Stored update version persists under the resolved package root instead of being dropped when cwd is not a package root.
+
 ## 3.5.2 - 2026-12-24
 
 ### Added

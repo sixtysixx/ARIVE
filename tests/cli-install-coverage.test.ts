@@ -250,7 +250,6 @@ describe("cli install coverage: install and uninstall across all clients", () =>
     expect(installOut).toContain("Mastra Code");
     expect(installOut).toContain("DSH");
     expect(installOut).toContain("Enforcement Hooks:");
-    expect(installOut).toContain("Slash Commands:");
     expect(installOut).not.toContain("✗");
 
     // Re-install over existing entries (existing object + backup path).
@@ -379,7 +378,6 @@ describe("cli install coverage: install and uninstall across all clients", () =>
     });
     expect(dryInstall).toContain("dry-run");
     expect(dryInstall).toContain("would update");
-    expect(dryInstall).toContain("would write");
     expect(
       JSON.parse(fs.readFileSync(path.join(root, ".claude.json"), "utf8")),
     ).toEqual({ mcpServers: {} });
@@ -394,7 +392,6 @@ describe("cli install coverage: install and uninstall across all clients", () =>
     const homes = homesFor(root);
     const out = runInstall({ withRules: true, noHooks: true, homes });
     expect(out).not.toContain("Enforcement Hooks:");
-    expect(out).not.toContain("Slash Commands:");
     expect(out).toContain("Agent Rules:");
   });
 
@@ -545,24 +542,13 @@ describe("cli install coverage: install edge cases", () => {
     const piHook = path.join(homes.piAgentHome, "extensions", "arive-guard.ts");
     writeText(piHook, "// user owned file\n");
     writeText(path.join(root, ".pi", "agent", "mcp.json"), "{}");
-    const cmdDir = path.join(root, ".claude", "commands");
-    writeText(
-      path.join(cmdDir, "arive-debug.md"),
-      "# my custom debug command\n",
-    );
     writeJson(path.join(root, ".claude.json"), { mcpServers: {} });
 
     const out = runInstall({ withRules: true, homes });
     expect(out).toContain("skipped");
     expect(fs.readFileSync(piHook, "utf8")).toBe("// user owned file\n");
-    expect(
-      fs.readFileSync(path.join(cmdDir, "arive-debug.md"), "utf8"),
-    ).toContain("my custom debug command");
-
     const un = runUninstall({ homes });
-    expect(un).toContain("skipped");
     expect(fs.existsSync(piHook)).toBe(true);
-    expect(fs.existsSync(path.join(cmdDir, "arive-debug.md"))).toBe(true);
   });
 
   test("marked rule blocks are removed and empty files deleted on uninstall", () => {
@@ -828,14 +814,9 @@ describe("cli install coverage extras", () => {
       recursive: true,
     });
     writeJson(path.join(homes.piAgentHome, "mcp.json"), {});
-    // Command path is a directory -> readFileSync fails.
-    fs.mkdirSync(path.join(root, ".claude", "commands", "arive-debug.md"), {
-      recursive: true,
-    });
     const out = runInstall({ withRules: true, homes });
     expect(out).toContain("failed");
     expect(out).toContain("failed hook");
-    expect(out).toContain("failed command");
   });
 
   test("uninstall reports config, rule dry-run, and command failures", () => {
@@ -849,13 +830,8 @@ describe("cli install coverage extras", () => {
     const dry = runUninstall({ dryRun: true, homes });
     expect(dry).toContain("would clean");
 
-    // Command path as a directory -> readFileSync throws in uninstall.
-    fs.mkdirSync(path.join(root, ".claude", "commands", "arive-status.md"), {
-      recursive: true,
-    });
     const out = runUninstall({ homes });
     expect(out).toContain("failed");
-    expect(out).toContain("failed command");
   });
 
   test("runUpdate reports stdout-only and empty failure details", async () => {
@@ -882,7 +858,9 @@ describe("cli install coverage extras", () => {
     const diff = compareChangelog(
       "/fake/root",
       (root) =>
-        root === "/fake/root" ? "# Changelog\n\n## 1.0.0 - 2024-01-01\n\n### Added\n\n- A new feature\n" : undefined,
+        root === "/fake/root"
+          ? "# Changelog\n\n## 1.0.0 - 2024-01-01\n\n### Added\n\n- A new feature\n"
+          : undefined,
       (root) => (root === "/fake/root" ? '{"version":"1.0.0"}' : undefined),
     );
     expect(diff.hasChanges).toBe(true);

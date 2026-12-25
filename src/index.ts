@@ -38,11 +38,7 @@ import { shutdownLspTools } from "./local/lsp/tools.js";
 import { createPipelineTools } from "./pipelines/index.js";
 import { evaluatePreToolUseHook } from "./cli/hook-eval.js";
 import { runDoctor, runInstall, runUninstall } from "./cli/install.js";
-import {
-  defaultLspCliDeps,
-  runLspDoctor,
-  runLspInstall,
-} from "./cli/lsp.js";
+import { defaultLspCliDeps, runLspDoctor, runLspInstall } from "./cli/lsp.js";
 import { type HomePaths } from "./cli/paths.js";
 import { runUpdate } from "./cli/update.js";
 import {
@@ -249,9 +245,25 @@ export async function handleCli(
         `Unsupported hook host '${parsed.host}' (expected ${Object.keys(CLIENT_HOOK_SUPPORT).join(", ")})`,
       );
     }
-
     const input = await io.readStdin();
-    io.write(evaluatePreToolUseHook(host, input) + "\n");
+    const result = evaluatePreToolUseHook(host, input);
+    const isTty = process.stdout.isTTY === true;
+    if (isTty) {
+      try {
+        const parsed = JSON.parse(result) as Record<string, unknown>;
+        if (parsed.decision === "deny" || parsed.action === "block") {
+          io.write(
+            `Blocked by arive hook (${host}): ${parsed.reason ?? parsed.message}\n`,
+          );
+        } else {
+          io.write(`arive hook (${host}): allowed\n`);
+        }
+      } catch {
+        io.write(result + "\n");
+      }
+    } else {
+      io.write(result + "\n");
+    }
     return true;
   }
   if (parsed.kind === "doctor") {
@@ -653,7 +665,9 @@ export async function main(): Promise<void> {
       const diff = compareChangelog();
       writeStoredUpdateVersion(diff.hasChanges ? diff.toVersion : undefined);
       if (diff.hasChanges) {
-        process.stderr.write("\n" + formatChangelogDiff(diff).join("\n") + "\n\n");
+        process.stderr.write(
+          "\n" + formatChangelogDiff(diff).join("\n") + "\n\n",
+        );
       }
     }
   }
