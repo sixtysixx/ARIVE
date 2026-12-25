@@ -51,7 +51,13 @@ export function createShTools(): LocalTool[] {
           cwd: { type: "string", description: "Optional working directory." },
           timeout_ms: {
             type: "integer",
-            description: "Optional timeout in milliseconds (default 30000).",
+            description:
+              "Optional timeout in milliseconds (default 30000). No upper bound; combine with background_on_timeout to watch commands that exceed it.",
+          },
+          background_on_timeout: {
+            type: "boolean",
+            description:
+              "When the timeout fires, keep the process running in a background session and return its id instead of killing it (single commands only; default false).",
           },
           compact: {
             type: "boolean",
@@ -75,9 +81,24 @@ export function createShTools(): LocalTool[] {
           const cmd = requireString(args, "cmd", "sh_run");
           const cwd = optionalString(args, "cwd");
           const timeoutMs = optionalNumber(args, "timeout_ms") ?? 30_000;
+          const backgroundOnTimeout =
+            optionalBoolean(args, "background_on_timeout") ?? false;
           const compact = optionalBoolean(args, "compact") ?? false;
           const cap = optionalNumber(args, "max_output_bytes") ?? runCapDefault;
-          const out = await runShellCommand(cmd, cwd, timeoutMs, rootEnv);
+          const out = await runShellCommand(
+            cmd,
+            cwd,
+            timeoutMs,
+            rootEnv,
+            undefined,
+            undefined,
+            backgroundOnTimeout,
+          );
+          if (out.backgroundedAs) {
+            return textResult(
+              `Command exceeded timeout_ms and is still running in background session ${out.backgroundedAs}. Watch it with sh_session action=read id=${out.backgroundedAs} wait_for=<regex|port:N>; stop it with action=kill. Partial output:\n${formatCappedRun(out, cap, compact)}`,
+            );
+          }
           const formatted = formatCappedRun(out, cap, compact);
           return out.exitCode === 0 && !out.timedOut
             ? { content: [{ type: "text", text: formatted }] }
@@ -219,9 +240,9 @@ export function createShTools(): LocalTool[] {
     {
       name: "sh_session",
       description:
-        "[SH] Manage background sessions: start/read/write/kill; wait_for.",
+        "[SH] Manage background sessions: start/read/write/kill/list; wait_for.",
       canonicalDescription:
-        "[SH] Manage background servers/watchers/REPLs (start/read/write/kill) with wait_for regex or port readiness.",
+        "[SH] Manage background servers/watchers/REPLs (start/read/write/kill/list) with wait_for regex or port readiness.",
       annotations: {
         readOnlyHint: false,
         idempotentHint: false,
@@ -235,7 +256,10 @@ export function createShTools(): LocalTool[] {
       inputSchema: {
         type: "object",
         properties: {
-          action: { type: "string", enum: ["start", "read", "write", "kill"] },
+          action: {
+            type: "string",
+            enum: ["start", "read", "write", "kill", "list"],
+          },
           id: { type: "string", description: "Session ID returned by start." },
           cmd: {
             type: "string",
@@ -256,7 +280,8 @@ export function createShTools(): LocalTool[] {
           },
           timeout_ms: {
             type: "integer",
-            description: "Max wait_for timeout ms (default 10000, max 30000).",
+            description:
+              "Wait_for timeout ms (default 10000). Capped by ARIVE_SH_MAX_WAIT_MS (default cap 120000).",
           },
         },
         required: ["action"],
@@ -298,8 +323,11 @@ export function createShTools(): LocalTool[] {
             if (!id) return errorResult("sh_session kill requires `id`.");
             return textResult(shSessions.kill(id));
           }
+          if (action === "list") {
+            return textResult(shSessions.list());
+          }
           return errorResult(
-            `Unknown sh_session action '${action}' (expected start, read, write, kill).`,
+            `Unknown sh_session action '${action}' (expected start, read, write, kill, or list).`,
           );
         } catch (err) {
           return errorResult(err instanceof Error ? err.message : String(err));

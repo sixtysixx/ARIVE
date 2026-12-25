@@ -16,6 +16,8 @@ export interface RunOutput {
   usedExternal: boolean;
   reapedHelpers: number;
   timedOut: boolean;
+  /** Set when a timeout watcher adopted the process into a background session. */
+  backgroundedAs?: string;
   webTag?: string;
   hint?: string;
 }
@@ -259,7 +261,10 @@ export function timingFooter(out: RunOutput): string {
   else if (out.reapedHelpers > 1)
     parts.push(`closed ${out.reapedHelpers} background helpers`);
   if (out.hint) parts.push(out.hint);
-  if (out.timedOut) parts.push("timed out");
+  if (out.timedOut)
+    parts.push(
+      `timed out after ${Math.round(out.elapsedMs)}ms — raise timeout_ms, or set background_on_timeout to keep watching the process`,
+    );
   else if (out.exitCode !== 0) parts.push(`exit ${out.exitCode}`);
   return `[${parts.join(" · ")}]`;
 }

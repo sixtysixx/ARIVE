@@ -140,6 +140,45 @@ describe("sh runner coverage", () => {
     expect(result.reapedHelpers).toBe(1);
   });
 
+  test("onTimeout adopting the child resolves with backgroundedAs and no kill", async () => {
+    const { spawnFn, child } = fakeSpawn();
+    const pending = runExternalProcess(
+      "cmd",
+      [],
+      {
+        cwd: process.cwd(),
+        timeoutMs: 15,
+        onTimeout: () => "sh-42",
+      },
+      spawnFn,
+    );
+    child.stdout.emit("data", Buffer.from("partial"));
+    const result = await pending;
+    expect(result.backgroundedAs).toBe("sh-42");
+    expect(result.timedOut).toBe(true);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toBe("partial");
+    expect(child.killed).toHaveLength(0);
+  });
+
+  test("onTimeout returning null falls back to killing the child", async () => {
+    const { spawnFn, child } = fakeSpawn();
+    const pending = runExternalProcess(
+      "cmd",
+      [],
+      {
+        cwd: process.cwd(),
+        timeoutMs: 15,
+        onTimeout: () => null,
+      },
+      spawnFn,
+    );
+    const result = await pending;
+    expect(result.backgroundedAs).toBeUndefined();
+    expect(result.exitCode).toBe(124);
+    expect(child.killed).toContain("SIGKILL");
+  });
+
   test("real child process captures output", async () => {
     const result = await runExternalProcess(
       process.execPath,

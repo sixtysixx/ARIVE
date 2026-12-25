@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 
 export const ORPHAN_PIPE_DRAIN_MS = 150;
 
@@ -8,6 +8,8 @@ export interface ExternalRunOptions {
   stdin?: string;
   env?: Record<string, string>;
   orphanDrainMs?: number;
+  /** Watcher invoked at the deadline: return a session id to background the child instead of killing it; null/omit falls back to SIGKILL. */
+  onTimeout?: (child: ChildProcess) => string | null;
 }
 
 export interface ExternalRunResult {
@@ -16,6 +18,8 @@ export interface ExternalRunResult {
   exitCode: number;
   reapedHelpers: number;
   timedOut: boolean;
+  /** Set when onTimeout adopted the child into a background session. */
+  backgroundedAs?: string;
 }
 
 /**
@@ -73,6 +77,20 @@ export function runExternalProcess(
     const deadlineTimer = setTimeout(() => {
       if (settled) return;
       timedOut = true;
+      const adopted = options.onTimeout ? options.onTimeout(child) : null;
+      if (adopted) {
+        settled = true;
+        clearTimeout(orphanTimer);
+        resolve({
+          stdout,
+          stderr,
+          exitCode: 0,
+          reapedHelpers: 0,
+          timedOut: true,
+          backgroundedAs: adopted,
+        });
+        return;
+      }
       try {
         child.kill("SIGKILL");
       } catch {

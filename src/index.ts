@@ -38,6 +38,11 @@ import { shutdownLspTools } from "./local/lsp/tools.js";
 import { createPipelineTools } from "./pipelines/index.js";
 import { evaluatePreToolUseHook } from "./cli/hook-eval.js";
 import { runDoctor, runInstall, runUninstall } from "./cli/install.js";
+import {
+  defaultLspCliDeps,
+  runLspDoctor,
+  runLspInstall,
+} from "./cli/lsp.js";
 import { type HomePaths } from "./cli/paths.js";
 import { runUpdate } from "./cli/update.js";
 import {
@@ -59,6 +64,12 @@ export type CliAction =
   | { kind: "uninstall"; dryRun: boolean }
   | { kind: "hook"; host: string }
   | { kind: "doctor" }
+  | {
+      kind: "lsp";
+      action: "doctor" | "install";
+      languages: string[];
+      all: boolean;
+    }
   | { kind: "update"; dryRun: boolean; branch?: string }
   | { kind: "help" };
 export function readArgs(argv: string[]): CliAction {
@@ -94,6 +105,17 @@ export function readArgs(argv: string[]): CliAction {
   }
   if (first === "doctor") {
     return { kind: "doctor" };
+  }
+  if (first === "lsp") {
+    const action = argv[1] === "install" ? "install" : "doctor";
+    const languages: string[] = [];
+    let all = false;
+    for (let i = 2; i < argv.length; i++) {
+      const a = argv[i];
+      if (a === "--all") all = true;
+      else if (!a.startsWith("--")) languages.push(a);
+    }
+    return { kind: "lsp", action, languages, all };
   }
   if (first === "update") {
     let dryRun = false;
@@ -178,6 +200,8 @@ export async function handleCli(
         "  arive uninstall [--dry-run]",
         "  arive hook <antigravity|claude-code|gemini-cli|hermes|zcode>",
         "  arive doctor",
+        "  arive lsp doctor                        Check which LSP servers are installed",
+        "  arive lsp install [--all] [languages]    Install missing LSP servers",
         "  arive update [--master | --beta | --branch <name>] [--dry-run]",
       ].join("\n") + "\n",
     );
@@ -232,6 +256,17 @@ export async function handleCli(
   }
   if (parsed.kind === "doctor") {
     io.write((await runDoctor()) + "\n");
+    return true;
+  }
+  if (parsed.kind === "lsp") {
+    const out =
+      parsed.action === "install"
+        ? runLspInstall(defaultLspCliDeps, {
+            languages: parsed.languages,
+            all: parsed.all,
+          })
+        : runLspDoctor(defaultLspCliDeps);
+    io.write(out + "\n");
     return true;
   }
   if (parsed.kind === "update") {

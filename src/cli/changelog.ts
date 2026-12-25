@@ -45,10 +45,6 @@ function sectionOf(changelog: string, version: string): string | undefined {
   return out.join("\n").trim() || undefined;
 }
 
-function stripSectionHeader(section: string): string {
-  return section.replace(/^###\s+/, "").trim();
-}
-
 export function compareChangelog(
   root?: string,
   readChangelogFile?: (root: string) => string | undefined,
