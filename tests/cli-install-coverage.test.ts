@@ -917,6 +917,24 @@ describe("cli install coverage extras", () => {
     expect(readStoredUpdateVersion(process.cwd())).toBeUndefined();
   });
 
+  test("compareChangelog tolerates malformed package json in the try block", () => {
+    const diff = compareChangelog(
+      "/fake/root",
+      () => "# Changelog\n\n## 1.0.0\n\n### Added\n\n- A feature\n",
+      () => "{ not valid json",
+    );
+    expect(diff.hasChanges).toBe(false);
+    expect(diff.text).toBe("");
+  });
+
+  test("writeStoredUpdateVersion tolerates a write failure", () => {
+    const dir = tempDir("arive-writefail-");
+    const filePath = path.join(dir, "not-a-directory");
+    fs.writeFileSync(filePath, "x");
+    writeStoredUpdateVersion("1.0.0", filePath);
+    expect(readStoredUpdateVersion(filePath)).toBeUndefined();
+  });
+
   test("evaluatePreToolUseHook tolerates antigravity payloads without toolCall", () => {
     expect(evaluatePreToolUseHook("antigravity", "{}")).toBe(
       '{"decision":"ask"}',

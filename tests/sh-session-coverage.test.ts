@@ -3,7 +3,10 @@ import * as fs from "node:fs";
 import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
-import { ShSessionManager } from "../src/local/sh/session.js";
+import {
+  ShSessionManager,
+  waitTimeoutCapMs,
+} from "../src/local/sh/session.js";
 
 function tempDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), "arive-shsession-"));
@@ -105,7 +108,7 @@ describe("sh session coverage", () => {
         waitFor: "never-matches",
         timeoutMs: 150,
       }),
-    ).rejects.toThrow(/timed out after 150ms/);
+    ).rejects.toThrow(/timed out after 150ms.*session keeps running/);
     manager.killAll();
   });
 
@@ -190,6 +193,72 @@ describe("sh session coverage", () => {
 });
 
 describe("sh session coverage extras", () => {
+  test("list reports session states", async () => {
+    const manager = new ShSessionManager();
+    expect(manager.list()).toBe("no active sessions");
+    const quick = await manager.start({
+      cmd: `"${process.execPath}" -e "process.exit(0)"`,
+      timeoutMs: 2000,
+    });
+    const quickId = /session (sh-\d+)/.exec(quick)?.[1] as string;
+    const slow = await manager.start({
+      cmd: `"${process.execPath}" -e "setTimeout(() => {}, 2000)"`,
+      timeoutMs: 2000,
+    });
+    const slowId = /session (sh-\d+)/.exec(slow)?.[1] as string;
+    expect(manager.list()).toContain(`${slowId}  running`);
+    const deadline = Date.now() + 3000;
+    let listing = manager.list();
+    while (
+      !listing.includes(`${quickId}  exited`) &&
+      Date.now() < deadline
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      listing = manager.list();
+    }
+    expect(listing).toContain(`${quickId}  exited`);
+    expect(listing).toContain("pid");
+    expect(listing).toContain("buf");
+    manager.killAll();
+  });
+
+  test("waitTimeoutCapMs honors ARIVE_SH_MAX_WAIT_MS", () => {
+    const original = process.env.ARIVE_SH_MAX_WAIT_MS;
+    try {
+      delete process.env.ARIVE_SH_MAX_WAIT_MS;
+      expect(waitTimeoutCapMs()).toBe(120_000);
+      process.env.ARIVE_SH_MAX_WAIT_MS = "not-a-number";
+      expect(waitTimeoutCapMs()).toBe(120_000);
+      process.env.ARIVE_SH_MAX_WAIT_MS = "0";
+      expect(waitTimeoutCapMs()).toBe(120_000);
+      process.env.ARIVE_SH_MAX_WAIT_MS = "5000";
+      expect(waitTimeoutCapMs()).toBe(5000);
+    } finally {
+      if (original === undefined)
+        delete process.env.ARIVE_SH_MAX_WAIT_MS;
+      else process.env.ARIVE_SH_MAX_WAIT_MS = original;
+    }
+  });
+
+  test("adopt registers an already-spawned child as a session", async () => {
+    const manager = new ShSessionManager();
+    const { spawn } = await import("node:child_process");
+    const proc = spawn(process.execPath, [
+      "-e",
+      "console.log('adopted-hi'); setTimeout(() => {}, 1500)",
+    ]);
+    const id = manager.adopt(proc);
+    expect(id).toMatch(/^sh-\d+$/);
+    let read = "";
+    const deadline = Date.now() + 3000;
+    do {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      read = await manager.read(id);
+    } while (!read.includes("adopted-hi") && Date.now() < deadline);
+    expect(read).toContain("adopted-hi");
+    manager.killAll();
+  });
+
   test("caps buffered output at the maximum buffer size", async () => {
     const manager = new ShSessionManager();
     const out = await manager.start({
@@ -204,6 +273,8 @@ describe("sh session coverage extras", () => {
       read = await manager.read("sh-1");
     } while (!read.includes("x") && Date.now() < deadline);
     expect(read).toContain("x");
+    // Overflow must be visible, not a silent slice.
+    expect(read).toContain("[...earlier output truncated...]");
     manager.killAll();
   });
 });

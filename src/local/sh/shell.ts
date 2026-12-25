@@ -17,6 +17,7 @@ import {
   type RunOutput,
 } from "./output.js";
 import { runExternalProcess } from "./runner.js";
+import { shSessions } from "./session.js";
 import { fetchUrl, type FetchOptions } from "./web.js";
 
 interface Redirect {
@@ -463,6 +464,7 @@ async function runSimple(
   ctx: BuiltinCtx,
   timeoutMs: number,
   fetch: typeof fetchUrl = fetchUrl,
+  backgroundOnTimeout = false,
 ): Promise<{
   stdout: string;
   stderr: string;
@@ -471,6 +473,7 @@ async function runSimple(
   usedExternal: boolean;
   reapedHelpers: number;
   timedOut: boolean;
+  backgroundedAs?: string;
   webTag?: string;
   cwdChange?: string;
   envUpdates?: Record<string, string | undefined>;
@@ -563,6 +566,7 @@ async function runSimple(
     timeoutMs,
     stdin: ctx.stdin,
     env: mergedEnv,
+    onTimeout: backgroundOnTimeout ? (child) => shSessions.adopt(child) : undefined,
   });
   return {
     stdout: ext.stdout,
@@ -572,6 +576,7 @@ async function runSimple(
     usedExternal: true,
     reapedHelpers: ext.reapedHelpers,
     timedOut: ext.timedOut,
+    backgroundedAs: ext.backgroundedAs,
   };
 }
 
@@ -622,6 +627,7 @@ export async function runShellCommand(
   rootRaw?: string,
   extraEnv?: Record<string, string>,
   fetchImpl: typeof fetchUrl = fetchUrl,
+  backgroundOnTimeout = false,
 ): Promise<RunOutput> {
   const started = Date.now();
   const root = rootRaw ? resolveRootDir(rootRaw) : undefined;
@@ -639,6 +645,7 @@ export async function runShellCommand(
   let usedExternal = false;
   let reapedHelpers = 0;
   let timedOut = false;
+  let backgroundedAs: string | undefined;
   let webTag: string | undefined;
   let lastCode = 0;
   let allStdout = "";
@@ -671,6 +678,12 @@ export async function runShellCommand(
             continue;
           }
       }
+      // The watcher can only adopt one process, so it applies to single-stage
+      // commands; compound commands fall back to the plain kill-on-timeout.
+      const singleStage =
+        backgroundOnTimeout &&
+        seq.length === 1 &&
+        item.pipeline.length === 1;
       const res = await runSimple(
         stage,
         {
@@ -682,11 +695,13 @@ export async function runShellCommand(
         },
         timeoutMs,
         fetchImpl,
+        singleStage,
       );
       if (res.usedBuiltin) usedBuiltin = true;
       if (res.usedExternal) usedExternal = true;
       reapedHelpers += res.reapedHelpers;
       if (res.timedOut) timedOut = true;
+      if (res.backgroundedAs) backgroundedAs = res.backgroundedAs;
       if (res.webTag) webTag = res.webTag;
       if (res.cwdChange) cwd = res.cwdChange;
       if (res.envUpdates) {
@@ -725,6 +740,7 @@ export async function runShellCommand(
     usedExternal,
     reapedHelpers,
     timedOut,
+    ...(backgroundedAs ? { backgroundedAs } : {}),
     webTag,
   };
 }

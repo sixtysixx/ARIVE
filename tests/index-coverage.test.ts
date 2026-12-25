@@ -97,6 +97,25 @@ describe("index coverage: readArgs", () => {
     expect(readArgs(["update", "-b", "dev"]).kind).toBe("update");
   });
 
+  test("parses lsp doctor and install with flags", () => {
+    const doc = readArgs(["lsp", "doctor"]);
+    if (doc.kind !== "lsp") throw new Error("expected lsp");
+    expect(doc.action).toBe("doctor");
+    expect(doc.languages).toEqual([]);
+    expect(doc.all).toBe(false);
+
+    const inst = readArgs(["lsp", "install", "--all", "go", "rust"]);
+    if (inst.kind !== "lsp") throw new Error("expected lsp");
+    expect(inst.action).toBe("install");
+    expect(inst.all).toBe(true);
+    expect(inst.languages).toEqual(["go", "rust"]);
+
+    // Bare `arive lsp` defaults to the read-only doctor action.
+    const bare = readArgs(["lsp"]);
+    if (bare.kind !== "lsp") throw new Error("expected lsp");
+    expect(bare.action).toBe("doctor");
+  });
+
   test("parses mcp flags and missing config path", () => {
     expect(readArgs([]).kind).toBe("mcp");
     const config = readArgs(["--config", "path.json", "--verbose"]);
@@ -163,6 +182,36 @@ describe("index coverage: handleCli", () => {
     expect(await handleCli({ kind: "doctor" }, io)).toBe(true);
     expect(writes.join("")).toContain("arive doctor");
     expect(await handleCli({ kind: "update", dryRun: true }, io)).toBe(true);
+  });
+
+  test("handles lsp doctor and install", async () => {
+    const writes: string[] = [];
+    const io = {
+      write: (text: string) => writes.push(text),
+      readStdin: async () => "",
+    };
+    expect(
+      await handleCli(
+        { kind: "lsp", action: "doctor", languages: [], all: false },
+        io,
+      ),
+    ).toBe(true);
+    expect(writes.join("")).toContain("arive lsp doctor");
+
+    writes.length = 0;
+    // An unknown language has no server, so nothing is actually installed.
+    expect(
+      await handleCli(
+        {
+          kind: "lsp",
+          action: "install",
+          languages: ["definitely-not-a-language"],
+          all: false,
+        },
+        io,
+      ),
+    ).toBe(true);
+    expect(writes.join("")).toContain("arive lsp install");
   });
 
   test("handles hook invocations and rejects unknown hosts", async () => {
@@ -543,6 +592,8 @@ describe("index coverage: signals, startGateway, and main", () => {
           JSON.stringify({ name: "arive-mcp", version: "4.5.6" }),
         );
         fs.writeFileSync(path.join(dir, "CHANGELOG.md"), "# Changelog\n\n## 4.5.6 - x\n\n### Added\n\n- New thing\n");
+        // Seed a previous stored version so main() detects a change and records the new one.
+        writeStoredUpdateVersion("3.5.1", dir);
         process.cwd = () => dir;
         process.argv = ["bun", "index.ts", "--config", configFile];
         await main();
