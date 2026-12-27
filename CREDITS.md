@@ -17,20 +17,11 @@
 
 ## Semantic code tooling
 
-The symbol-level retrieval and editing tools in this MCP server (symbol outline,
-symbol-scoped retrieval, reference lookup, scope-aware rename, and symbol-addressed
-body replacement) are directly inspired by and modeled on
-[Serena](https://github.com/oraios/serena) by oraios — "the IDE for your coding agent."
+The symbol-level retrieval and editing tools in this MCP server (symbol outline, symbol-scoped retrieval, reference lookup, scope-aware rename, and symbol-addressed body replacement) are directly inspired by and modeled on [Serena](https://github.com/oraios/serena) by oraios — "the IDE for your coding agent."
 
-Serena's agent-first tool design — operating at the symbol level, exploiting
-relational structure, and addressing edits by name rather than line number — is
-the pattern this implementation follows.
+Serena's agent-first tool design — operating at the symbol level, exploiting relational structure, and addressing edits by name rather than line number — is the pattern this implementation follows.
 
-Note on licensing: Serena is licensed per component. Its LSP abstraction layer
-(`SolidLSP`) is MIT; the Serena application is GPL-3.0-or-later. This
-implementation is independently written against the Language Server Protocol and
-does not vendor Serena source, but the design debt is real and is acknowledged
-here.
+Note on licensing: Serena is licensed per component. Its LSP abstraction layer (`SolidLSP`) is MIT; the Serena application is GPL-3.0-or-later. This implementation is independently written against the Language Server Protocol and does not vendor Serena source, but the design debt is real and is acknowledged here.
 
 ## Fast cached shell & structural web fetch
 
