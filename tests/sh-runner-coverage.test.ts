@@ -179,6 +179,26 @@ describe("sh runner coverage", () => {
     expect(child.killed).toContain("SIGKILL");
   });
 
+  test("onTimeout throwing falls back to killing the child", async () => {
+    const { spawnFn, child } = fakeSpawn();
+    const pending = runExternalProcess(
+      "cmd",
+      [],
+      {
+        cwd: process.cwd(),
+        timeoutMs: 15,
+        onTimeout: () => {
+          throw new Error("watcher failed");
+        },
+      },
+      spawnFn,
+    );
+    const result = await pending;
+    expect(result.backgroundedAs).toBeUndefined();
+    expect(result.exitCode).toBe(124);
+    expect(child.killed).toContain("SIGKILL");
+  });
+
   test("real child process captures output", async () => {
     const result = await runExternalProcess(
       process.execPath,

@@ -193,6 +193,8 @@ describe("runLspInstall", () => {
   });
 
   test("covers the manual-hint fallback for a language with no hint", () => {
+    // serverSpecFor reads ARIVE_LSP_OVERRIDE_<LANG> dynamically; this override
+    // gives "testlang" a server spec with no install strategy or manual hint.
     process.env.ARIVE_LSP_OVERRIDE_TESTLANG = "/bin/true";
     try {
       const out = runLspInstall(fakeDeps({ commandExists: () => false }), {

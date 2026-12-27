@@ -92,9 +92,8 @@ export function runInstallCommand(cmd: string): LspCommandResult {
 export function detectProjectLanguages(root: string): string[] {
   const found = new Set<string>();
   for (const file of walkSourceFiles(root)) {
-    // walkSourceFiles only returns files whose extension maps to a known
-    // language, so languageForPath is always defined here.
-    found.add(languageForPath(file) as string);
+    const lang = languageForPath(file);
+    if (lang) found.add(lang);
   }
   return [...found];
 }

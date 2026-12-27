@@ -77,7 +77,15 @@ export function runExternalProcess(
     const deadlineTimer = setTimeout(() => {
       if (settled) return;
       timedOut = true;
-      const adopted = options.onTimeout ? options.onTimeout(child) : null;
+      let adopted: string | null = null;
+      if (options.onTimeout) {
+        try {
+          adopted = options.onTimeout(child);
+        } catch {
+          // A throwing watcher must not leave the promise unsettled or crash the process.
+          adopted = null;
+        }
+      }
       if (adopted) {
         settled = true;
         clearTimeout(orphanTimer);

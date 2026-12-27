@@ -78,7 +78,7 @@ export const DSH_GUARD_JS =
   "// Managed by arive (thin shim: hook enforcement lives in src/core/client-policy.ts and src/core/hook-host.ts). Remove with `arive uninstall`. Thin shim: DSH guard enforcement lives in src/core/client-policy.ts and src/core/hook-host.ts; this file is a placeholder kept for uninstall compatibility.";
 
 const PI_GUARD_TS =
-  "// Managed by arive (thin shim: hook enforcement lives in src/core/client-policy.ts and src/core/hook-host.ts). Remove with `arive uninstall`. Thin shim: DSH guard enforcement lives in src/core/client-policy.ts and src/core/hook-host.ts; this file is a placeholder kept for uninstall compatibility.\nexport default function ariveGuardPlaceholder(): void {}\n";
+  "// Managed by arive (thin shim: hook enforcement lives in src/core/client-policy.ts and src/core/hook-host.ts). Remove with `arive uninstall`. Thin shim: Pi guard enforcement lives in src/core/client-policy.ts and src/core/hook-host.ts; this file is a placeholder kept for uninstall compatibility.\nexport default function ariveGuardPlaceholder(): void {}\n";
 
 const OMP_RULE_CONTENT = `---
 name: arive
