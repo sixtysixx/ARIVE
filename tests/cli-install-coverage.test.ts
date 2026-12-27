@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { evaluatePreToolUseHook } from "../src/cli/hook-eval.js";
+import { evaluatePreToolUseHook, parseHookOutput } from "../src/cli/hook-eval.js";
 import { runDoctor, runInstall, runUninstall } from "../src/cli/install.js";
 import {
   defaultHermesRoot,
@@ -985,6 +985,26 @@ describe("cli install coverage extras", () => {
     expect(evaluatePreToolUseHook("antigravity", "null")).toBe(
       '{"decision":"ask"}',
     );
+  });
+
+  test("parseHookOutput tolerates non-JSON and non-object hook results", () => {
+    expect(parseHookOutput('{"decision":"deny","reason":"no"}')).toEqual({
+      decision: "deny",
+      reason: "no",
+    });
+    expect(
+      parseHookOutput(
+        '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"no"}}',
+      ),
+    ).toEqual({
+      hookSpecificOutput: {
+        permissionDecision: "deny",
+        permissionDecisionReason: "no",
+      },
+    });
+    expect(parseHookOutput("not json")).toBeUndefined();
+    expect(parseHookOutput("null")).toBeUndefined();
+    expect(parseHookOutput('"text"')).toBeUndefined();
   });
 });
 

@@ -17,6 +17,7 @@
 
 - **Hook output and update changelog.** Interactive `arive hook` output now handles `hookSpecificOutput.permissionDecision === "deny"` and prints the reason; `arive update` changelog now reports the stored `fromVersion` when it differs from the installed version; help output lists `arive hook <host>` and every supported host.
 - **Kilo Code Review findings.** `runExternalProcess` now catches a throwing `onTimeout` watcher, falls back to killing the child, and settles with exit code 124 instead of leaving the promise unsettled. `detectProjectLanguages` no longer casts an unchecked `languageForPath` result, and the Pi guard placeholder now names Pi instead of DSH.
+- **Interactive hook output parsing.** `arive hook <host>` parses TTY-mode hook output through `parseHookOutput`, so a non-JSON or non-object result no longer throws and falls back to the allowed message.
 
 ### Tests
 

@@ -1,6 +1,28 @@
 import { checkClientPolicy } from "../core/client-policy.js";
 import { CLIENT_HOOK_SUPPORT, type HookHost } from "../core/hook-host.js";
 
+export interface HookOutput {
+  decision?: string;
+  action?: string;
+  reason?: string;
+  message?: string;
+  hookSpecificOutput?: {
+    permissionDecision?: string;
+    permissionDecisionReason?: string;
+  };
+}
+
+/** Parses a hook result for interactive output; malformed JSON yields undefined. */
+export function parseHookOutput(raw: string): HookOutput | undefined {
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object") return undefined;
+    return parsed as HookOutput;
+  } catch {
+    return undefined;
+  }
+}
+
 export function evaluatePreToolUseHook(
   host: HookHost,
   stdinJson: string,

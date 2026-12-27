@@ -36,7 +36,7 @@ import { RagStore } from "./local/rag/store.js";
 import { shutdownShTools } from "./local/sh/tools.js";
 import { shutdownLspTools } from "./local/lsp/tools.js";
 import { createPipelineTools } from "./pipelines/index.js";
-import { evaluatePreToolUseHook } from "./cli/hook-eval.js";
+import { evaluatePreToolUseHook, parseHookOutput } from "./cli/hook-eval.js";
 import { runDoctor, runInstall, runUninstall } from "./cli/install.js";
 import { defaultLspCliDeps, runLspDoctor, runLspInstall } from "./cli/lsp.js";
 import { type HomePaths } from "./cli/paths.js";
@@ -231,19 +231,11 @@ export async function handleCli(
     const result = evaluatePreToolUseHook(host, input);
     const isTty = process.stdout.isTTY === true;
     if (isTty) {
-      const parsed = JSON.parse(result) as {
-        decision?: string;
-        action?: string;
-        reason?: string;
-        message?: string;
-        hookSpecificOutput?: {
-          permissionDecision?: string;
-          permissionDecisionReason?: string;
-        };
-      };
-      const hookOut = parsed.hookSpecificOutput;
-      if (parsed.decision === "deny" || parsed.action === "block" || hookOut?.permissionDecision === "deny") {
-        const reason = parsed.reason ?? parsed.message ?? hookOut?.permissionDecisionReason ?? "denied";
+      // parseHookOutput tolerates a non-JSON hook result instead of throwing.
+      const parsed = parseHookOutput(result);
+      const hookOut = parsed?.hookSpecificOutput;
+      if (parsed?.decision === "deny" || parsed?.action === "block" || hookOut?.permissionDecision === "deny") {
+        const reason = parsed?.reason ?? parsed?.message ?? hookOut?.permissionDecisionReason ?? "denied";
         io.write(`Blocked by arive hook (${host}): ${reason}\n`);
       } else {
         io.write(`arive hook (${host}): allowed\n`);
