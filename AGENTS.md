@@ -2,14 +2,14 @@
 
 ## Project Overview
 
-ARIVE is an MCP gateway that routes AI-client tool calls through semantic LSP, RAG, memory, and shell tooling instead of raw grep/Bash. It exposes gateway tools (`arive_capabilities`, `arive_status`, `arive_guard`, `arive_reasoned_debug`), local tool factories for each downstream namespace, a suggestion index that drives routing, a unified hook engine across ten native client adapters, and slash commands with native command-file plus MCP-prompt surfaces.
+ARIVE is an MCP gateway that routes AI-client tool calls through semantic LSP, RAG, memory, and shell tooling instead of raw grep/Bash. It exposes gateway tools (`arive_capabilities`, `arive_status`, `arive_guard`, `arive_reasoned_debug`), local tool factories for each downstream namespace, a suggestion index that drives routing, a unified hook engine across twenty-one native client adapters, and slash commands with native command-file plus MCP-prompt surfaces.
 
 ## Architecture & Data Flow
 
 1. **Gateway** (`src/index.ts`): creates the `ToolRegistry`, builds the MCP `Server`, registers local tools and downstream namespaces, and serves `prompts/list`/`prompts/get`.
 2. **Tool dispatch**: `arive_capabilities` → `index.forJob(job, runtime)`; every local tool attaches suggestions via `withSuggestions(result, suggestions)` writing `_meta.arive.suggest`.
 3. **Suggest index** (`src/core/suggest.ts` + `src/core/suggestions.ts`): local specs keyed by tool name plus `DOWNSTREAM_SUGGESTIONS` (think.step, dap._, mem.remember, lh._). `resolveRole(role)` replaces old `deps.find` candidate arrays.
-4. **Hook pipeline** (`src/core/client-policy.ts`, `src/core/hook-host.ts`, `src/cli/install.ts`): `evaluatePreToolUseHook` normalizes `{host, tool, args}`, runs `checkClientPolicy`, then `HookEngine.checkCall`. Ten native hook adapters; all others are fallback.
+4. **Hook pipeline** (`src/core/client-policy.ts`, `src/core/hook-host.ts`, `src/cli/install.ts`): `evaluatePreToolUseHook` normalizes `{host, tool, args}`, runs `checkClientPolicy`, then `HookEngine.checkCall`. Twenty-one native hook adapters; all others are fallback.
 5. **Slash commands** (`src/cli/commands.ts`): `renderCommandFile` generates Markdown/TOML command files for Claude Code, Codex, Gemini CLI, and OpenCode from the same `PROMPTS` definitions served over MCP.
 
 ## Key Directories
@@ -72,7 +72,7 @@ Prefer ARIVE semantic tools over raw grep/shell:
 | `src/core/suggestions.ts`   | `DOWNSTREAM_SUGGESTIONS` (12 downstream roles)                                            |
 | `src/core/results.ts`       | `textResult`, `errorResult`, `withSuggestions`, `LocalTool`                               |
 | `src/core/client-policy.ts` | `checkClientPolicy`, `ARIVE_DISABLE_HOOK` escape hatch                                    |
-| `src/core/hook-host.ts`     | `HookHost` union (11 hosts), `CLIENT_HOOK_SUPPORT`                                        |
+| `src/core/hook-host.ts`     | `HookHost` union (21 hosts), `CLIENT_HOOK_SUPPORT`, `resolveHookHost`                      |
 | `src/core/hooks.ts`         | `HookEngine` (guard checks, doc annotation)                                               |
 | `src/local/prompts.ts`      | `PROMPTS` (6 prompt definitions)                                                          |
 | `src/cli/commands.ts`       | `renderCommandFile`, `commandPath`, native command clients                                |
@@ -94,7 +94,7 @@ Every local tool declares a `suggest` object with `useWhen` (and optional `next`
 
 ## Hooks and Slash Commands
 
-**Ten native hook adapters**: antigravity, claude-code, zcode, gemini-cli, hermes, pi, omp, omo, opencode, dsh. Every other client is `fallback`: it receives the installed rule file (where one exists) plus MCP prompts, while server-side `HookEngine` still enforces guards on every ARIVE tool call.
+**Twenty-one native hook adapters**: antigravity, claude-code, zcode, gemini-cli, hermes, pi, omp, omo, opencode, kilo-code, dsh, freebuff, cursor, windsurf, cline, roo-code, github-copilot-cli, amp, kiro-cli, muse, zed. Every other client is `fallback`: it receives the installed rule file (where one exists) plus MCP prompts, while server-side `HookEngine` still enforces guards on every ARIVE tool call.
 
 **`arive_guard`**: keeps its existing `abort`/`reminder` contract. If `abort` is true, discard tool output and re-issue with the reminder text.
 

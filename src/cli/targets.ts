@@ -230,6 +230,16 @@ export function detectTargets(rawHomes: HomePaths): AgentTarget[] {
     kind: { type: "yamlMap", section: "mcp_servers" },
   });
 
+  // Freebuff
+  const freebuffCfg = path.join(homes.freebuffHome, "mcp.json");
+  targets.push({
+    id: "freebuff",
+    name: "Freebuff",
+    configPath: freebuffCfg,
+    detected: fs.existsSync(freebuffCfg) || fs.existsSync(homes.freebuffHome),
+    kind: { type: "json", jsonPath: ["mcpServers"], shape: "standard" },
+  });
+
   // 6. Oh-My-Pi (OMP) & Pi
   const ompRoot = path.dirname(homes.ompAgentHome);
   const ompCfg = path.join(homes.ompAgentHome, "mcp.json");
@@ -647,6 +657,8 @@ export function detectHookTargets(
   const opencodeDir = path.join(homes.xdgConfig, "opencode");
   const omoAgentDir = path.join(homes.omoHome, "agent");
   const kiloDir = path.join(homes.xdgConfig, "kilo");
+  const vscodeUserDir = vscodeUserDirFor(process.platform, homes);
+  const zedDir = zedDirFor(process.platform, homes);
 
   const hooks: HookTarget[] = [];
 
@@ -673,6 +685,69 @@ export function detectHookTargets(
       "zcode",
       zcodeCfg,
       () => fs.existsSync(zcodeCfg) || fs.existsSync(zcodeDir),
+    ],
+    [
+      "freebuff",
+      path.join(homes.freebuffHome, "hooks.json"),
+      () => isDetected("freebuff"),
+    ],
+    [
+      "cursor",
+      path.join(homes.userProfile, ".cursor", "hooks.json"),
+      () => isDetected("cursor"),
+    ],
+    [
+      "windsurf",
+      path.join(homes.userProfile, ".codeium", "windsurf", "hooks.json"),
+      () => isDetected("windsurf"),
+    ],
+    [
+      "cline",
+      path.join(homes.clineDir, "data", "settings", "hooks.json"),
+      () => isDetected("cline-cli"),
+    ],
+    [
+      "cline",
+      path.join(
+        vscodeUserDir,
+        "globalStorage",
+        "saoudrizwan.claude-dev",
+        "settings",
+        "hooks.json",
+      ),
+      () => isDetected("cline"),
+    ],
+    [
+      "roo-code",
+      path.join(
+        vscodeUserDir,
+        "globalStorage",
+        "rooveterinaryinc.roo-cline",
+        "settings",
+        "hooks.json",
+      ),
+      () => isDetected("roo-code"),
+    ],
+    [
+      "github-copilot-cli",
+      path.join(homes.copilotHome, "hooks.json"),
+      () => isDetected("github-copilot-cli"),
+    ],
+    ["amp", path.join(homes.xdgConfig, "amp", "hooks.json"), () => isDetected("amp")],
+    [
+      "kiro-cli",
+      path.join(homes.userProfile, ".kiro", "settings", "hooks.json"),
+      () => isDetected("kiro-cli"),
+    ],
+    [
+      "muse",
+      path.join(homes.xdgConfig, "muse", "hooks.json"),
+      () => isDetected("muse"),
+    ],
+    [
+      "zed",
+      path.join(zedDir, "hooks.json"),
+      () => isDetected("zed"),
     ],
   ];
   for (const [kind, pathStr, detected] of jsonHosts) {

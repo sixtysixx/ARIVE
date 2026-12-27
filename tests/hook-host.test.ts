@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { CLIENT_HOOK_SUPPORT, type HookHost } from "../src/core/hook-host.js";
+import {
+  CLIENT_HOOK_SUPPORT,
+  resolveHookHost,
+  type HookHost,
+} from "../src/core/hook-host.js";
 import { checkClientPolicy } from "../src/core/client-policy.js";
+import { evaluatePreToolUseHook } from "../src/cli/hook-eval.js";
 import { defaultHomePaths } from "../src/cli/paths.js";
 import { detectTargets } from "../src/cli/targets.js";
 
@@ -18,6 +23,16 @@ describe("CLIENT_HOOK_SUPPORT", () => {
       "opencode",
       "kilo-code",
       "dsh",
+      "freebuff",
+      "cursor",
+      "windsurf",
+      "cline",
+      "roo-code",
+      "github-copilot-cli",
+      "amp",
+      "kiro-cli",
+      "muse",
+      "zed",
     ];
     for (const host of hosts) {
       expect(CLIENT_HOOK_SUPPORT[host]).toBeDefined();
@@ -48,6 +63,41 @@ describe("CLIENT_HOOK_SUPPORT", () => {
     expect(CLIENT_HOOK_SUPPORT["claude-code"].denyShape).toBe(
       "hookSpecificOutput",
     );
+  });
+
+  test("resolveHookHost resolves names and aliases", () => {
+    expect(resolveHookHost("freebuff")).toBe("freebuff");
+    expect(resolveHookHost("  GitHub-Copilot-CLI ")).toBe(
+      "github-copilot-cli",
+    );
+    expect(resolveHookHost("agy")).toBe("antigravity");
+    expect(resolveHookHost("claude")).toBe("claude-code");
+    expect(resolveHookHost("gemini")).toBe("gemini-cli");
+    expect(resolveHookHost("hermes-agent")).toBe("hermes");
+    expect(resolveHookHost("zcode-cli")).toBe("zcode");
+    expect(resolveHookHost("kilo")).toBe("kilo-code");
+    expect(resolveHookHost("copilot")).toBe("github-copilot-cli");
+    expect(resolveHookHost("copilot-cli")).toBe("github-copilot-cli");
+    expect(resolveHookHost("github-copilot")).toBe("github-copilot-cli");
+    expect(resolveHookHost("kiro")).toBe("kiro-cli");
+    expect(resolveHookHost("roo")).toBe("roo-code");
+    expect(resolveHookHost("cline-cli")).toBe("cline");
+    expect(resolveHookHost("unknown-host")).toBeUndefined();
+    expect(resolveHookHost("toString")).toBeUndefined();
+  });
+
+  test("new providers use the standard PreToolUse payload and deny shape", () => {
+    const payload = JSON.stringify({
+      tool_name: "Bash",
+      tool_input: { command: "ls" },
+    });
+    for (const host of ["freebuff", "cursor", "cline"] as HookHost[]) {
+      const denied = JSON.parse(evaluatePreToolUseHook(host, payload)) as {
+        hookSpecificOutput?: { permissionDecision?: string };
+      };
+      expect(denied.hookSpecificOutput?.permissionDecision).toBe("deny");
+      expect(evaluatePreToolUseHook(host, "")).toBe("{}");
+    }
   });
 
   test("every AgentTarget.id that is a HookHost has a classification", () => {

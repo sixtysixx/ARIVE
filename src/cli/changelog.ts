@@ -9,22 +9,8 @@ export interface ChangelogDiff {
 }
 
 function findPackageRoot(): string | undefined {
-  let dir = process.cwd();
-  for (;;) {
-    try {
-      const pkg = JSON.parse(
-        readFileSync(path.join(dir, "package.json"), "utf8"),
-      ) as { name?: string };
-      if (pkg.name === "arive-mcp") return dir;
-    } catch {
-      // not a package root here
-    }
-    const parent = path.dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  try {
-    let dir = import.meta.dir;
+  const walk = (start: string): string | undefined => {
+    let dir = start;
     for (;;) {
       try {
         const pkg = JSON.parse(
@@ -38,9 +24,8 @@ function findPackageRoot(): string | undefined {
       if (parent === dir) return undefined;
       dir = parent;
     }
-  } catch {
-    return undefined;
-  }
+  };
+  return walk(process.cwd()) ?? walk(import.meta.dir);
 }
 
 function readChangelog(root: string): string | undefined {
@@ -80,7 +65,9 @@ export function compareChangelog(
     const toVersion = pkg.version;
     const fromSection = sectionOf(changelog, toVersion ?? "");
     if (!fromSection) return { hasChanges: false, text: "" };
+    const stored = readStoredUpdateVersion(dir);
     return {
+      ...(stored && stored !== toVersion ? { fromVersion: stored } : {}),
       toVersion,
       hasChanges: true,
       text: `# Changelog for version ${toVersion}\n\n${fromSection}`,

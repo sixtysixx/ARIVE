@@ -47,7 +47,7 @@ import {
   readStoredUpdateVersion,
   writeStoredUpdateVersion,
 } from "./cli/changelog.js";
-import { CLIENT_HOOK_SUPPORT, type HookHost } from "./core/hook-host.js";
+import { CLIENT_HOOK_SUPPORT, resolveHookHost } from "./core/hook-host.js";
 export type CliAction =
   | { kind: "mcp"; configPath?: string; verbose: boolean; error?: string }
   | {
@@ -194,7 +194,8 @@ export async function handleCli(
         "  arive [--config <path>] [--verbose]       Start MCP stdio server",
         "  arive install [--dry-run] [--with-rules] [--no-hooks] [--root <dir>]",
         "  arive uninstall [--dry-run]",
-        "  arive hook <antigravity|claude-code|gemini-cli|hermes|zcode>",
+        "  arive hook <host>                       Evaluate a client PreToolUse hook from stdin",
+        `  Hook hosts: ${Object.keys(CLIENT_HOOK_SUPPORT).join(", ")}`,
         "  arive doctor",
         "  arive lsp doctor                        Check which LSP servers are installed",
         "  arive lsp install [--all] [languages]    Install missing LSP servers",
@@ -220,26 +221,7 @@ export async function handleCli(
     return true;
   }
   if (parsed.kind === "hook") {
-    const hostRaw = parsed.host.trim().toLowerCase();
-    const alias: Record<string, HookHost> = {
-      antigravity: "antigravity",
-      agy: "antigravity",
-      "claude-code": "claude-code",
-      claude: "claude-code",
-      "gemini-cli": "gemini-cli",
-      gemini: "gemini-cli",
-      hermes: "hermes",
-      "hermes-agent": "hermes",
-      zcode: "zcode",
-      "zcode-cli": "zcode",
-      pi: "pi",
-      omp: "omp",
-      omo: "omo",
-      opencode: "opencode",
-      "kilo-code": "kilo-code",
-      dsh: "dsh",
-    };
-    const host = alias[hostRaw];
+    const host = resolveHookHost(parsed.host);
     if (!host) {
       throw new Error(
         `Unsupported hook host '${parsed.host}' (expected ${Object.keys(CLIENT_HOOK_SUPPORT).join(", ")})`,
@@ -249,17 +231,22 @@ export async function handleCli(
     const result = evaluatePreToolUseHook(host, input);
     const isTty = process.stdout.isTTY === true;
     if (isTty) {
-      try {
-        const parsed = JSON.parse(result) as Record<string, unknown>;
-        if (parsed.decision === "deny" || parsed.action === "block") {
-          io.write(
-            `Blocked by arive hook (${host}): ${parsed.reason ?? parsed.message}\n`,
-          );
-        } else {
-          io.write(`arive hook (${host}): allowed\n`);
-        }
-      } catch {
-        io.write(result + "\n");
+      const parsed = JSON.parse(result) as {
+        decision?: string;
+        action?: string;
+        reason?: string;
+        message?: string;
+        hookSpecificOutput?: {
+          permissionDecision?: string;
+          permissionDecisionReason?: string;
+        };
+      };
+      const hookOut = parsed.hookSpecificOutput;
+      if (parsed.decision === "deny" || parsed.action === "block" || hookOut?.permissionDecision === "deny") {
+        const reason = parsed.reason ?? parsed.message ?? hookOut?.permissionDecisionReason ?? "denied";
+        io.write(`Blocked by arive hook (${host}): ${reason}\n`);
+      } else {
+        io.write(`arive hook (${host}): allowed\n`);
       }
     } else {
       io.write(result + "\n");
@@ -470,7 +457,7 @@ export function createGateway(config: AriveConfig): Gateway {
     const p = PROMPTS.find((x) => x.name === request.params.name);
     if (!p) throw new Error(`Unknown prompt ${request.params.name}`);
     const args = (request.params.arguments ?? {}) as Record<string, string>;
-    return { messages: p.render(args) as any };
+    return { messages: p.render(args) };
   });
 
   server.setRequestHandler(CallToolRequestSchema, async (request) => {

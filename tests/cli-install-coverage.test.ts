@@ -41,6 +41,7 @@ function homesFor(root: string): Required<HomePaths> {
     clineDir: path.join(root, ".cline"),
     kimiHome: path.join(root, ".kimi-code"),
     junieHome: path.join(root, ".junie"),
+    freebuffHome: path.join(root, ".freebuff"),
   };
 }
 
@@ -133,6 +134,7 @@ function richHome(): string {
   writeJson(path.join(zedDirFor(process.platform, h), "settings.json"), {});
   writeJson(path.join(h.kimiHome!, "mcp.json"), {});
   writeJson(path.join(h.junieHome!, "mcp", "mcp.json"), {});
+  writeJson(path.join(h.freebuffHome!, "mcp.json"), {});
   writeJson(path.join(root, ".mastracode", "mcp.json"), {});
   writeJson(path.join(root, ".factory", "mcp.json"), {});
   return root;
@@ -192,6 +194,7 @@ describe("cli install coverage: path helpers", () => {
         CLINE_DIR: "~/cline-home",
         KIMI_CODE_HOME: "~/kimi-home",
         JUNIE_HOME: "~/junie-home",
+        FREEBUFF_HOME: "~/freebuff-home",
         OMP_PROFILE: "work",
       },
       () => {
@@ -207,6 +210,7 @@ describe("cli install coverage: path helpers", () => {
         expect(paths.clineDir).toBe(path.join(root, "cline-home"));
         expect(paths.kimiHome).toBe(path.join(root, "kimi-home"));
         expect(paths.junieHome).toBe(path.join(root, "junie-home"));
+        expect(paths.freebuffHome).toBe(path.join(root, "freebuff-home"));
       },
     );
 
@@ -245,6 +249,7 @@ describe("cli install coverage: install and uninstall across all clients", () =>
     expect(installOut).toContain("Cline VSCode");
     expect(installOut).toContain("Roo Code");
     expect(installOut).toContain("Zed");
+    expect(installOut).toContain("Freebuff");
     expect(installOut).toContain("Kimi Code");
     expect(installOut).toContain("Junie");
     expect(installOut).toContain("Mastra Code");
@@ -294,6 +299,32 @@ describe("cli install coverage: install and uninstall across all clients", () =>
       fs.readFileSync(path.join(homes.kimiHome!, "mcp.json"), "utf8"),
     ) as { mcpServers: { arive: { transport: string } } };
     expect(kimi.mcpServers.arive.transport).toBe("stdio");
+
+    const freebuffCfg = JSON.parse(
+      fs.readFileSync(path.join(homes.freebuffHome!, "mcp.json"), "utf8"),
+    ) as { mcpServers: Record<string, unknown> };
+    expect(freebuffCfg.mcpServers.arive).toBeDefined();
+    const freebuffHooks = JSON.parse(
+      fs.readFileSync(path.join(homes.freebuffHome!, "hooks.json"), "utf8"),
+    ) as {
+      hooks: {
+        PreToolUse: Array<{
+          matcher: string;
+          hooks: Array<{ command: string }>;
+        }>;
+      };
+    };
+    expect(freebuffHooks.hooks.PreToolUse.length).toBe(1);
+    expect(freebuffHooks.hooks.PreToolUse[0]!.matcher).toBe("Bash|Grep");
+    expect(freebuffHooks.hooks.PreToolUse[0]!.hooks[0]!.command).toContain(
+      "hook freebuff",
+    );
+    const cursorHooks = JSON.parse(
+      fs.readFileSync(path.join(root, ".cursor", "hooks.json"), "utf8"),
+    ) as { hooks: { PreToolUse: Array<{ hooks: Array<{ command: string }> }> } };
+    expect(cursorHooks.hooks.PreToolUse[0]!.hooks[0]!.command).toContain(
+      "hook cursor",
+    );
 
     const cline = JSON.parse(
       fs.readFileSync(
@@ -360,6 +391,18 @@ describe("cli install coverage: install and uninstall across all clients", () =>
         path.join(homes.userProfile, ".claude", "rules", "arive.md"),
       ),
     ).toBe(false);
+    const freebuffAfter = JSON.parse(
+      fs.readFileSync(path.join(homes.freebuffHome!, "mcp.json"), "utf8"),
+    ) as { mcpServers: Record<string, unknown> };
+    expect(freebuffAfter.mcpServers.arive).toBeUndefined();
+    const freebuffHooksAfter = JSON.parse(
+      fs.readFileSync(path.join(homes.freebuffHome!, "hooks.json"), "utf8"),
+    ) as { hooks: { PreToolUse: unknown[] } };
+    expect(freebuffHooksAfter.hooks.PreToolUse.length).toBe(0);
+    const cursorHooksAfter = JSON.parse(
+      fs.readFileSync(path.join(root, ".cursor", "hooks.json"), "utf8"),
+    ) as { hooks: { PreToolUse: unknown[] } };
+    expect(cursorHooksAfter.hooks.PreToolUse.length).toBe(0);
 
     // Second uninstall reports absent/not found.
     const secondUninstall = runUninstall({ homes });
@@ -881,6 +924,9 @@ describe("cli install coverage extras", () => {
     expect(lines[1]).toBe("Version 1.0.0");
     expect(lines[2]).toContain("# Changelog for version 1.0.0");
 
+    const withFrom = formatChangelogDiff({ ...diff, fromVersion: "0.9.0" });
+    expect(withFrom[1]).toBe("Version 0.9.0 → 1.0.0");
+
     writeStoredUpdateVersion("1.0.0", process.cwd());
     expect(readStoredUpdateVersion(process.cwd())).toBe("1.0.0");
 
@@ -903,6 +949,25 @@ describe("cli install coverage extras", () => {
     );
     expect(diff.hasChanges).toBe(false);
     expect(diff.text).toBe("");
+  });
+
+  test("compareChangelog reports the stored version as fromVersion", () => {
+    const dir = tempDir();
+    writeText(
+      path.join(dir, "CHANGELOG.md"),
+      "# Changelog\n\n## 1.0.0 - 2024-01-01\n\n- New\n",
+    );
+    writeJson(path.join(dir, "package.json"), {
+      name: "arive-mcp",
+      version: "1.0.0",
+    });
+    expect(compareChangelog(dir).fromVersion).toBeUndefined();
+    writeText(path.join(dir, ".arive", "update-version"), "0.9.0\n");
+    const diff = compareChangelog(dir);
+    expect(diff.fromVersion).toBe("0.9.0");
+    expect(formatChangelogDiff(diff)[1]).toBe("Version 0.9.0 → 1.0.0");
+    writeText(path.join(dir, ".arive", "update-version"), "1.0.0\n");
+    expect(compareChangelog(dir).fromVersion).toBeUndefined();
   });
 
   test("writeStoredUpdateVersion tolerates a write failure", () => {

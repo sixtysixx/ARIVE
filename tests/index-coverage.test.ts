@@ -158,6 +158,8 @@ describe("index coverage: handleCli", () => {
     };
     expect(await handleCli({ kind: "help" }, io)).toBe(true);
     expect(writes.join("")).toContain("Usage:");
+    expect(writes.join("")).toContain("Hook hosts:");
+    expect(writes.join("")).toContain("freebuff");
 
     const dir = tempDir();
     const homes = {
@@ -240,6 +242,63 @@ describe("index coverage: handleCli", () => {
     await expect(
       handleCli({ kind: "hook", host: "unknown-host" }, io),
     ).rejects.toThrow(/Unsupported hook host/);
+
+    const origIsTty = Object.getOwnPropertyDescriptor(process.stdout, "isTTY");
+    Object.defineProperty(process.stdout, "isTTY", {
+      value: true,
+      configurable: true,
+    });
+    try {
+      const ttyWrites: string[] = [];
+      await handleCli(
+        { kind: "hook", host: "agy" },
+        {
+          write: (text: string) => ttyWrites.push(text),
+          readStdin: async () =>
+            JSON.stringify({
+              toolCall: { name: "run_command", args: { CommandLine: "ls" } },
+            }),
+        },
+      );
+      expect(ttyWrites.join("")).toContain(
+        "Blocked by arive hook (antigravity)",
+      );
+
+      ttyWrites.length = 0;
+      await handleCli(
+        { kind: "hook", host: "freebuff" },
+        {
+          write: (text: string) => ttyWrites.push(text),
+          readStdin: async () =>
+            JSON.stringify({ tool_name: "Bash", tool_input: { command: "ls" } }),
+        },
+      );
+      expect(ttyWrites.join("")).toContain("Blocked by arive hook (freebuff)");
+
+      ttyWrites.length = 0;
+      await handleCli(
+        { kind: "hook", host: "hermes" },
+        {
+          write: (text: string) => ttyWrites.push(text),
+          readStdin: async () =>
+            JSON.stringify({ tool_name: "bash", tool_input: { command: "ls" } }),
+        },
+      );
+      expect(ttyWrites.join("")).toContain("Blocked by arive hook (hermes)");
+
+      ttyWrites.length = 0;
+      await handleCli(
+        { kind: "hook", host: "claude-code" },
+        { write: (text: string) => ttyWrites.push(text), readStdin: async () => "" },
+      );
+      expect(ttyWrites.join("")).toBe("arive hook (claude-code): allowed\n");
+    } finally {
+      if (origIsTty) {
+        Object.defineProperty(process.stdout, "isTTY", origIsTty);
+      } else {
+        delete (process.stdout as { isTTY?: boolean }).isTTY;
+      }
+    }
 
     // Non-CLI action returns false.
     expect(await handleCli({ kind: "mcp", verbose: false }, io)).toBe(false);

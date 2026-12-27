@@ -38,7 +38,7 @@ export const AGENTS_MD_BOOTSTRAP = `Use parallel task research agents (or inspec
 - Testing & QA: test frameworks, running tests, coverage expectations
 - Tool Routing Rules: prefer ARIVE semantic LSP tools (get_symbols_overview, find_symbol, find_referencing_symbols, get_diagnostics, rename_symbol, replace_symbol_body) over grep for symbols, rag_query for concepts, mem_recall for prior decisions, and sh_run/sh_run_batch/sh_session for commands and web docs
 - Suggest Pattern: every tool declares useWhen; local roles equal tool names; dynamic downstream roles use namespace.role; pipelines call resolveRole; results carry suggestions only in _meta.arive.suggest; arive_capabilities is generated; never add a second routing table.
-- Hooks and Slash Commands: ten native hook adapters (antigravity, claude-code, zcode, gemini-cli, hermes, pi, omp, omo, opencode, dsh); fallback rule for all other clients; server-side guard/doc order; arive_guard abort/reminder; six slash commands (arive-orient, arive-debug, arive-search, arive-suggest-pattern, arive-guard, arive-status); four native command-file clients (Claude Code, Codex, Gemini CLI, OpenCode).
+- Hooks and Slash Commands: twenty-one native hook adapters (antigravity, claude-code, zcode, gemini-cli, hermes, pi, omp, omo, opencode, kilo-code, dsh, freebuff, cursor, windsurf, cline, roo-code, github-copilot-cli, amp, kiro-cli, muse, zed); fallback rule for all other clients; server-side guard/doc order; arive_guard abort/reminder; six slash commands (arive-orient, arive-debug, arive-search, arive-suggest-pattern, arive-guard, arive-status); four native command-file clients (Claude Code, Codex, Gemini CLI, OpenCode).
 </structure>
 
 <directives>
