@@ -3,6 +3,9 @@
 - **Agent-recognized markdown pattern** — the `agents-md-creator` skill: the convention that a repository's `AGENTS.md` is a machine-readable, agent-first document (project overview, architecture and data flow, key directories, development commands, code conventions, important files, runtime/tooling preferences, testing/QA, and tool-routing rules) rather than prose written for humans. ARIVE follows this pattern twice over: it ships a bootstrap template that instructs the agent to inspect an unfamiliar codebase and generate a tailored `AGENTS.md`, and it reports live `AGENTS.md` status (exists / missing / still the bootstrap stub) through `arive_capabilities` so a client session knows whether to read the guide or generate one.
 - **Anti-slop code skills** — <https://github.com/miqdadbadjuber/anti-slop> and <https://github.com/dmmulroy/anti-slop>: the vendored code-focused skills (`antislop-code` and `install-anti-slop`) covering comment hygiene for code (remove generic AI-slop comments, keep the valuable ones, never touch the code) and installation/updating of the vendored Oxlint anti-slop plugin. UI, copy, and layout skills are not vendored. Installed skills are advertised in the gateway instructions and fetched on demand via `skills_read` / `skills_search` / `skills_fetch`.
 - **Grill-me skill** — <https://github.com/mattpocock/skills> (MIT): the vendored `grill-me` skill adapts the upstream `grilling` interview protocol into a single self-contained `SKILL.md` (design-tree frontier rounds, recommended answers, agent-side fact-finding); the upstream `grill-me` delegator and sibling skills are not vendored.
+- **MCP builder skill** — <https://github.com/anthropics/skills> (Apache-2.0; see `.agents/skills/mcp-builder/LICENSE.txt`): the vendored `mcp-builder` skill with its `reference/` implementation guides, evaluation scripts, and license. Emoji markers in the skill text, evaluation guide, and evaluation script were replaced with plain ASCII labels, and `npx`/`npm` examples were switched to `bunx`/`bun`.
+- **Skill creator skill** — <https://github.com/anthropics/skills> (Apache-2.0; see `.agents/skills/skill-creator/LICENSE.txt`): the eval, iteration, blind-comparison, and description-optimization workflow merged into ARIVE's interview-first `skill-creator`; ARIVE frontmatter rules, self-contained steps, and reporting conventions are kept.
+- **Brainstorming, executing-plans, and find-skills skills** — adapted from the Agent Skills ecosystem: `brainstorming` and `executing-plans` from the `superpowers` skill collection (<https://github.com/obra/superpowers>, MIT), with ARIVE branch, workspace, and ledger conventions in place of the upstream helper skills and scripts; `find-skills` from the Skills CLI (<https://github.com/vercel-labs/skills>, MIT), using `bunx skills` for ARIVE's Bun toolchain.
 
 ## Inspiration
 
@@ -14,20 +17,11 @@
 
 ## Semantic code tooling
 
-The symbol-level retrieval and editing tools in this MCP server (symbol outline,
-symbol-scoped retrieval, reference lookup, scope-aware rename, and symbol-addressed
-body replacement) are directly inspired by and modeled on
-[Serena](https://github.com/oraios/serena) by oraios — "the IDE for your coding agent."
+The symbol-level retrieval and editing tools in this MCP server (symbol outline, symbol-scoped retrieval, reference lookup, scope-aware rename, and symbol-addressed body replacement) are directly inspired by and modeled on [Serena](https://github.com/oraios/serena) by oraios — "the IDE for your coding agent."
 
-Serena's agent-first tool design — operating at the symbol level, exploiting
-relational structure, and addressing edits by name rather than line number — is
-the pattern this implementation follows.
+Serena's agent-first tool design — operating at the symbol level, exploiting relational structure, and addressing edits by name rather than line number — is the pattern this implementation follows.
 
-Note on licensing: Serena is licensed per component. Its LSP abstraction layer
-(`SolidLSP`) is MIT; the Serena application is GPL-3.0-or-later. This
-implementation is independently written against the Language Server Protocol and
-does not vendor Serena source, but the design debt is real and is acknowledged
-here.
+Note on licensing: Serena is licensed per component. Its LSP abstraction layer (`SolidLSP`) is MIT; the Serena application is GPL-3.0-or-later. This implementation is independently written against the Language Server Protocol and does not vendor Serena source, but the design debt is real and is acknowledged here.
 
 ## Fast cached shell & structural web fetch
 

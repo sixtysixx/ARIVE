@@ -3,6 +3,12 @@ import type { PromptDef } from "../local/prompts.js";
 const MANAGED_MARKER = "<!-- arive:managed -->";
 const TOML_MANAGED_MARKER = "# arive:managed";
 
+export type NativeCommandClient =
+  | "claude-code"
+  | "codex"
+  | "gemini-cli"
+  | "opencode";
+
 export interface CommandFile {
   client: string;
   name: string;
@@ -32,7 +38,7 @@ function tomlPromptBody(text: string): string {
 }
 
 function renderBody(
-  client: "claude-code" | "codex" | "gemini-cli" | "opencode",
+  client: NativeCommandClient,
   prompt: PromptDef,
 ): string {
   const args = prompt.arguments ?? [];
@@ -43,7 +49,7 @@ function renderBody(
 }
 
 export function renderCommandFile(
-  client: "claude-code" | "codex" | "gemini-cli" | "opencode",
+  client: NativeCommandClient,
   prompt: PromptDef,
 ): CommandFile | undefined {
   const name = commandFileName(prompt.name);
@@ -70,7 +76,7 @@ export function renderCommandFile(
 }
 
 export function commandPath(
-  client: "claude-code" | "codex" | "gemini-cli" | "opencode",
+  client: NativeCommandClient,
   promptName: string,
   homes: { userProfile: string; xdgConfig: string; codexHome?: string },
 ): string {
@@ -87,7 +93,7 @@ export function commandPath(
   }
 }
 
-export function nativeCommandClients(): string[] {
+export function nativeCommandClients(): NativeCommandClient[] {
   return ["claude-code", "codex", "gemini-cli", "opencode"];
 }
 

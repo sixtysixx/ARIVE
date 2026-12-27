@@ -22,7 +22,17 @@ export type HookHost =
   | "omo"
   | "opencode"
   | "kilo-code"
-  | "dsh";
+  | "dsh"
+  | "freebuff"
+  | "cursor"
+  | "windsurf"
+  | "cline"
+  | "roo-code"
+  | "github-copilot-cli"
+  | "amp"
+  | "kiro-cli"
+  | "muse"
+  | "zed";
 
 export interface ClientHookSupport {
   host: HookHost;
@@ -127,4 +137,106 @@ export const CLIENT_HOOK_SUPPORT: Record<HookHost, ClientHookSupport> = {
     allow: "{}",
     timeout: 5000,
   },
+  freebuff: {
+    host: "freebuff",
+    format: "json",
+    matcher: "Bash|Grep",
+    denyShape: "hookSpecificOutput",
+    allow: "{}",
+    timeout: 5000,
+  },
+  cursor: {
+    host: "cursor",
+    format: "json",
+    matcher: "Bash|Grep",
+    denyShape: "hookSpecificOutput",
+    allow: "{}",
+    timeout: 5000,
+  },
+  windsurf: {
+    host: "windsurf",
+    format: "json",
+    matcher: "Bash|Grep",
+    denyShape: "hookSpecificOutput",
+    allow: "{}",
+    timeout: 5000,
+  },
+  cline: {
+    host: "cline",
+    format: "json",
+    matcher: "Bash|Grep",
+    denyShape: "hookSpecificOutput",
+    allow: "{}",
+    timeout: 5000,
+  },
+  "roo-code": {
+    host: "roo-code",
+    format: "json",
+    matcher: "Bash|Grep",
+    denyShape: "hookSpecificOutput",
+    allow: "{}",
+    timeout: 5000,
+  },
+  "github-copilot-cli": {
+    host: "github-copilot-cli",
+    format: "json",
+    matcher: "Bash|Grep",
+    denyShape: "hookSpecificOutput",
+    allow: "{}",
+    timeout: 5000,
+  },
+  amp: {
+    host: "amp",
+    format: "json",
+    matcher: "Bash|Grep",
+    denyShape: "hookSpecificOutput",
+    allow: "{}",
+    timeout: 5000,
+  },
+  "kiro-cli": {
+    host: "kiro-cli",
+    format: "json",
+    matcher: "Bash|Grep",
+    denyShape: "hookSpecificOutput",
+    allow: "{}",
+    timeout: 5000,
+  },
+  muse: {
+    host: "muse",
+    format: "json",
+    matcher: "Bash|Grep",
+    denyShape: "hookSpecificOutput",
+    allow: "{}",
+    timeout: 5000,
+  },
+  zed: {
+    host: "zed",
+    format: "json",
+    matcher: "Bash|Grep",
+    denyShape: "hookSpecificOutput",
+    allow: "{}",
+    timeout: 5000,
+  },
 };
+
+const HOOK_HOST_ALIASES: Record<string, HookHost> = {
+  agy: "antigravity",
+  claude: "claude-code",
+  gemini: "gemini-cli",
+  "hermes-agent": "hermes",
+  "zcode-cli": "zcode",
+  kilo: "kilo-code",
+  copilot: "github-copilot-cli",
+  "copilot-cli": "github-copilot-cli",
+  "github-copilot": "github-copilot-cli",
+  kiro: "kiro-cli",
+  roo: "roo-code",
+  "cline-cli": "cline",
+};
+
+/** Resolves a host name or alias (case-insensitive) to a hook host. */
+export function resolveHookHost(raw: string): HookHost | undefined {
+  const name = raw.trim().toLowerCase();
+  if (Object.hasOwn(CLIENT_HOOK_SUPPORT, name)) return name as HookHost;
+  return HOOK_HOST_ALIASES[name];
+}

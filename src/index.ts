@@ -36,8 +36,9 @@ import { RagStore } from "./local/rag/store.js";
 import { shutdownShTools } from "./local/sh/tools.js";
 import { shutdownLspTools } from "./local/lsp/tools.js";
 import { createPipelineTools } from "./pipelines/index.js";
-import { evaluatePreToolUseHook } from "./cli/hook-eval.js";
+import { evaluatePreToolUseHook, parseHookOutput } from "./cli/hook-eval.js";
 import { runDoctor, runInstall, runUninstall } from "./cli/install.js";
+import { defaultLspCliDeps, runLspDoctor, runLspInstall } from "./cli/lsp.js";
 import { type HomePaths } from "./cli/paths.js";
 import { runUpdate } from "./cli/update.js";
 import {
@@ -46,7 +47,7 @@ import {
   readStoredUpdateVersion,
   writeStoredUpdateVersion,
 } from "./cli/changelog.js";
-import { CLIENT_HOOK_SUPPORT, type HookHost } from "./core/hook-host.js";
+import { CLIENT_HOOK_SUPPORT, resolveHookHost } from "./core/hook-host.js";
 export type CliAction =
   | { kind: "mcp"; configPath?: string; verbose: boolean; error?: string }
   | {
@@ -59,6 +60,12 @@ export type CliAction =
   | { kind: "uninstall"; dryRun: boolean }
   | { kind: "hook"; host: string }
   | { kind: "doctor" }
+  | {
+      kind: "lsp";
+      action: "doctor" | "install";
+      languages: string[];
+      all: boolean;
+    }
   | { kind: "update"; dryRun: boolean; branch?: string }
   | { kind: "help" };
 export function readArgs(argv: string[]): CliAction {
@@ -94,6 +101,17 @@ export function readArgs(argv: string[]): CliAction {
   }
   if (first === "doctor") {
     return { kind: "doctor" };
+  }
+  if (first === "lsp") {
+    const action = argv[1] === "install" ? "install" : "doctor";
+    const languages: string[] = [];
+    let all = false;
+    for (let i = 2; i < argv.length; i++) {
+      const a = argv[i];
+      if (a === "--all") all = true;
+      else if (!a.startsWith("--")) languages.push(a);
+    }
+    return { kind: "lsp", action, languages, all };
   }
   if (first === "update") {
     let dryRun = false;
@@ -176,8 +194,11 @@ export async function handleCli(
         "  arive [--config <path>] [--verbose]       Start MCP stdio server",
         "  arive install [--dry-run] [--with-rules] [--no-hooks] [--root <dir>]",
         "  arive uninstall [--dry-run]",
-        "  arive hook <antigravity|claude-code|gemini-cli|hermes|zcode>",
+        "  arive hook <host>                       Evaluate a client PreToolUse hook from stdin",
+        `  Hook hosts: ${Object.keys(CLIENT_HOOK_SUPPORT).join(", ")}`,
         "  arive doctor",
+        "  arive lsp doctor                        Check which LSP servers are installed",
+        "  arive lsp install [--all] [languages]    Install missing LSP servers",
         "  arive update [--master | --beta | --branch <name>] [--dry-run]",
       ].join("\n") + "\n",
     );
@@ -200,38 +221,43 @@ export async function handleCli(
     return true;
   }
   if (parsed.kind === "hook") {
-    const hostRaw = parsed.host.trim().toLowerCase();
-    const alias: Record<string, HookHost> = {
-      antigravity: "antigravity",
-      agy: "antigravity",
-      "claude-code": "claude-code",
-      claude: "claude-code",
-      "gemini-cli": "gemini-cli",
-      gemini: "gemini-cli",
-      hermes: "hermes",
-      "hermes-agent": "hermes",
-      zcode: "zcode",
-      "zcode-cli": "zcode",
-      pi: "pi",
-      omp: "omp",
-      omo: "omo",
-      opencode: "opencode",
-      "kilo-code": "kilo-code",
-      dsh: "dsh",
-    };
-    const host = alias[hostRaw];
+    const host = resolveHookHost(parsed.host);
     if (!host) {
       throw new Error(
         `Unsupported hook host '${parsed.host}' (expected ${Object.keys(CLIENT_HOOK_SUPPORT).join(", ")})`,
       );
     }
-
     const input = await io.readStdin();
-    io.write(evaluatePreToolUseHook(host, input) + "\n");
+    const result = evaluatePreToolUseHook(host, input);
+    const isTty = process.stdout.isTTY === true;
+    if (isTty) {
+      // parseHookOutput tolerates a non-JSON hook result instead of throwing.
+      const parsed = parseHookOutput(result);
+      const hookOut = parsed?.hookSpecificOutput;
+      if (parsed?.decision === "deny" || parsed?.action === "block" || hookOut?.permissionDecision === "deny") {
+        const reason = parsed?.reason ?? parsed?.message ?? hookOut?.permissionDecisionReason ?? "denied";
+        io.write(`Blocked by arive hook (${host}): ${reason}\n`);
+      } else {
+        io.write(`arive hook (${host}): allowed\n`);
+      }
+    } else {
+      io.write(result + "\n");
+    }
     return true;
   }
   if (parsed.kind === "doctor") {
     io.write((await runDoctor()) + "\n");
+    return true;
+  }
+  if (parsed.kind === "lsp") {
+    const out =
+      parsed.action === "install"
+        ? runLspInstall(defaultLspCliDeps, {
+            languages: parsed.languages,
+            all: parsed.all,
+          })
+        : runLspDoctor(defaultLspCliDeps);
+    io.write(out + "\n");
     return true;
   }
   if (parsed.kind === "update") {
@@ -423,7 +449,7 @@ export function createGateway(config: AriveConfig): Gateway {
     const p = PROMPTS.find((x) => x.name === request.params.name);
     if (!p) throw new Error(`Unknown prompt ${request.params.name}`);
     const args = (request.params.arguments ?? {}) as Record<string, string>;
-    return { messages: p.render(args) as any };
+    return { messages: p.render(args) };
   });
 
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
@@ -618,7 +644,9 @@ export async function main(): Promise<void> {
       const diff = compareChangelog();
       writeStoredUpdateVersion(diff.hasChanges ? diff.toVersion : undefined);
       if (diff.hasChanges) {
-        process.stderr.write("\n" + formatChangelogDiff(diff).join("\n") + "\n\n");
+        process.stderr.write(
+          "\n" + formatChangelogDiff(diff).join("\n") + "\n\n",
+        );
       }
     }
   }

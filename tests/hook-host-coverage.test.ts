@@ -18,9 +18,19 @@ describe("hook-host coverage", () => {
     "opencode",
     "kilo-code",
     "dsh",
+    "freebuff",
+    "cursor",
+    "windsurf",
+    "cline",
+    "roo-code",
+    "github-copilot-cli",
+    "amp",
+    "kiro-cli",
+    "muse",
+    "zed",
   ];
 
-  test("all 11 hosts are present", () => {
+  test("all 21 hosts are present", () => {
     for (const host of hosts) {
       const support: ClientHookSupport = CLIENT_HOOK_SUPPORT[host];
       expect(support).toBeDefined();
@@ -41,6 +51,16 @@ describe("hook-host coverage", () => {
       "zcode",
       "gemini-cli",
       "dsh",
+      "freebuff",
+      "cursor",
+      "windsurf",
+      "cline",
+      "roo-code",
+      "github-copilot-cli",
+      "amp",
+      "kiro-cli",
+      "muse",
+      "zed",
     ] as HookHost[]) {
       expect(CLIENT_HOOK_SUPPORT[host].format).toBe("json");
     }

@@ -107,7 +107,6 @@ export function upsertJsonServer(
 
 function hookCmd(kind: HookHost, command: string, scriptPath: string): string {
   const fwdScript = scriptPath.replace(/\\/g, "/");
-  const support = CLIENT_HOOK_SUPPORT[kind];
   if (kind === "antigravity") {
     return `${command} run "${fwdScript}" hook antigravity`;
   }
@@ -178,8 +177,9 @@ export function upsertJsonHook(
     return backedUp;
   }
 
-  const parentPath = kind === "claude-code" ? ["hooks"] : ["hooks", "events"];
-  if (kind === "zcode") {
+  const isZcode = kind === "zcode";
+  const parentPath = isZcode ? ["hooks", "events"] : ["hooks"];
+  if (isZcode) {
     const hooksObj = ensureObjPath(root, ["hooks"]);
     hooksObj.enabled = true;
   }
@@ -193,20 +193,20 @@ export function upsertJsonHook(
     return !(Array.isArray(hooks) && hooks.some(isAriveHookItem));
   });
   filtered.push({
-    matcher: "Bash|Grep",
+    matcher: CLIENT_HOOK_SUPPORT[kind].matcher,
     hooks: [
-      kind === "claude-code"
+      isZcode
         ? {
-            type: "command",
-            command: hookCmd(kind, command, scriptPath),
-            timeout: 5,
-          }
-        : {
             type: "process",
             command,
             args: ["run", scriptPath, "hook", "zcode"],
             timeoutMs: 5000,
             onError: "allow",
+          }
+        : {
+            type: "command",
+            command: hookCmd(kind, command, scriptPath),
+            timeout: 5,
           },
     ],
   });
@@ -243,7 +243,7 @@ export function removeJsonHook(filePath: string, kind: HookHost): boolean {
   }
   const parent = getObjPath(
     root,
-    kind === "claude-code" ? ["hooks"] : ["hooks", "events"],
+    kind === "zcode" ? ["hooks", "events"] : ["hooks"],
   );
   if (!parent || !Array.isArray(parent.PreToolUse)) return false;
   const preArr = parent.PreToolUse as unknown[];

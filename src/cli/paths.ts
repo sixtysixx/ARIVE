@@ -17,6 +17,7 @@ export interface HomePaths {
   clineDir?: string;
   kimiHome?: string;
   junieHome?: string;
+  freebuffHome?: string;
 }
 
 function expandTildePath(
@@ -178,6 +179,9 @@ export function defaultHomePaths(): HomePaths {
     junieHome:
       expandTildePath(process.env.JUNIE_HOME, userProfile) ||
       path.join(userProfile, ".junie"),
+    freebuffHome:
+      expandTildePath(process.env.FREEBUFF_HOME, userProfile) ||
+      path.join(userProfile, ".freebuff"),
   };
 }
 
@@ -200,5 +204,7 @@ export function resolvedHomes(homes: HomePaths): Required<HomePaths> {
     clineDir: homes.clineDir ?? path.join(homes.userProfile, ".cline"),
     kimiHome: homes.kimiHome ?? path.join(homes.userProfile, ".kimi-code"),
     junieHome: homes.junieHome ?? path.join(homes.userProfile, ".junie"),
+    freebuffHome:
+      homes.freebuffHome ?? path.join(homes.userProfile, ".freebuff"),
   };
 }

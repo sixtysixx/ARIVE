@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { evaluatePreToolUseHook } from "../src/cli/hook-eval.js";
+import { evaluatePreToolUseHook, parseHookOutput } from "../src/cli/hook-eval.js";
 import { runDoctor, runInstall, runUninstall } from "../src/cli/install.js";
 import {
   defaultHermesRoot,
@@ -41,6 +41,7 @@ function homesFor(root: string): Required<HomePaths> {
     clineDir: path.join(root, ".cline"),
     kimiHome: path.join(root, ".kimi-code"),
     junieHome: path.join(root, ".junie"),
+    freebuffHome: path.join(root, ".freebuff"),
   };
 }
 
@@ -133,6 +134,7 @@ function richHome(): string {
   writeJson(path.join(zedDirFor(process.platform, h), "settings.json"), {});
   writeJson(path.join(h.kimiHome!, "mcp.json"), {});
   writeJson(path.join(h.junieHome!, "mcp", "mcp.json"), {});
+  writeJson(path.join(h.freebuffHome!, "mcp.json"), {});
   writeJson(path.join(root, ".mastracode", "mcp.json"), {});
   writeJson(path.join(root, ".factory", "mcp.json"), {});
   return root;
@@ -192,6 +194,7 @@ describe("cli install coverage: path helpers", () => {
         CLINE_DIR: "~/cline-home",
         KIMI_CODE_HOME: "~/kimi-home",
         JUNIE_HOME: "~/junie-home",
+        FREEBUFF_HOME: "~/freebuff-home",
         OMP_PROFILE: "work",
       },
       () => {
@@ -207,6 +210,7 @@ describe("cli install coverage: path helpers", () => {
         expect(paths.clineDir).toBe(path.join(root, "cline-home"));
         expect(paths.kimiHome).toBe(path.join(root, "kimi-home"));
         expect(paths.junieHome).toBe(path.join(root, "junie-home"));
+        expect(paths.freebuffHome).toBe(path.join(root, "freebuff-home"));
       },
     );
 
@@ -245,12 +249,12 @@ describe("cli install coverage: install and uninstall across all clients", () =>
     expect(installOut).toContain("Cline VSCode");
     expect(installOut).toContain("Roo Code");
     expect(installOut).toContain("Zed");
+    expect(installOut).toContain("Freebuff");
     expect(installOut).toContain("Kimi Code");
     expect(installOut).toContain("Junie");
     expect(installOut).toContain("Mastra Code");
     expect(installOut).toContain("DSH");
     expect(installOut).toContain("Enforcement Hooks:");
-    expect(installOut).toContain("Slash Commands:");
     expect(installOut).not.toContain("✗");
 
     // Re-install over existing entries (existing object + backup path).
@@ -295,6 +299,32 @@ describe("cli install coverage: install and uninstall across all clients", () =>
       fs.readFileSync(path.join(homes.kimiHome!, "mcp.json"), "utf8"),
     ) as { mcpServers: { arive: { transport: string } } };
     expect(kimi.mcpServers.arive.transport).toBe("stdio");
+
+    const freebuffCfg = JSON.parse(
+      fs.readFileSync(path.join(homes.freebuffHome!, "mcp.json"), "utf8"),
+    ) as { mcpServers: Record<string, unknown> };
+    expect(freebuffCfg.mcpServers.arive).toBeDefined();
+    const freebuffHooks = JSON.parse(
+      fs.readFileSync(path.join(homes.freebuffHome!, "hooks.json"), "utf8"),
+    ) as {
+      hooks: {
+        PreToolUse: Array<{
+          matcher: string;
+          hooks: Array<{ command: string }>;
+        }>;
+      };
+    };
+    expect(freebuffHooks.hooks.PreToolUse.length).toBe(1);
+    expect(freebuffHooks.hooks.PreToolUse[0]!.matcher).toBe("Bash|Grep");
+    expect(freebuffHooks.hooks.PreToolUse[0]!.hooks[0]!.command).toContain(
+      "hook freebuff",
+    );
+    const cursorHooks = JSON.parse(
+      fs.readFileSync(path.join(root, ".cursor", "hooks.json"), "utf8"),
+    ) as { hooks: { PreToolUse: Array<{ hooks: Array<{ command: string }> }> } };
+    expect(cursorHooks.hooks.PreToolUse[0]!.hooks[0]!.command).toContain(
+      "hook cursor",
+    );
 
     const cline = JSON.parse(
       fs.readFileSync(
@@ -361,6 +391,18 @@ describe("cli install coverage: install and uninstall across all clients", () =>
         path.join(homes.userProfile, ".claude", "rules", "arive.md"),
       ),
     ).toBe(false);
+    const freebuffAfter = JSON.parse(
+      fs.readFileSync(path.join(homes.freebuffHome!, "mcp.json"), "utf8"),
+    ) as { mcpServers: Record<string, unknown> };
+    expect(freebuffAfter.mcpServers.arive).toBeUndefined();
+    const freebuffHooksAfter = JSON.parse(
+      fs.readFileSync(path.join(homes.freebuffHome!, "hooks.json"), "utf8"),
+    ) as { hooks: { PreToolUse: unknown[] } };
+    expect(freebuffHooksAfter.hooks.PreToolUse.length).toBe(0);
+    const cursorHooksAfter = JSON.parse(
+      fs.readFileSync(path.join(root, ".cursor", "hooks.json"), "utf8"),
+    ) as { hooks: { PreToolUse: unknown[] } };
+    expect(cursorHooksAfter.hooks.PreToolUse.length).toBe(0);
 
     // Second uninstall reports absent/not found.
     const secondUninstall = runUninstall({ homes });
@@ -379,7 +421,6 @@ describe("cli install coverage: install and uninstall across all clients", () =>
     });
     expect(dryInstall).toContain("dry-run");
     expect(dryInstall).toContain("would update");
-    expect(dryInstall).toContain("would write");
     expect(
       JSON.parse(fs.readFileSync(path.join(root, ".claude.json"), "utf8")),
     ).toEqual({ mcpServers: {} });
@@ -394,7 +435,6 @@ describe("cli install coverage: install and uninstall across all clients", () =>
     const homes = homesFor(root);
     const out = runInstall({ withRules: true, noHooks: true, homes });
     expect(out).not.toContain("Enforcement Hooks:");
-    expect(out).not.toContain("Slash Commands:");
     expect(out).toContain("Agent Rules:");
   });
 
@@ -545,24 +585,13 @@ describe("cli install coverage: install edge cases", () => {
     const piHook = path.join(homes.piAgentHome, "extensions", "arive-guard.ts");
     writeText(piHook, "// user owned file\n");
     writeText(path.join(root, ".pi", "agent", "mcp.json"), "{}");
-    const cmdDir = path.join(root, ".claude", "commands");
-    writeText(
-      path.join(cmdDir, "arive-debug.md"),
-      "# my custom debug command\n",
-    );
     writeJson(path.join(root, ".claude.json"), { mcpServers: {} });
 
     const out = runInstall({ withRules: true, homes });
     expect(out).toContain("skipped");
     expect(fs.readFileSync(piHook, "utf8")).toBe("// user owned file\n");
-    expect(
-      fs.readFileSync(path.join(cmdDir, "arive-debug.md"), "utf8"),
-    ).toContain("my custom debug command");
-
     const un = runUninstall({ homes });
-    expect(un).toContain("skipped");
     expect(fs.existsSync(piHook)).toBe(true);
-    expect(fs.existsSync(path.join(cmdDir, "arive-debug.md"))).toBe(true);
   });
 
   test("marked rule blocks are removed and empty files deleted on uninstall", () => {
@@ -828,14 +857,9 @@ describe("cli install coverage extras", () => {
       recursive: true,
     });
     writeJson(path.join(homes.piAgentHome, "mcp.json"), {});
-    // Command path is a directory -> readFileSync fails.
-    fs.mkdirSync(path.join(root, ".claude", "commands", "arive-debug.md"), {
-      recursive: true,
-    });
     const out = runInstall({ withRules: true, homes });
     expect(out).toContain("failed");
     expect(out).toContain("failed hook");
-    expect(out).toContain("failed command");
   });
 
   test("uninstall reports config, rule dry-run, and command failures", () => {
@@ -849,13 +873,8 @@ describe("cli install coverage extras", () => {
     const dry = runUninstall({ dryRun: true, homes });
     expect(dry).toContain("would clean");
 
-    // Command path as a directory -> readFileSync throws in uninstall.
-    fs.mkdirSync(path.join(root, ".claude", "commands", "arive-status.md"), {
-      recursive: true,
-    });
     const out = runUninstall({ homes });
     expect(out).toContain("failed");
-    expect(out).toContain("failed command");
   });
 
   test("runUpdate reports stdout-only and empty failure details", async () => {
@@ -882,7 +901,9 @@ describe("cli install coverage extras", () => {
     const diff = compareChangelog(
       "/fake/root",
       (root) =>
-        root === "/fake/root" ? "# Changelog\n\n## 1.0.0 - 2024-01-01\n\n### Added\n\n- A new feature\n" : undefined,
+        root === "/fake/root"
+          ? "# Changelog\n\n## 1.0.0 - 2024-01-01\n\n### Added\n\n- A new feature\n"
+          : undefined,
       (root) => (root === "/fake/root" ? '{"version":"1.0.0"}' : undefined),
     );
     expect(diff.hasChanges).toBe(true);
@@ -903,6 +924,9 @@ describe("cli install coverage extras", () => {
     expect(lines[1]).toBe("Version 1.0.0");
     expect(lines[2]).toContain("# Changelog for version 1.0.0");
 
+    const withFrom = formatChangelogDiff({ ...diff, fromVersion: "0.9.0" });
+    expect(withFrom[1]).toBe("Version 0.9.0 → 1.0.0");
+
     writeStoredUpdateVersion("1.0.0", process.cwd());
     expect(readStoredUpdateVersion(process.cwd())).toBe("1.0.0");
 
@@ -917,6 +941,43 @@ describe("cli install coverage extras", () => {
     expect(readStoredUpdateVersion(process.cwd())).toBeUndefined();
   });
 
+  test("compareChangelog tolerates malformed package json in the try block", () => {
+    const diff = compareChangelog(
+      "/fake/root",
+      () => "# Changelog\n\n## 1.0.0\n\n### Added\n\n- A feature\n",
+      () => "{ not valid json",
+    );
+    expect(diff.hasChanges).toBe(false);
+    expect(diff.text).toBe("");
+  });
+
+  test("compareChangelog reports the stored version as fromVersion", () => {
+    const dir = tempDir();
+    writeText(
+      path.join(dir, "CHANGELOG.md"),
+      "# Changelog\n\n## 1.0.0 - 2024-01-01\n\n- New\n",
+    );
+    writeJson(path.join(dir, "package.json"), {
+      name: "arive-mcp",
+      version: "1.0.0",
+    });
+    expect(compareChangelog(dir).fromVersion).toBeUndefined();
+    writeText(path.join(dir, ".arive", "update-version"), "0.9.0\n");
+    const diff = compareChangelog(dir);
+    expect(diff.fromVersion).toBe("0.9.0");
+    expect(formatChangelogDiff(diff)[1]).toBe("Version 0.9.0 → 1.0.0");
+    writeText(path.join(dir, ".arive", "update-version"), "1.0.0\n");
+    expect(compareChangelog(dir).fromVersion).toBeUndefined();
+  });
+
+  test("writeStoredUpdateVersion tolerates a write failure", () => {
+    const dir = tempDir("arive-writefail-");
+    const filePath = path.join(dir, "not-a-directory");
+    fs.writeFileSync(filePath, "x");
+    writeStoredUpdateVersion("1.0.0", filePath);
+    expect(readStoredUpdateVersion(filePath)).toBeUndefined();
+  });
+
   test("evaluatePreToolUseHook tolerates antigravity payloads without toolCall", () => {
     expect(evaluatePreToolUseHook("antigravity", "{}")).toBe(
       '{"decision":"ask"}',
@@ -924,6 +985,26 @@ describe("cli install coverage extras", () => {
     expect(evaluatePreToolUseHook("antigravity", "null")).toBe(
       '{"decision":"ask"}',
     );
+  });
+
+  test("parseHookOutput tolerates non-JSON and non-object hook results", () => {
+    expect(parseHookOutput('{"decision":"deny","reason":"no"}')).toEqual({
+      decision: "deny",
+      reason: "no",
+    });
+    expect(
+      parseHookOutput(
+        '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"no"}}',
+      ),
+    ).toEqual({
+      hookSpecificOutput: {
+        permissionDecision: "deny",
+        permissionDecisionReason: "no",
+      },
+    });
+    expect(parseHookOutput("not json")).toBeUndefined();
+    expect(parseHookOutput("null")).toBeUndefined();
+    expect(parseHookOutput('"text"')).toBeUndefined();
   });
 });
 

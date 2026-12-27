@@ -1,6 +1,6 @@
 {
   "name": "arive-mcp",
-  "version": "3.5.2",
+  "version": "3.6.0",
   "description": "ARIVE MCP gateway: namespaced tool aggregation, composite pipelines, and reversible context compression.",
   "license": "MIT",
   "repository": {
@@ -22,14 +22,14 @@
     "tsc": "tsc --noEmit"
   },
   "engines": {
-    "bun": ">=1.1.0"
+    "bun": ">=1.5.0"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3"
   },
   "devDependencies": {
+    "@types/bun": "^1.5.0",
     "@types/node": "^26.6.12",
-    "bun-types": "^1.5.0",
-    "typescript": "^6.0.3"
+    "typescript": "^7.1.2"
   }
 }

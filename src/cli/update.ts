@@ -72,7 +72,11 @@ export async function runUpdate(options: UpdateOptions = {}): Promise<string> {
     throw new Error(`arive update failed: ${detail}`);
   }
 
-  const lines = ["arive update", `  ✔ ${cmd.join(" ")}`, ...formatChangelogDiff(compareChangelog())];
+  const lines = [
+    "arive update",
+    `  ✔ ${cmd.join(" ")}`,
+    ...formatChangelogDiff(compareChangelog()),
+  ];
   const out = result.stdout.trim();
   if (out) lines.push(out);
   return lines.join("\n");

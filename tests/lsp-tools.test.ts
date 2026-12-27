@@ -15,7 +15,10 @@ let cPath = "";
 let bigPath = "";
 
 function payload(result: CallToolResult): any {
-  const block = (result.content as any[])[0];
+  const block = result.content[0];
+  if (!block || block.type !== "text") {
+    throw new Error("expected a text payload");
+  }
   return JSON.parse(block.text);
 }
 

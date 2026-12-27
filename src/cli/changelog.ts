@@ -9,20 +9,23 @@ export interface ChangelogDiff {
 }
 
 function findPackageRoot(): string | undefined {
-  let dir = process.cwd();
-  for (;;) {
-    try {
-      const pkg = JSON.parse(
-        readFileSync(path.join(dir, "package.json"), "utf8"),
-      ) as { name?: string };
-      if (pkg.name === "arive-mcp") return dir;
-    } catch {
-      // not a package root here
+  const walk = (start: string): string | undefined => {
+    let dir = start;
+    for (;;) {
+      try {
+        const pkg = JSON.parse(
+          readFileSync(path.join(dir, "package.json"), "utf8"),
+        ) as { name?: string };
+        if (pkg.name === "arive-mcp") return dir;
+      } catch {
+        // not a package root here
+      }
+      const parent = path.dirname(dir);
+      if (parent === dir) return undefined;
+      dir = parent;
     }
-    const parent = path.dirname(dir);
-    if (parent === dir) return undefined;
-    dir = parent;
-  }
+  };
+  return walk(process.cwd()) ?? walk(import.meta.dir);
 }
 
 function readChangelog(root: string): string | undefined {
@@ -45,10 +48,6 @@ function sectionOf(changelog: string, version: string): string | undefined {
   return out.join("\n").trim() || undefined;
 }
 
-function stripSectionHeader(section: string): string {
-  return section.replace(/^###\s+/, "").trim();
-}
-
 export function compareChangelog(
   root?: string,
   readChangelogFile?: (root: string) => string | undefined,
@@ -59,12 +58,16 @@ export function compareChangelog(
   const changelog = readChangelogFile?.(dir) ?? readChangelog(dir);
   if (!changelog) return { hasChanges: false, text: "" };
   try {
-    const pkgText = readPackageJson?.(dir) ?? readFileSync(path.join(dir, "package.json"), "utf8");
+    const pkgText =
+      readPackageJson?.(dir) ??
+      readFileSync(path.join(dir, "package.json"), "utf8");
     const pkg = JSON.parse(pkgText) as { version?: string };
     const toVersion = pkg.version;
     const fromSection = sectionOf(changelog, toVersion ?? "");
     if (!fromSection) return { hasChanges: false, text: "" };
+    const stored = readStoredUpdateVersion(dir);
     return {
+      ...(stored && stored !== toVersion ? { fromVersion: stored } : {}),
       toVersion,
       hasChanges: true,
       text: `# Changelog for version ${toVersion}\n\n${fromSection}`,
@@ -76,18 +79,20 @@ export function compareChangelog(
 
 export function formatChangelogDiff(diff: ChangelogDiff): string[] {
   const lines = ["─── Changelog ───"];
-  if (diff.fromVersion) lines.push(`Version ${diff.fromVersion} → ${diff.toVersion}`);
+  if (diff.fromVersion)
+    lines.push(`Version ${diff.fromVersion} → ${diff.toVersion}`);
   else if (diff.toVersion) lines.push(`Version ${diff.toVersion}`);
   return [...lines, diff.text];
 }
 
-export function readStoredUpdateVersion(
-  root?: string,
-): string | undefined {
+export function readStoredUpdateVersion(root?: string): string | undefined {
   const dir = root ?? findPackageRoot();
   if (!dir) return undefined;
   try {
-    const stored = readFileSync(path.join(dir, ".arive", "update-version"), "utf8").trim();
+    const stored = readFileSync(
+      path.join(dir, ".arive", "update-version"),
+      "utf8",
+    ).trim();
     return stored || undefined;
   } catch {
     return undefined;

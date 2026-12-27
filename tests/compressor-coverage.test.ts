@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { ContextCompressor } from "../src/core/compressor.js";
 import type { CompressionConfig } from "../src/core/config.js";
 
@@ -73,20 +74,20 @@ describe("compressor coverage", () => {
 
   test("apply passes through errors", () => {
     const c = new ContextCompressor(makeConfig());
-    const result = {
+    const result: CallToolResult = {
       content: [{ type: "text", text: "error" }],
       isError: true,
-    } as any;
+    };
     const out = c.apply(result, "think");
     expect(out).toBe(result);
   });
 
   test("apply compresses oversized text block", () => {
     const c = new ContextCompressor(makeConfig({ thresholdTokens: 1 }));
-    const result = {
+    const result: CallToolResult = {
       content: [{ type: "text", text: "x".repeat(1000) }],
       isError: false,
-    } as any;
+    };
     const out = c.apply(result, "think");
     const first = out.content[0];
     if (first.type !== "text") throw new Error("expected text block");
@@ -95,13 +96,13 @@ describe("compressor coverage", () => {
 
   test("apply preserves non-text blocks", () => {
     const c = new ContextCompressor(makeConfig({ thresholdTokens: 1 }));
-    const result = {
+    const result: CallToolResult = {
       content: [
         { type: "text", text: "x".repeat(1000) },
         { type: "image", data: "abc", mimeType: "image/png" },
       ],
       isError: false,
-    } as any;
+    };
     const out = c.apply(result, "think");
     expect(out.content[1].type).toBe("image");
   });

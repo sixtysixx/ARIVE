@@ -130,14 +130,13 @@ export class ToolRegistry {
     aliases: readonly string[],
   ): string | undefined {
     const lowered = aliases.map((a) => a.toLowerCase());
+    const prefix = new RegExp(`^${namespace}_`);
     for (const [exposed, route] of this.routes) {
       if (route.namespace !== namespace) continue;
       const remote =
         route.kind === "local" ? route.local?.name : route.remoteName;
       if (!remote) continue;
-      const short = remote
-        .replace(new RegExp(`^${namespace}_`), "")
-        .toLowerCase();
+      const short = remote.replace(prefix, "").toLowerCase();
       if (lowered.includes(short) || lowered.includes(remote.toLowerCase())) {
         return exposed;
       }
@@ -238,15 +237,14 @@ export class ToolRegistry {
     // Candidates are a preference list, so the newest route table must not be
     // allowed to decide which synonym wins.
     const lowered = candidates.map((candidate) => candidate.toLowerCase());
+    const prefix = new RegExp(`^${namespace}_`);
     for (const candidate of lowered) {
       for (const [exposed, route] of this.routes) {
         if (route.namespace !== namespace) continue;
         const remote =
           route.kind === "local" ? route.local?.name : route.remoteName;
         if (!remote) continue;
-        const short = remote
-          .replace(new RegExp(`^${namespace}_`), "")
-          .toLowerCase();
+        const short = remote.replace(prefix, "").toLowerCase();
         if (short === candidate || remote.toLowerCase() === candidate) {
           return exposed;
         }
@@ -338,6 +336,7 @@ export class ToolRegistry {
     results.forEach((result, index) => {
       const client = enabled[index];
       if (!client) return;
+      const prefix = new RegExp(`^${client.namespace}_`);
       if (result.status === "rejected") {
         const message = errorMessage(result.reason);
         this.discoveryErrors.set(client.namespace, message);
@@ -348,7 +347,7 @@ export class ToolRegistry {
       // primitives cannot be shadowed by a downstream server.
       for (const tool of result.value) {
         const exposed = `${client.namespace}_${sanitizeToolName(
-          tool.name.replace(new RegExp(`^${client.namespace}_`), ""),
+          tool.name.replace(prefix, ""),
         )}`;
         if (this.routes.has(exposed)) {
           log(

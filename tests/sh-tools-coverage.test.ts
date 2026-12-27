@@ -66,6 +66,56 @@ describe("sh tools coverage", () => {
     expect(textOf(out)).toContain("getter boom");
   });
 
+  test("sh_run background_on_timeout adopts the process into a session", async () => {
+    const tools = byName();
+    const run = tools.get("sh_run")!;
+    const res = await run.handler({
+      cmd: `${process.execPath} -e "setTimeout(() => {}, 3000)"`,
+      timeout_ms: 50,
+      background_on_timeout: true,
+    });
+    expect(res.isError).toBeUndefined();
+    const text = textOf(res);
+    expect(text).toContain("background session");
+    const idMatch = /background session (sh-\d+)/.exec(text);
+    expect(idMatch).not.toBeNull();
+    const { shSessions } = await import("../src/local/sh/session.js");
+    expect(shSessions.kill(idMatch![1]!)).toContain("terminated");
+  });
+
+  test("sh_run background_on_timeout is ignored for compound commands", async () => {
+    const tools = byName();
+    const run = tools.get("sh_run")!;
+    const res = await run.handler({
+      cmd: `echo one && ${process.execPath} -e "setTimeout(() => {}, 3000)"`,
+      timeout_ms: 50,
+      background_on_timeout: true,
+    });
+    expect(res.isError).toBe(true);
+    expect(textOf(res)).toContain("timed out");
+    expect(textOf(res)).not.toContain("background session");
+  });
+
+  test("sh_session list reports live sessions", async () => {
+    const tools = byName();
+    const session = tools.get("sh_session")!;
+    const startRes = await session.handler({
+      action: "start",
+      cmd: `${process.execPath} -e "setTimeout(() => {}, 2000)"`,
+    });
+    const startText = textOf(startRes);
+    expect(startText).toContain("started");
+    const idMatch = /session (sh-\d+) started/.exec(startText);
+    expect(idMatch).not.toBeNull();
+    const listRes = await session.handler({ action: "list" });
+    expect(textOf(listRes)).toContain(`${idMatch![1]}  running`);
+    const killRes = await session.handler({
+      action: "kill",
+      id: idMatch![1]!,
+    });
+    expect(textOf(killRes)).toContain("terminated");
+  });
+
   test("sh_session validates actions and ids", async () => {
     const tools = byName();
     const session = tools.get("sh_session")!;

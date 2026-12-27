@@ -1,5 +1,43 @@
 # Changelog
 
+## 3.6.0 - 2026-12-27
+
+### Added
+
+- **21 native hook adapters and Freebuff support.** Added the `freebuff` install target (`~/.freebuff/mcp.json`, `~/.freebuff/hooks.json`, `FREEBUFF_HOME` override) plus ten native hook providers — `cursor`, `windsurf`, `cline`, `roo-code`, `github-copilot-cli`, `amp`, `kiro-cli`, `muse`, `zed`, and `freebuff` — with one shared alias table (`resolveHookHost`) in `src/core/hook-host.ts` and generic JSON hook upserts/removals for every non-ZCode host.
+- **Skill library additions.** Vendored `brainstorming`, `executing-plans`, `find-skills`, and `mcp-builder` (with upstream reference guides, evaluation scripts, and Apache-2.0 license), and merged Anthropic's `skill-creator` evaluation/description-optimization workflow into ARIVE's interview-first `skill-creator`. Emoji markers were replaced with plain ASCII labels; new skills use `bunx` and ARIVE branch, workspace, and ledger conventions where upstream referenced missing helper skills or scripts.
+
+### Changed
+
+- **Type and code hygiene.** Replaced `bun-types` with `@types/bun`, removed `as any` from gateway code and tests, narrowed `PromptDef.render` roles and `NativeCommandClient` types, hoisted regexes in the tool registry, replaced repeated `anchors()` scans with match indices in the web scrapers, and simplified `findPackageRoot` and `compareChangelog` in `src/cli/changelog.ts`.
+- **Documentation.** README now uses Mermaid charts for the architecture, namespace routing, context compression, guard-hook pipeline order, and client hook evaluation, with compact tables, a fixed `sh_*` note, and Web search moved before License. AGENTS.md adds a Skills section and cleaner tables; CREDITS.md paragraphs are unwrapped.
+- **Toolchain and CI.** TypeScript updated to 7.1.2, Bun requirement raised to 1.5+, and mcp-builder requirements now cap `mcp` below 2.x so the vendored v1 `streamablehttp_client` import keeps working. CI now pins Bun 1.5.0, caches the Bun install cache, uses frozen-lockfile installs, runs with read-only permissions, job timeouts, concurrency cancellation, current action majors, and installs ripgrep only when missing.
+
+### Fixed
+
+- **Hook output and update changelog.** Interactive `arive hook` output now handles `hookSpecificOutput.permissionDecision === "deny"` and prints the reason; `arive update` changelog now reports the stored `fromVersion` when it differs from the installed version; help output lists `arive hook <host>` and every supported host.
+- **Kilo Code Review findings.** `runExternalProcess` now catches a throwing `onTimeout` watcher, falls back to killing the child, and settles with exit code 124 instead of leaving the promise unsettled. `detectProjectLanguages` no longer casts an unchecked `languageForPath` result, and the Pi guard placeholder now names Pi instead of DSH.
+- **Interactive hook output parsing.** `arive hook <host>` parses TTY-mode hook output through `parseHookOutput`, so a non-JSON or non-object result no longer throws and falls back to the allowed message.
+
+### Tests
+
+- Expanded hook-host, CLI install, and index coverage tests for the new hosts, Freebuff home resolution, host aliases, deny output, and changelog `fromVersion`.
+- Updated tests for the `@types/bun` switch, `PromptDef.render` role narrowing, and the web scraper `anchors()` match index.
+- Added a runner test for an `onTimeout` callback that throws; kept the `testlang` LSP fallback test with a comment explaining the dynamic `ARIVE_LSP_OVERRIDE_<LANG>` lookup.
+
+## 3.5.3 - 2026-12-25 - woah christmas update!!
+
+### Added
+
+- Removed slash-command generation from install/uninstall; MCP prompts remain available.
+- `arive hook <host>` now prints a readable success/deny message when run interactively (JSON preserved when piped).
+- `arive-guard.ts` extension placeholder now exports a valid no-op factory, eliminating the "does not export a valid factory function" warning.
+- `arive update` changelog now resolves when invoked outside the package root (installed binary location fallback).
+
+### Fixed
+
+- Stored update version persists under the resolved package root instead of being dropped when cwd is not a package root.
+
 ## 3.5.2 - 2026-12-24
 
 ### Added

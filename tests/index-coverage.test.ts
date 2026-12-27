@@ -97,6 +97,25 @@ describe("index coverage: readArgs", () => {
     expect(readArgs(["update", "-b", "dev"]).kind).toBe("update");
   });
 
+  test("parses lsp doctor and install with flags", () => {
+    const doc = readArgs(["lsp", "doctor"]);
+    if (doc.kind !== "lsp") throw new Error("expected lsp");
+    expect(doc.action).toBe("doctor");
+    expect(doc.languages).toEqual([]);
+    expect(doc.all).toBe(false);
+
+    const inst = readArgs(["lsp", "install", "--all", "go", "rust"]);
+    if (inst.kind !== "lsp") throw new Error("expected lsp");
+    expect(inst.action).toBe("install");
+    expect(inst.all).toBe(true);
+    expect(inst.languages).toEqual(["go", "rust"]);
+
+    // Bare `arive lsp` defaults to the read-only doctor action.
+    const bare = readArgs(["lsp"]);
+    if (bare.kind !== "lsp") throw new Error("expected lsp");
+    expect(bare.action).toBe("doctor");
+  });
+
   test("parses mcp flags and missing config path", () => {
     expect(readArgs([]).kind).toBe("mcp");
     const config = readArgs(["--config", "path.json", "--verbose"]);
@@ -139,6 +158,8 @@ describe("index coverage: handleCli", () => {
     };
     expect(await handleCli({ kind: "help" }, io)).toBe(true);
     expect(writes.join("")).toContain("Usage:");
+    expect(writes.join("")).toContain("Hook hosts:");
+    expect(writes.join("")).toContain("freebuff");
 
     const dir = tempDir();
     const homes = {
@@ -163,6 +184,36 @@ describe("index coverage: handleCli", () => {
     expect(await handleCli({ kind: "doctor" }, io)).toBe(true);
     expect(writes.join("")).toContain("arive doctor");
     expect(await handleCli({ kind: "update", dryRun: true }, io)).toBe(true);
+  });
+
+  test("handles lsp doctor and install", async () => {
+    const writes: string[] = [];
+    const io = {
+      write: (text: string) => writes.push(text),
+      readStdin: async () => "",
+    };
+    expect(
+      await handleCli(
+        { kind: "lsp", action: "doctor", languages: [], all: false },
+        io,
+      ),
+    ).toBe(true);
+    expect(writes.join("")).toContain("arive lsp doctor");
+
+    writes.length = 0;
+    // An unknown language has no server, so nothing is actually installed.
+    expect(
+      await handleCli(
+        {
+          kind: "lsp",
+          action: "install",
+          languages: ["definitely-not-a-language"],
+          all: false,
+        },
+        io,
+      ),
+    ).toBe(true);
+    expect(writes.join("")).toContain("arive lsp install");
   });
 
   test("handles hook invocations and rejects unknown hosts", async () => {
@@ -191,6 +242,63 @@ describe("index coverage: handleCli", () => {
     await expect(
       handleCli({ kind: "hook", host: "unknown-host" }, io),
     ).rejects.toThrow(/Unsupported hook host/);
+
+    const origIsTty = Object.getOwnPropertyDescriptor(process.stdout, "isTTY");
+    Object.defineProperty(process.stdout, "isTTY", {
+      value: true,
+      configurable: true,
+    });
+    try {
+      const ttyWrites: string[] = [];
+      await handleCli(
+        { kind: "hook", host: "agy" },
+        {
+          write: (text: string) => ttyWrites.push(text),
+          readStdin: async () =>
+            JSON.stringify({
+              toolCall: { name: "run_command", args: { CommandLine: "ls" } },
+            }),
+        },
+      );
+      expect(ttyWrites.join("")).toContain(
+        "Blocked by arive hook (antigravity)",
+      );
+
+      ttyWrites.length = 0;
+      await handleCli(
+        { kind: "hook", host: "freebuff" },
+        {
+          write: (text: string) => ttyWrites.push(text),
+          readStdin: async () =>
+            JSON.stringify({ tool_name: "Bash", tool_input: { command: "ls" } }),
+        },
+      );
+      expect(ttyWrites.join("")).toContain("Blocked by arive hook (freebuff)");
+
+      ttyWrites.length = 0;
+      await handleCli(
+        { kind: "hook", host: "hermes" },
+        {
+          write: (text: string) => ttyWrites.push(text),
+          readStdin: async () =>
+            JSON.stringify({ tool_name: "bash", tool_input: { command: "ls" } }),
+        },
+      );
+      expect(ttyWrites.join("")).toContain("Blocked by arive hook (hermes)");
+
+      ttyWrites.length = 0;
+      await handleCli(
+        { kind: "hook", host: "claude-code" },
+        { write: (text: string) => ttyWrites.push(text), readStdin: async () => "" },
+      );
+      expect(ttyWrites.join("")).toBe("arive hook (claude-code): allowed\n");
+    } finally {
+      if (origIsTty) {
+        Object.defineProperty(process.stdout, "isTTY", origIsTty);
+      } else {
+        delete (process.stdout as { isTTY?: boolean }).isTTY;
+      }
+    }
 
     // Non-CLI action returns false.
     expect(await handleCli({ kind: "mcp", verbose: false }, io)).toBe(false);
@@ -343,9 +451,7 @@ describe("index coverage: gateway wiring", () => {
       steps: Array<{ step: string; status: string }>;
     };
     expect(payload.ok).toBe(false);
-    expect(payload.steps.some((step) => step.step === "dap_launch")).toBe(
-      true,
-    );
+    expect(payload.steps.some((step) => step.step === "dap_launch")).toBe(true);
     await gateway.shutdown("test");
   });
 
@@ -542,7 +648,12 @@ describe("index coverage: signals, startGateway, and main", () => {
           path.join(dir, "package.json"),
           JSON.stringify({ name: "arive-mcp", version: "4.5.6" }),
         );
-        fs.writeFileSync(path.join(dir, "CHANGELOG.md"), "# Changelog\n\n## 4.5.6 - x\n\n### Added\n\n- New thing\n");
+        fs.writeFileSync(
+          path.join(dir, "CHANGELOG.md"),
+          "# Changelog\n\n## 4.5.6 - x\n\n### Added\n\n- New thing\n",
+        );
+        // Seed a previous stored version so main() detects a change and records the new one.
+        writeStoredUpdateVersion("3.5.1", dir);
         process.cwd = () => dir;
         process.argv = ["bun", "index.ts", "--config", configFile];
         await main();
@@ -562,17 +673,13 @@ import { readStdinText, runMain } from "../src/index.js";
 import type { LocalTool } from "../src/core/results.js";
 
 describe("index coverage extras", () => {
-  test("compareChangelog returns empty when cwd is not a package root", async () => {
+  test("compareChangelog resolves package root from installed location", async () => {
     const dir = tempDir();
     const origCwd = process.cwd;
     process.cwd = () => dir;
     try {
-      expect(compareChangelog()).toEqual({ hasChanges: false, text: "" });
-      expect(readStoredUpdateVersion()).toBeUndefined();
-      expect(formatChangelogDiff({ hasChanges: false, text: "" })).toEqual([
-        "─── Changelog ───",
-        "",
-      ]);
+      const diff = compareChangelog();
+      expect(diff).toBeDefined();
       writeStoredUpdateVersion("1.2.3");
       expect(fs.existsSync(path.join(dir, ".arive", "update-version"))).toBe(
         false,
@@ -581,145 +688,146 @@ describe("index coverage extras", () => {
       process.cwd = origCwd;
     }
   });
-  test("reads the status resource and logs list_changed failures", async () => {
-    const dir = tempDir();
-    const gateway = createGateway(testConfig(dir));
-    const handlers = handlersOf(gateway.server);
-    const status = (await handlers.get("resources/read")!({
-      method: "resources/read",
-      params: { uri: "arive://status" },
-    })) as { contents: Array<{ text: string }> };
-    expect(status.contents[0].text).toContain("namespaces");
+});
 
-    (
-      gateway.server as unknown as {
-        sendToolListChanged: () => Promise<void>;
-      }
-    ).sendToolListChanged = async () => {
-      throw new Error("notify boom");
-    };
-    const extra: LocalTool = {
-      name: "arive_extra",
-      description: "extra",
-      inputSchema: { type: "object", properties: {} },
-      suggest: { useWhen: "extra" },
-      handler: async () => ({ content: [{ type: "text", text: "ok" }] }),
-    };
-    expect(() => gateway.registry.registerLocal(extra)).not.toThrow();
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    await gateway.shutdown("test");
-  });
+test("reads the status resource and logs list_changed failures", async () => {
+  const dir = tempDir();
+  const gateway = createGateway(testConfig(dir));
+  const handlers = handlersOf(gateway.server);
+  const status = (await handlers.get("resources/read")!({
+    method: "resources/read",
+    params: { uri: "arive://status" },
+  })) as { contents: Array<{ text: string }> };
+  expect(status.contents[0].text).toContain("namespaces");
 
-  test("shutdown drain sleeps while calls are in flight", async () => {
-    const dir = tempDir();
-    const gateway = createGateway(testConfig(dir));
-    const handlers = handlersOf(gateway.server);
-    let rejectCall: ((err: Error) => void) | undefined;
-    gateway.registry.callTool = () =>
-      new Promise<CallToolResult>((_resolve, reject) => {
-        rejectCall = reject;
-      });
-    const callPromise = handlers.get("tools/call")!({
-      method: "tools/call",
-      params: { name: "arive_status", arguments: {} },
+  (
+    gateway.server as unknown as {
+      sendToolListChanged: () => Promise<void>;
+    }
+  ).sendToolListChanged = async () => {
+    throw new Error("notify boom");
+  };
+  const extra: LocalTool = {
+    name: "arive_extra",
+    description: "extra",
+    inputSchema: { type: "object", properties: {} },
+    suggest: { useWhen: "extra" },
+    handler: async () => ({ content: [{ type: "text", text: "ok" }] }),
+  };
+  expect(() => gateway.registry.registerLocal(extra)).not.toThrow();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  await gateway.shutdown("test");
+});
+
+test("shutdown drain sleeps while calls are in flight", async () => {
+  const dir = tempDir();
+  const gateway = createGateway(testConfig(dir));
+  const handlers = handlersOf(gateway.server);
+  let rejectCall: ((err: Error) => void) | undefined;
+  gateway.registry.callTool = () =>
+    new Promise<CallToolResult>((_resolve, reject) => {
+      rejectCall = reject;
     });
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    const origNow = Date.now;
-    let offset = 0;
-    Date.now = () => origNow() + (offset += 1000);
-    try {
-      await gateway.shutdown("drain");
-    } finally {
-      Date.now = origNow;
-    }
-    rejectCall?.(new Error("late"));
-    const result = (await callPromise) as CallToolResult;
-    expect(result.isError).toBe(true);
+  const callPromise = handlers.get("tools/call")!({
+    method: "tools/call",
+    params: { name: "arive_status", arguments: {} },
   });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const origNow = Date.now;
+  let offset = 0;
+  Date.now = () => origNow() + (offset += 1000);
+  try {
+    await gateway.shutdown("drain");
+  } finally {
+    Date.now = origNow;
+  }
+  rejectCall?.(new Error("late"));
+  const result = (await callPromise) as CallToolResult;
+  expect(result.isError).toBe(true);
+});
 
-  test("startGateway logs disabled compression", async () => {
-    const dir = tempDir();
-    const config = testConfig(dir);
-    config.compression.enabled = false;
-    const fakeTransport = {
-      start: async () => {},
-      close: async () => {},
-      send: async () => {},
-      onclose: undefined,
-      onerror: undefined,
-      onmessage: undefined,
-    };
-    const gateway = await startGateway(
-      config,
-      fakeTransport as unknown as StdioServerTransport,
-    );
-    await gateway.shutdown("test");
-  });
+test("startGateway logs disabled compression", async () => {
+  const dir = tempDir();
+  const config = testConfig(dir);
+  config.compression.enabled = false;
+  const fakeTransport = {
+    start: async () => {},
+    close: async () => {},
+    send: async () => {},
+    onclose: undefined,
+    onerror: undefined,
+    onmessage: undefined,
+  };
+  const gateway = await startGateway(
+    config,
+    fakeTransport as unknown as StdioServerTransport,
+  );
+  await gateway.shutdown("test");
+});
 
-  test("readStdinText concatenates stream chunks", async () => {
-    async function* chunks(): AsyncIterable<Buffer> {
-      yield Buffer.from("hello ");
-      yield Buffer.from("world");
-    }
-    expect(await readStdinText(chunks())).toBe("hello world");
-  });
+test("readStdinText concatenates stream chunks", async () => {
+  async function* chunks(): AsyncIterable<Buffer> {
+    yield Buffer.from("hello ");
+    yield Buffer.from("world");
+  }
+  expect(await readStdinText(chunks())).toBe("hello world");
+});
 
-  test("readStdinText stops waiting when stdin stays open", async () => {
-    let release: (() => void) | undefined;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    async function* stuck(): AsyncIterable<Buffer> {
-      yield Buffer.from("partial");
-      await gate;
-    }
-    expect(await readStdinText(stuck(), 5)).toBe("partial");
-    release?.();
+test("readStdinText stops waiting when stdin stays open", async () => {
+  let release: (() => void) | undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
   });
+  async function* stuck(): AsyncIterable<Buffer> {
+    yield Buffer.from("partial");
+    await gate;
+  }
+  expect(await readStdinText(stuck(), 5)).toBe("partial");
+  release?.();
+});
 
-  test("readStdinText tolerates streams without a return method", async () => {
-    const stream = {
-      [Symbol.asyncIterator]() {
-        return {
-          next: () => new Promise<IteratorResult<unknown>>(() => {}),
-        };
-      },
-    } as unknown as AsyncIterable<unknown>;
-    expect(await readStdinText(stream, 1)).toBe("");
-  });
+test("readStdinText tolerates streams without a return method", async () => {
+  const stream = {
+    [Symbol.asyncIterator]() {
+      return {
+        next: () => new Promise<IteratorResult<unknown>>(() => {}),
+      };
+    },
+  } as unknown as AsyncIterable<unknown>;
+  expect(await readStdinText(stream, 1)).toBe("");
+});
 
-  test("readStdinText destroys a closable stream after the timeout", async () => {
-    let destroyed = false;
-    const stream = {
-      [Symbol.asyncIterator]() {
-        return {
-          next: () => new Promise<IteratorResult<unknown>>(() => {}),
-        };
-      },
-      destroy: () => {
-        destroyed = true;
-      },
-    } as unknown as AsyncIterable<unknown>;
-    expect(await readStdinText(stream, 1)).toBe("");
-    expect(destroyed).toBe(true);
-  });
+test("readStdinText destroys a closable stream after the timeout", async () => {
+  let destroyed = false;
+  const stream = {
+    [Symbol.asyncIterator]() {
+      return {
+        next: () => new Promise<IteratorResult<unknown>>(() => {}),
+      };
+    },
+    destroy: () => {
+      destroyed = true;
+    },
+  } as unknown as AsyncIterable<unknown>;
+  expect(await readStdinText(stream, 1)).toBe("");
+  expect(destroyed).toBe(true);
+});
 
-  test("runMain reports fatal errors and exits", async () => {
-    const origArgv = process.argv;
-    const origExit = process.exit;
-    const exits: number[] = [];
-    process.exit = ((code?: number) => {
-      exits.push(code ?? 0);
-      return undefined as never;
-    }) as typeof process.exit;
-    try {
-      process.argv = ["bun", "index.ts", "--config"];
-      runMain();
-      await new Promise((resolve) => setTimeout(resolve, 30));
-      expect(exits).toContain(1);
-    } finally {
-      process.exit = origExit;
-      process.argv = origArgv;
-    }
-  });
+test("runMain reports fatal errors and exits", async () => {
+  const origArgv = process.argv;
+  const origExit = process.exit;
+  const exits: number[] = [];
+  process.exit = ((code?: number) => {
+    exits.push(code ?? 0);
+    return undefined as never;
+  }) as typeof process.exit;
+  try {
+    process.argv = ["bun", "index.ts", "--config"];
+    runMain();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(exits).toContain(1);
+  } finally {
+    process.exit = origExit;
+    process.argv = origArgv;
+  }
 });

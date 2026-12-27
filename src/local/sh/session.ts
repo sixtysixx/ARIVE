@@ -12,6 +12,15 @@ interface ManagedSession {
 }
 
 const MAX_BUF_CHARS = 512 * 1024;
+const TRUNCATION_MARKER = "[...earlier output truncated...]";
+
+/** Safety cap on wait_for timeouts; ARIVE_SH_MAX_WAIT_MS overrides it. */
+export function waitTimeoutCapMs(): number {
+  const raw = process.env.ARIVE_SH_MAX_WAIT_MS?.trim();
+  if (!raw) return 120_000;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 120_000;
+}
 
 function parseWaitFor(
   spec: string,
@@ -77,33 +86,14 @@ export class ShSessionManager {
       windowsHide: true,
       env: { ...process.env, FORCE_COLOR: "0" },
     });
-    const id = `sh-${this.nextId++}`;
-    const sess: ManagedSession = {
-      id,
-      proc,
-      buf: "",
-      exited: false,
-      exitCode: null,
-    };
-    const append = (chunk: Buffer) => {
-      sess.buf += chunk.toString("utf8");
-      if (sess.buf.length > MAX_BUF_CHARS) {
-        sess.buf = sess.buf.slice(-MAX_BUF_CHARS);
-      }
-    };
-    proc.stdout?.on("data", append);
-    proc.stderr?.on("data", append);
-    proc.on("exit", (code) => {
-      sess.exited = true;
-      sess.exitCode = code ?? 1;
-    });
-    this.sessions.set(id, sess);
+    const id = this.track(proc);
+    const sess = this.sessions.get(id)!;
 
     if (waitSpec) {
       await this.waitUntil(
         sess,
         waitSpec,
-        Math.min(30_000, opts.timeoutMs ?? 10_000),
+        Math.min(waitTimeoutCapMs(), opts.timeoutMs ?? 10_000),
       );
     } else {
       await new Promise((r) => setTimeout(r, 80));
@@ -125,7 +115,7 @@ export class ShSessionManager {
       await this.waitUntil(
         sess,
         parseWaitFor(waitFor),
-        Math.min(30_000, timeoutMs ?? 10_000),
+        Math.min(waitTimeoutCapMs(), timeoutMs ?? 10_000),
       );
     } else if (!sess.buf && waitMs && waitMs > 0) {
       await new Promise((r) => setTimeout(r, Math.min(10_000, waitMs)));
@@ -171,6 +161,49 @@ export class ShSessionManager {
     }
   }
 
+  list(): string {
+    if (this.sessions.size === 0) return "no active sessions";
+    return [...this.sessions.values()]
+      .map(
+        (s) =>
+          `${s.id}  ${s.exited ? `exited ${s.exitCode}` : "running"}  pid ${s.proc.pid ?? "?"}  buf ${s.buf.length} chars`,
+      )
+      .join("\n");
+  }
+
+  /** Registers an already-spawned child as a managed session and returns its id. */
+  adopt(proc: ChildProcess): string {
+    return this.track(proc);
+  }
+
+  private track(proc: ChildProcess): string {
+    const id = `sh-${this.nextId++}`;
+    const sess: ManagedSession = {
+      id,
+      proc,
+      buf: "",
+      exited: false,
+      exitCode: null,
+    };
+    const append = (chunk: Buffer) => {
+      sess.buf += chunk.toString("utf8");
+      if (sess.buf.length > MAX_BUF_CHARS) {
+        // Reserve room for the marker so repeated overflow can't stack markers.
+        sess.buf = `${TRUNCATION_MARKER}\n${sess.buf.slice(
+          -(MAX_BUF_CHARS - TRUNCATION_MARKER.length - 1),
+        )}`;
+      }
+    };
+    proc.stdout?.on("data", append);
+    proc.stderr?.on("data", append);
+    proc.on("exit", (code) => {
+      sess.exited = true;
+      sess.exitCode = code ?? 1;
+    });
+    this.sessions.set(id, sess);
+    return id;
+  }
+
   private drain(sess: ManagedSession): string {
     const out = sess.buf;
     sess.buf = "";
@@ -183,6 +216,8 @@ export class ShSessionManager {
     timeoutMs: number,
   ): Promise<void> {
     const deadline = Date.now() + timeoutMs;
+    // Back off on long waits so a multi-minute readiness check doesn't poll at 50ms.
+    const pollMs = Math.min(250, Math.max(50, Math.floor(timeoutMs / 20)));
     while (Date.now() < deadline) {
       if (spec.kind === "regex" && spec.re.test(sess.buf)) return;
       if (spec.kind === "port" && (await probePort(spec.port))) return;
@@ -191,10 +226,10 @@ export class ShSessionManager {
           `session ${sess.id} exited (${sess.exitCode}) before wait_for matched`,
         );
       }
-      await new Promise((r) => setTimeout(r, 50));
+      await new Promise((r) => setTimeout(r, pollMs));
     }
     throw new Error(
-      `timed out after ${timeoutMs}ms waiting for readiness on session ${sess.id}`,
+      `timed out after ${timeoutMs}ms waiting for readiness on session ${sess.id} — the session keeps running; poll it with sh_session read id=${sess.id} or discover it with action=list`,
     );
   }
 }

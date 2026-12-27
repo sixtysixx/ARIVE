@@ -3,13 +3,7 @@ docs
 
 # Gateway runtime state: memory DB and compression spill
 .arive/
-.agents/
 .omp/
-
-# Promptfoo cache and generated prompt
-.promptfoo/
-prompt.txt
-*.sample
 
 # Coverage output
 coverage/

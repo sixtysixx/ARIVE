@@ -5,8 +5,6 @@ describe("log coverage", () => {
   test("log respects level threshold", () => {
     const orig = process.env.ARIVE_LOG;
     process.env.ARIVE_LOG = "error";
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (log as any).__resetThreshold?.();
     process.env.ARIVE_LOG = orig ?? "";
   });
 
