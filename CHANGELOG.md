@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.6.0 - 2026-12-27
+
+### Added
+
+- **21 native hook adapters and Freebuff support.** Added the `freebuff` install target (`~/.freebuff/mcp.json`, `~/.freebuff/hooks.json`, `FREEBUFF_HOME` override) plus ten native hook providers — `cursor`, `windsurf`, `cline`, `roo-code`, `github-copilot-cli`, `amp`, `kiro-cli`, `muse`, `zed`, and `freebuff` — with one shared alias table (`resolveHookHost`) in `src/core/hook-host.ts` and generic JSON hook upserts/removals for every non-ZCode host.
+- **Skill library additions.** Vendored `brainstorming`, `executing-plans`, `find-skills`, and `mcp-builder` (with upstream reference guides, evaluation scripts, and Apache-2.0 license), and merged Anthropic's `skill-creator` evaluation/description-optimization workflow into ARIVE's interview-first `skill-creator`. Emoji markers were replaced with plain ASCII labels; new skills use `bunx` and ARIVE branch, workspace, and ledger conventions where upstream referenced missing helper skills or scripts.
+
+### Changed
+
+- **Type and code hygiene.** Replaced `bun-types` with `@types/bun`, removed `as any` from gateway code and tests, narrowed `PromptDef.render` roles and `NativeCommandClient` types, hoisted regexes in the tool registry, replaced repeated `anchors()` scans with match indices in the web scrapers, and simplified `findPackageRoot` and `compareChangelog` in `src/cli/changelog.ts`.
+
+### Fixed
+
+- **Hook output and update changelog.** Interactive `arive hook` output now handles `hookSpecificOutput.permissionDecision === "deny"` and prints the reason; `arive update` changelog now reports the stored `fromVersion` when it differs from the installed version; help output lists `arive hook <host>` and every supported host.
+
+### Tests
+
+- Expanded hook-host, CLI install, and index coverage tests for the new hosts, Freebuff home resolution, host aliases, deny output, and changelog `fromVersion`.
+- Updated tests for the `@types/bun` switch, `PromptDef.render` role narrowing, and the web scraper `anchors()` match index.
+
 ## 3.5.3 - 2026-12-25 - woah christmas update!!
 
 ### Added
