@@ -71,8 +71,8 @@ async function scrape(
 }
 function anchors(
   html: string,
-): { tag: string; href: string; inner: string; cls: string }[] {
-  const out: { tag: string; href: string; inner: string; cls: string }[] = [];
+): { tag: string; href: string; inner: string; cls: string; index: number }[] {
+  const out: { tag: string; href: string; inner: string; cls: string; index: number }[] = [];
   const re = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(html))) {
@@ -81,6 +81,7 @@ function anchors(
       href: attr(m[1]!, "href"),
       inner: m[2]!,
       cls: attr(m[1]!, "class"),
+      index: m.index,
     });
   }
   return out;
@@ -98,10 +99,9 @@ export const duckduckgoProvider: SearchProvider = {
       ctx,
       (html) => {
         const out: SearchResult[] = [];
-        const blocks = html.split(/result__a/); // fallback anchor scan
         for (const a of anchors(html)) {
           if (!a.cls.includes("result__a")) continue;
-          const idx = html.indexOf(a.tag);
+          const idx = a.index;
           const after = html.slice(
             idx + a.tag.length,
             idx + a.tag.length + 2000,
@@ -114,7 +114,6 @@ export const duckduckgoProvider: SearchProvider = {
             source: "duckduckgo",
           });
         }
-        void blocks;
         return out;
       },
     );
@@ -137,13 +136,13 @@ export const startpageProvider: SearchProvider = {
             a.cls.includes("w-gl__result-title") ||
             /<h3/i.test(
               html.slice(
-                Math.max(0, html.indexOf(a.tag) - 20),
-                html.indexOf(a.tag) + 20,
+                Math.max(0, a.index - 20),
+                a.index + 20,
               ),
             )
           ))
             continue;
-          const idx = html.indexOf(a.tag);
+          const idx = a.index;
           const after = html.slice(idx, idx + 2000);
           const sn = after.match(/w-gl__description[^>]*>([\s\S]*?)<\//i);
           out.push({
@@ -219,7 +218,7 @@ export const ecosiaProvider: SearchProvider = {
         for (const a of anchors(html)) {
           if (!(a.cls.includes("result__a") || a.cls.includes("result__url")))
             continue;
-          const idx = html.indexOf(a.tag);
+          const idx = a.index;
           const after = html.slice(idx, idx + 2000);
           const sn = after.match(/result__snippet[^>]*>([\s\S]*?)<\//i);
           out.push({

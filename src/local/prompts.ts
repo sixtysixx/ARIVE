@@ -13,9 +13,10 @@ export interface PromptDef {
   name: string;
   description: string;
   arguments?: { name: string; description: string; required?: boolean }[];
-  render: (
-    args: Record<string, string>,
-  ) => { role: string; content: { type: "text"; text: string } }[];
+  render: (args: Record<string, string>) => {
+    role: "user";
+    content: { type: "text"; text: string };
+  }[];
 }
 
 export const PROMPTS: PromptDef[] = [

@@ -1,8 +1,10 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import * as path from "path";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { DownstreamConfig } from "../src/core/config.js";
 import { DownstreamClient } from "../src/core/mcp-client.js";
 import { errorMessage } from "../src/core/log.js";
+import type { JsonObject } from "../src/core/results.js";
 import { ToolRegistry } from "../src/core/registry.js";
 
 const fixture = path.resolve(import.meta.dir, "fixtures/fake_downstream.ts");
@@ -26,15 +28,19 @@ afterAll(async () => {
 
 describe("retry gating on declared idempotency", () => {
   function stubbedClient(): DownstreamClient & { invokes: number } {
-    const client = new DownstreamClient(config) as any;
+    const client = new DownstreamClient(config);
     let invokes = 0;
     Object.defineProperty(client, "invokes", { get: () => invokes });
-    (client as any).connect = async () => {};
-    (client as any).invoke = async () => {
+    const hooks = client as unknown as {
+      connect: () => Promise<void>;
+      invoke: (tool: string, args: JsonObject) => Promise<CallToolResult>;
+    };
+    hooks.connect = async () => {};
+    hooks.invoke = async () => {
       invokes += 1;
       throw new Error('downstream "lsp" transport closed');
     };
-    return client;
+    return client as DownstreamClient & { invokes: number };
   }
 
   test("does not retry a non-idempotent tool after a lost response", async () => {
@@ -42,14 +48,14 @@ describe("retry gating on declared idempotency", () => {
     await expect(
       client.callTool("die", {}, { idempotent: false }),
     ).rejects.toThrow();
-    expect((client as any).invokes).toBe(1);
+    expect(client.invokes).toBe(1);
   });
 
   test("retries a tool with unknown or explicit idempotency", async () => {
     const client = stubbedClient();
     await expect(client.callTool("die", {})).rejects.toThrow();
     // One failed invoke plus one retried invoke after the repair.
-    expect((client as any).invokes).toBe(2);
+    expect(client.invokes).toBe(2);
   });
 });
 

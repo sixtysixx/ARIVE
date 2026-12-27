@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { HookEngine, blockedResult } from "../src/core/hooks.js";
 import type { HooksConfig } from "../src/core/config.js";
 import { runCommand } from "../src/core/exec.js";
@@ -119,10 +120,10 @@ describe("hooks coverage", () => {
         ],
       }),
     );
-    const result = {
+    const result: CallToolResult = {
       content: [{ type: "text", text: "result" }],
       isError: false,
-    } as any;
+    };
     const outcome = {
       violations: [
         {
@@ -143,10 +144,10 @@ describe("hooks coverage", () => {
 
   test("annotate disabled returns result unchanged", () => {
     const hooks = new HookEngine(makeHooksConfig({ enabled: false }));
-    const result = {
+    const result: CallToolResult = {
       content: [{ type: "text", text: "result" }],
       isError: false,
-    } as any;
+    };
     const out = hooks.annotate("tool", result);
     expect(out).toBe(result);
   });

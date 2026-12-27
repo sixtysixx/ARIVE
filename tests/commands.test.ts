@@ -94,7 +94,7 @@ describe("renderCommandFile", () => {
   test("no-argument prompts emit no placeholder", () => {
     const status = PROMPTS.find((p) => p.name === "arive-status")!;
     for (const client of nativeCommandClients()) {
-      const out = renderCommandFile(client as any, status)!;
+      const out = renderCommandFile(client, status)!;
       expect(out.content).not.toContain("$ARGUMENTS");
       expect(out.content).not.toContain("{{args}}");
     }
@@ -103,7 +103,7 @@ describe("renderCommandFile", () => {
   test("every prompt renders for every native client with matching name", () => {
     for (const client of nativeCommandClients()) {
       for (const prompt of PROMPTS) {
-        const out = renderCommandFile(client as any, prompt)!;
+        const out = renderCommandFile(client, prompt)!;
         expect(out).toBeDefined();
         expect(out.name).toBe(prompt.name);
         expect(out.content).toContain(prompt.description);
