@@ -8,18 +8,39 @@
 - **Vectorize** — optional Ollama/OpenAI embeddings, cosine fusion with BM25
 - **Envelope** — oversized output replaced by a `ctx:` ref that recovers losslessly
 
-```text
-                ┌───────────────────────────────── ARIVE gateway ──────────────────────────────────┐
- MCP client ──▶ │ stdio transport → namespaced router → compression middleware → result            │
-                └─────────────┬───────────────────────────┬───────────────────────────┬────────────┘
-                              │                           │                           │
-                 ┌────────────▼───────────┐  ┌────────────▼───────────┐  ┌────────────▼───────────┐
-                 │ spawned MCP servers    │  │ in-process adapters    │  │ composite pipeline     │
-                 │ think · lsp · dap · lh │  │ search · mem · context │  │ arive_reasoned_debug   │
-                 │ (optional overrides    │  │ rag                    │  │                        │
-                 │ for mem/search/rag)    │  │                        │  │                        │
-                 └────────────────────────┘  └────────────────────────┘  └────────────────────────┘
+```mermaid
+flowchart LR
+    client["MCP client"] -->|stdio| router
+
+    subgraph gateway["ARIVE gateway"]
+        direction LR
+        router["namespaced router"] --> compress["compression middleware"] --> result["result"]
+    end
+
+    router --> spawned
+    router --> local
+    router --> pipeline
+
+    subgraph spawned["Spawned MCP servers"]
+        think["think"]
+        lsp["lsp"]
+        dap["dap"]
+        lh["lh"]
+    end
+
+    subgraph local["In-process adapters"]
+        search["search"]
+        mem["mem"]
+        context["context"]
+        rag["rag"]
+    end
+
+    subgraph pipeline["Composite pipeline"]
+        debug["arive_reasoned_debug"]
+    end
 ```
+
+Downstream MCP servers can optionally override the in-process `mem`, `search`, and `rag` adapters when enabled in config.
 
 ## Namespaces
 
@@ -64,6 +85,26 @@ The composite returns a `steps` array with `ok`, `skipped`, or `failed` per step
 Downstream discovery runs in the background: the first `tools/list` answers with local adapters after at most one second of waiting, and the gateway emits `notifications/tools/list_changed` when spawned servers finish reporting. A call to a downstream tool waits for discovery before routing, so a client that ignores the notification still works.
 
 > Worktree-based automation, the persistent REPL kernel, and the Ponytail ruleset namespace are intentionally not part of this build.
+
+## Skills
+
+ARIVE ships its vendored Agent Skills in `.agents/skills/` (validated by `lean/RepoChecks.lean`), discovers them from there, `~/.config/omp/skills`, and `ARIVE_SKILLS_PATHS`, and exposes them through `skills_list`, `skills_read`, `skills_search`, and `skills_fetch`. Each skill is a `SKILL.md` with single-line frontmatter; several bundle `references/`, `scripts/`, or `assets/` that load only when needed.
+
+| Skill                    | What it does                                                                                                                                          |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agents-md-creator`      | Creates or updates an AGENTS.md (or CLAUDE.md, .cursorrules, copilot-instructions) with ARIVE-first guidance.                                       |
+| `antislop-code`          | Comment hygiene: removes generic AI-slop comments, keeps valuable ones, leaves code untouched.                                                       |
+| `brainstorming`          | Turns an idea into an agreed design before building: asks what the user wants and why, lays out approaches, writes a design doc for approval.        |
+| `codebase-overview`      | Whole-repo audit of performance, dependency freshness, library alternatives, and CodeRabbit-style findings (report only).                             |
+| `commit-reviewer`        | CodeRabbit-style review of commits or ranges with severity-ranked findings and concrete fixes.                                                       |
+| `executing-plans`        | Executes an implementation plan inline, task by task, with a progress ledger, TDD, and one final whole-branch review.                                 |
+| `find-skills`            | Discovers and installs skills from the open skills ecosystem via `bunx skills`, with install-count, source, and security checks.                      |
+| `grill-me`               | Relentless frontier-round interview that sharpens a plan or design before building.                                                                  |
+| `implicit-state-machine-finder` | Finds implicit state machines (flags, nullable fields, status strings) and ranks the risky combinations.                                      |
+| `install-anti-slop`      | Installs, updates, or migrates the vendored anti-slop Oxlint plugin rules.                                                                           |
+| `mcp-builder`            | Builds high-quality MCP servers in TypeScript (SDK v2/v1) or Python (FastMCP), with reference guides, evaluation harness, and scripts.                |
+| `performance-alternatives` | Evidence-backed research for faster libraries, methods, and algorithms with non-regression gates.                                                 |
+| `skill-creator`          | Creates or revises skills through a frontier interview, drafts them, runs evals against baselines, and optimizes descriptions for triggering.         |
 
 ## Reversible context compression
 
@@ -140,7 +181,7 @@ The pipeline order is fixed: **guard check → dispatch → compression → appe
 
 Client contract: call `arive_guard` with generated text before committing it. When the response has `abort: true`, discard the output and re-issue the turn with the returned `reminder`. The same rules are described in the server `instructions`, so a client does not carry its own copy.
 
-`arive hook <host>` reads the hook input from stdin with a 2 second timeout. If the client keeps stdin open, the hook stops reading, closes the stream, and answers with its default response instead of stalling. The Hermes hook wrapper uses the same timeout.
+`arive hook <host>` reads the hook input from stdin with a 2 second timeout. If the client keeps stdin open, the hook stops reading, closes the stream, and answers with its default response instead of stalling. The Hermes hook wrapper uses the same timeout. Supported hosts are antigravity, claude-code, zcode, gemini-cli, hermes, pi, omp, omo, opencode, kilo-code, dsh, freebuff, cursor, windsurf, cline, roo-code, github-copilot-cli, amp, kiro-cli, muse, and zed, plus common aliases (for example `agy`, `claude`, `copilot`, `kiro`, `roo`). Hook hosts use one shared JSON layout (`hooks` entries with the host's matcher), and `arive install --with-rules` writes the hook file for each detected client.
 
 ## Run
 
