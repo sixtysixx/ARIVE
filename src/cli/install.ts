@@ -1,3 +1,4 @@
+import { defaultLspCliDeps, runLspDoctor, type LspCliDeps } from "./lsp.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { resolveRootDir } from "../local/sh/builtins.js";
@@ -305,17 +306,44 @@ export function runUninstall(
   return lines.join("\n");
 }
 
-export async function runDoctor(): Promise<string> {
+export interface DoctorOptions {
+  cwd?: string;
+  homes?: HomePaths;
+  lspDeps?: LspCliDeps;
+}
+
+export async function runDoctor(opts: DoctorOptions = {}): Promise<string> {
+  const cwd = opts.cwd ?? process.cwd();
+  const homes = opts.homes ?? defaultHomePaths();
+  const lspDeps = opts.lspDeps ?? defaultLspCliDeps;
   const t0 = Date.now();
   const sample = await runShellCommand("echo ok");
   const rgCheck = await runShellCommand("rg --counts arive src/index.ts");
   const totalMs = Date.now() - t0;
-  return [
+  const lines = [
     "arive doctor",
     "============",
     `Platform: ${process.platform} (${process.arch}), Bun ${Bun.version}`,
     `In-process echo: ${sample.elapsedMs}ms (${sample.usedBuiltin ? "built-in" : "external"})`,
     `In-process rg:   ${rgCheck.elapsedMs}ms (${rgCheck.usedBuiltin ? "built-in" : "external"})`,
     `Total check:     ${totalMs}ms`,
-  ].join("\n");
+  ];
+  const configPath = path.resolve(cwd, "arive.config.json");
+  lines.push(
+    fs.existsSync(configPath)
+      ? `Config: ${configPath} (found)`
+      : `Config: ${configPath} (missing, defaults)`,
+  );
+  const lsp = runLspDoctor(lspDeps);
+  lines.push("", lsp.trimEnd());
+  const detectedClients = detectTargets(homes);
+  const configuredClients = detectedClients.filter((t) => t.detected).length;
+  const hookTargets = detectHookTargets(homes, detectedClients);
+  const presentHooks = hookTargets.filter((t) => t.detected).length;
+  lines.push(
+    "",
+    `Client targets: ${detectedClients.length} total, ${configuredClients} detected`,
+    `Hook targets: ${hookTargets.length} total, ${presentHooks} detected`,
+  );
+  return lines.join("\n");
 }

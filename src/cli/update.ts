@@ -1,4 +1,5 @@
 import { compareChangelog, formatChangelogDiff } from "./changelog.js";
+import { VERSION, isNewerVersion } from "../core/version.js";
 
 export type UpdateChannel = "master" | "beta";
 
@@ -9,6 +10,9 @@ export interface UpdateOptions {
   runner?: (
     cmd: string[],
   ) => Promise<{ exitCode: number; stdout: string; stderr: string }>;
+  fetcher?: (
+    url: string,
+  ) => Promise<{ ok: boolean; json: () => Promise<unknown> }>;
 }
 
 async function defaultUpdateRunner(
@@ -45,10 +49,38 @@ export async function resolveRemoteCommit(
   const sha = res.stdout.trim().split(/\s+/)[0];
   return sha && /^[0-9a-f]{7,40}$/i.test(sha) ? sha : undefined;
 }
+export async function resolveRemoteVersion(
+  target: string | undefined,
+  fetcher: (
+    url: string,
+  ) => Promise<{ ok: boolean; json: () => Promise<unknown> }>,
+): Promise<string | undefined> {
+  const ref = target ?? "master";
+  try {
+    const res = await fetcher(
+      `https://raw.githubusercontent.com/sixtysixx/ARIVE/${ref}/package.json`,
+    );
+    if (!res.ok) return undefined;
+    const pkg = (await res.json()) as { version?: string };
+    return typeof pkg.version === "string" ? pkg.version : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export async function runUpdate(options: UpdateOptions = {}): Promise<string> {
   const target = options.branch ?? options.channel;
   const runner = options.runner ?? defaultUpdateRunner;
+  const remoteVersion = await resolveRemoteVersion(
+    target,
+    options.fetcher ?? fetch,
+  );
+  if (remoteVersion && !isNewerVersion(remoteVersion, VERSION)) {
+    const onMain = !target || target === "master" || target === "main";
+    return onMain
+      ? "No update available, maybe switch branches?"
+      : "No update is available.";
+  }
   const resolvedSha = await resolveRemoteCommit(target, runner);
   const ref = resolvedSha ?? target;
   const pkgSpec = ref

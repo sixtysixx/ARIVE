@@ -20,8 +20,22 @@ describe("lsp manager coverage", () => {
   });
 
   test("serverSpecFor", () => {
-    expect(serverSpecFor("python")?.command).toBe("pyright-langserver");
+    expect(serverSpecFor("python", () => true)?.command).toBe(
+      "pyright-langserver",
+    );
     expect(serverSpecFor("unknown")).toBeUndefined();
+  });
+
+  test("serverSpecFor falls back to uvx/bunx and disables otherwise", () => {
+    expect(serverSpecFor("python", (c) => c === "uvx")).toEqual({
+      command: "uvx",
+      args: ["--from", "pyright", "pyright-langserver", "--stdio"],
+    });
+    expect(serverSpecFor("python", () => false)).toEqual({
+      command: "pyright-langserver",
+      args: ["--stdio"],
+      disabled: true,
+    });
   });
 
   test("projectRootFor", () => {
@@ -133,6 +147,25 @@ describe("lsp manager coverage extras", () => {
       expect(restarted).toBeDefined();
       await manager.shutdownAll();
     });
+  });
+
+  test("sessionFor rejects when resolved server is disabled", async () => {
+    const root = tempDir();
+    await withEnv(
+      {
+        ARIVE_LSP_OVERRIDE: undefined,
+        ARIVE_LSP_OVERRIDE_PYTHON: undefined,
+        PATH: "",
+      },
+      async () => {
+        const manager = new LspManager();
+        const message = await manager.sessionFor("python", root).then(
+          () => "resolved",
+          (error: Error) => error.message,
+        );
+        expect(message).toContain("is disabled");
+      },
+    );
   });
 
   test("sessionFor rejects for unknown language without an override", async () => {

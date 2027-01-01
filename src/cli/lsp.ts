@@ -3,7 +3,9 @@ import * as path from "path";
 import { spawnSync } from "child_process";
 import {
   LANGUAGE_SPECS,
+  commandExists,
   languageForPath,
+  resolveServerSpec,
   serverSpecFor,
   type LanguageSpec,
 } from "../local/lsp/manager.js";
@@ -28,19 +30,19 @@ export interface LspCliDeps {
  * hint instead of guessing.
  */
 const INSTALL_STRATEGIES: { [lang: string]: string } = {
-  typescript: "npm install -g typescript-language-server typescript",
-  python: "npm install -g pyright",
+  typescript: "bun add -g typescript-language-server typescript",
+  python: "uv tool install pyright",
+  php: "bun add -g intelephense",
+  cpp: "uv tool install clangd",
   go: "go install golang.org/x/tools/gopls@latest",
   rust: "rustup component add rust-analyzer",
 };
 
 /** Human guidance for servers we will not install automatically. */
 const MANUAL_HINTS: { [lang: string]: string } = {
-  cpp: "install clangd via your system package manager (e.g. `brew install clangd` or `apt install clangd`)",
   java: "install jdtls (see https://projects.eclipse.org/projects/eclipse.jdt.ls)",
   csharp: "install csharp-ls via `dotnet tool install -g csharp-ls`",
   ruby: "install solargraph via `gem install solargraph`",
-  php: "install intelephense via `npm install -g intelephense`",
   kotlin:
     "install kotlin-language-server (see https://github.com/fwcd/kotlin-language-server)",
   swift: "install sourcekit-lsp (bundled with the Swift toolchain)",
@@ -53,20 +55,7 @@ function tail(text: string, max = 200): string {
   return trimmed.length > max ? `…${trimmed.slice(-max)}` : trimmed;
 }
 
-export function checkCommandExists(cmd: string): boolean {
-  if (!cmd.trim()) return false;
-  const pathVar = process.env.PATH ?? "";
-  // The bare name is always tried first, so appending Windows extensions is
-  // harmless on Unix and required on Windows; no platform branch needed.
-  const candidates = [cmd, `${cmd}.exe`, `${cmd}.cmd`, `${cmd}.bat`];
-  return pathVar
-    .split(path.delimiter)
-    .some(
-      (dir) =>
-        dir.length > 0 &&
-        candidates.some((name) => fs.existsSync(path.join(dir, name))),
-    );
-}
+export const checkCommandExists = commandExists;
 
 /** Pure normalization of a spawn result; separated so null handling is testable. */
 export function normalizeSpawnResult(res: {
@@ -126,11 +115,12 @@ export function runLspDoctor(
   const lines = ["arive lsp doctor", "================", ""];
   let available = 0;
   for (const [lang, spec] of Object.entries(specs)) {
-    const command = spec.server?.command ?? "(no server configured)";
-    const ok =
-      spec.server !== undefined && deps.commandExists(spec.server.command);
+    const resolved = resolveServerSpec(spec, deps.commandExists);
+    const ok = resolved !== undefined && !resolved.disabled;
+    const command = resolved?.command ?? "(no server configured)";
+    const suffix = resolved?.disabled ? " (disabled)" : "";
     if (ok) available += 1;
-    lines.push(`  ${ok ? "✓" : "✗"} ${lang.padEnd(12)} ${command}`);
+    lines.push(`  ${ok ? "✓" : "✗"} ${lang.padEnd(12)} ${command}${suffix}`);
   }
   lines.push("");
   lines.push(
@@ -158,12 +148,12 @@ export function runLspInstall(
     return lines.join("\n");
   }
   for (const lang of target) {
-    const spec = serverSpecFor(lang);
+    const spec = serverSpecFor(lang, deps.commandExists);
     if (!spec) {
       lines.push(`  ✗ ${lang}: no LSP server configured.`);
       continue;
     }
-    if (deps.commandExists(spec.command)) {
+    if (!spec.disabled && deps.commandExists(spec.command)) {
       lines.push(`  ✓ ${lang}: already installed (${spec.command}).`);
       continue;
     }

@@ -380,7 +380,8 @@ async function locate(namePath: string, file?: string): Promise<Located> {
   const symbols: FlatSymbol[] = [];
   let session: LspSession | undefined;
   for (const [lang, langFiles] of byLanguage) {
-    if (!serverSpecFor(lang)) continue;
+    const spec = serverSpecFor(lang);
+    if (!spec || spec.disabled) continue;
     const langRoot = projectRootFor(langFiles[0] as string, lang);
     session = await lspManager.sessionFor(lang, langRoot);
     for (const f of langFiles) {
@@ -1006,7 +1007,8 @@ export function createLspTools(deps: LspToolDeps = {}): LocalTool[] {
           const byLang = new Map<string, string[]>();
           for (const f of files) {
             const lang = languageForPath(f) as string;
-            if (!serverSpecFor(lang)) continue;
+            const spec = serverSpecFor(lang);
+            if (!spec || spec.disabled) continue;
             const list = byLang.get(lang);
             if (list) list.push(f);
             else byLang.set(lang, [f]);

@@ -13,7 +13,7 @@ import {
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { ContextCompressor } from "./core/compressor.js";
 import { buildInstructions, namespaceOfTool } from "./core/catalog.js";
-import { VERSION } from "./core/version.js";
+import { VERSION, isNewerVersion } from "./core/version.js";
 import { loadConfig, type AriveConfig } from "./core/config.js";
 import { blockedResult, HookEngine } from "./core/hooks.js";
 import { errorMessage, log } from "./core/log.js";
@@ -640,15 +640,23 @@ export async function main(): Promise<void> {
   if (parsed.kind === "mcp" && parsed.verbose) process.env.ARIVE_LOG = "debug";
   if (parsed.kind === "mcp") {
     const stored = readStoredUpdateVersion();
+    process.stderr.write(`\narive ${VERSION}\n`);
+    let prompt: string | undefined;
     if (stored && stored !== VERSION) {
       const diff = compareChangelog();
       writeStoredUpdateVersion(diff.hasChanges ? diff.toVersion : undefined);
-      if (diff.hasChanges) {
-        process.stderr.write(
-          "\n" + formatChangelogDiff(diff).join("\n") + "\n\n",
-        );
+      const latest = diff.hasChanges ? diff.toVersion : stored;
+      if (latest && isNewerVersion(latest, VERSION)) {
+        prompt = `Update available: ${latest} — run \`arive update\` to upgrade.`;
+      }
+    } else {
+      const diff = compareChangelog();
+      const latest = diff.hasChanges ? diff.toVersion : undefined;
+      if (latest && isNewerVersion(latest, VERSION)) {
+        prompt = `Update available: ${latest} — run \`arive update\` to upgrade.`;
       }
     }
+    process.stderr.write(prompt ? `${prompt}\n\n` : "\n");
   }
   const handled = await handleCli(parsed, {
     write: (text) => process.stdout.write(text),

@@ -1,6 +1,6 @@
 {
   "name": "arive-mcp",
-  "version": "3.6.0",
+  "version": "3.6.1",
   "description": "ARIVE MCP gateway: namespaced tool aggregation, composite pipelines, and reversible context compression.",
   "license": "MIT",
   "repository": {
@@ -16,7 +16,7 @@
     "start": "bun run src/index.ts",
     "dev": "bun run --watch src/index.ts",
     "test": "bun test",
-    "test:coverage": "bun test --coverage --coverage-reporter=lcov --coverage-dir=coverage && bun run scripts/check-coverage.ts",
+    "test:coverage": "bun test --parallel --coverage --coverage-reporter=lcov --coverage-dir=coverage && bun run scripts/check-coverage.ts",
     "verify": "bun run tsc && bun test && bun run test:coverage",
     "check:lean": "lake --dir lean exe repochecks",
     "tsc": "tsc --noEmit"
