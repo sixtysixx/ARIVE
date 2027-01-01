@@ -20,8 +20,22 @@ describe("lsp manager coverage", () => {
   });
 
   test("serverSpecFor", () => {
-    expect(serverSpecFor("python")?.command).toBe("pyright-langserver");
+    expect(serverSpecFor("python", () => true)?.command).toBe(
+      "pyright-langserver",
+    );
     expect(serverSpecFor("unknown")).toBeUndefined();
+  });
+
+  test("serverSpecFor falls back to uvx/bunx and disables otherwise", () => {
+    expect(serverSpecFor("python", (c) => c === "uvx")).toEqual({
+      command: "uvx",
+      args: ["--from", "pyright", "pyright-langserver", "--stdio"],
+    });
+    expect(serverSpecFor("python", () => false)).toEqual({
+      command: "pyright-langserver",
+      args: ["--stdio"],
+      disabled: true,
+    });
   });
 
   test("projectRootFor", () => {

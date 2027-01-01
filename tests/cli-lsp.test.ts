@@ -152,7 +152,7 @@ describe("runLspInstall", () => {
     );
     expect(out).toContain("✓ typescript: installed");
     expect(runs).toEqual([
-      "npm install -g typescript-language-server typescript",
+      "bun add -g typescript-language-server typescript",
     ]);
   });
 
@@ -177,10 +177,10 @@ describe("runLspInstall", () => {
 
   test("reports manual install for languages without a strategy", () => {
     const out = runLspInstall(fakeDeps({ commandExists: () => false }), {
-      languages: ["cpp"],
+      languages: ["java"],
     });
-    expect(out).toContain("! cpp: manual install required");
-    expect(out).toContain("clangd");
+    expect(out).toContain("! java: manual install required");
+    expect(out).toContain("jdtls");
   });
 
   test("reports unknown languages with no server", () => {

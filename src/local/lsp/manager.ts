@@ -6,26 +6,49 @@ import { LspClient } from "./client.js";
 export interface LspServerSpec {
   command: string;
   args: string[];
+  disabled?: boolean;
 }
 
 export interface LanguageSpec {
   languageId: string;
   extensions: string[];
   server?: LspServerSpec;
+  fallbacks?: LspServerSpec[];
   rootMarkers: string[];
 }
+
+export function commandExists(cmd: string): boolean {
+  if (!cmd.trim()) return false;
+  const pathVar = process.env.PATH ?? "";
+  // The bare name is always tried first, so appending Windows extensions is
+  // harmless on Unix and required on Windows; no platform branch needed.
+  const candidates = [cmd, `${cmd}.exe`, `${cmd}.cmd`, `${cmd}.bat`];
+  return pathVar
+    .split(path.delimiter)
+    .some(
+      (dir) =>
+        dir.length > 0 &&
+        candidates.some((name) => fs.existsSync(path.join(dir, name))),
+    );
+}
+
 
 export const LANGUAGE_SPECS: { [language: string]: LanguageSpec } = {
   python: {
     languageId: "python",
     extensions: [".py"],
     server: { command: "pyright-langserver", args: ["--stdio"] },
+    fallbacks: [
+      { command: "uvx", args: ["--from", "pyright", "pyright-langserver", "--stdio"] },
+      { command: "bunx", args: ["-p", "pyright", "pyright-langserver", "--stdio"] },
+    ],
     rootMarkers: ["pyproject.toml", "setup.py", "requirements.txt", ".git"],
   },
   typescript: {
     languageId: "typescript",
     extensions: [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"],
     server: { command: "typescript-language-server", args: ["--stdio"] },
+    fallbacks: [{ command: "bunx", args: ["typescript-language-server", "--stdio"] }],
     rootMarkers: ["package.json", "tsconfig.json", ".git"],
   },
   rust: {
@@ -44,6 +67,7 @@ export const LANGUAGE_SPECS: { [language: string]: LanguageSpec } = {
     languageId: "cpp",
     extensions: [".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".hh"],
     server: { command: "clangd", args: [] },
+    fallbacks: [{ command: "uvx", args: ["clangd"] }],
     rootMarkers: ["compile_commands.json", "CMakeLists.txt", ".git"],
   },
   java: {
@@ -68,6 +92,7 @@ export const LANGUAGE_SPECS: { [language: string]: LanguageSpec } = {
     languageId: "php",
     extensions: [".php"],
     server: { command: "intelephense", args: ["--stdio"] },
+    fallbacks: [{ command: "bunx", args: ["intelephense", "--stdio"] }],
     rootMarkers: ["composer.json", ".git"],
   },
   kotlin: {
@@ -98,7 +123,22 @@ export function languageForPath(filePath: string): string | undefined {
   return undefined;
 }
 
-export function serverSpecFor(language: string): LspServerSpec | undefined {
+export function resolveServerSpec(
+  spec: LanguageSpec | undefined,
+  exists: (cmd: string) => boolean = commandExists,
+): LspServerSpec | undefined {
+  if (!spec?.server) return undefined;
+  if (exists(spec.server.command)) return spec.server;
+  for (const fallback of spec.fallbacks ?? []) {
+    if (exists(fallback.command)) return fallback;
+  }
+  return { ...spec.server, disabled: true };
+}
+
+export function serverSpecFor(
+  language: string,
+  exists: (cmd: string) => boolean = commandExists,
+): LspServerSpec | undefined {
   const key = language.toUpperCase().replace(/[^A-Z0-9]/g, "_");
   const fromEnv =
     process.env[`ARIVE_LSP_OVERRIDE_${key}`] ?? process.env.ARIVE_LSP_OVERRIDE;
@@ -107,7 +147,7 @@ export function serverSpecFor(language: string): LspServerSpec | undefined {
     const [command, ...args] = parts;
     if (command) return { command, args };
   }
-  return LANGUAGE_SPECS[language]?.server;
+  return resolveServerSpec(LANGUAGE_SPECS[language], exists);
 }
 
 function hasMarker(dir: string, marker: string): boolean {
@@ -190,6 +230,11 @@ export class LspManager {
     if (!spec) {
       throw new Error(
         `No LSP server configured for ${language}. Set ARIVE_LSP_OVERRIDE_${language.toUpperCase()} to a server command, or install the standard server.`,
+      );
+    }
+    if (spec.disabled) {
+      throw new Error(
+        `LSP server for ${language} is disabled: '${spec.command}' is not installed and no uvx/bunx fallback is available. Install it or set ARIVE_LSP_OVERRIDE_${language.toUpperCase()}.`,
       );
     }
     const rootUri = pathToFileURL(root).href;
