@@ -13,7 +13,12 @@ import {
   type HomePaths,
 } from "../src/cli/paths.js";
 import { detectTargets } from "../src/cli/targets.js";
-import { resolveRemoteCommit, runUpdate } from "../src/cli/update.js";
+import {
+  resolveRemoteCommit,
+  resolveRemoteVersion,
+  runUpdate,
+} from "../src/cli/update.js";
+import { VERSION } from "../src/core/version.js";
 import {
   compareChangelog,
   formatChangelogDiff,
@@ -623,17 +628,71 @@ describe("cli install coverage: install edge cases", () => {
 });
 
 describe("cli install coverage: doctor, update, and hook decisions", () => {
-  test("runDoctor reports platform and timings", async () => {
+  test("runDoctor reports platform, timings, config, LSP, client, and hook status", async () => {
     const out = await runDoctor();
     expect(out).toContain("arive doctor");
     expect(out).toContain("Platform:");
+    expect(out).toContain("Config:");
+    expect(out).toContain("arive lsp doctor");
+    expect(out).toContain("Client targets:");
+    expect(out).toContain("Hook targets:");
+
+    const dir = tempDir();
+    writeText(path.join(dir, "arive.config.json"), "{}");
+    const withConfig = await runDoctor({ cwd: dir });
+    expect(withConfig).toContain("(found)");
+  });
+
+  test("runUpdate returns branch-specific message when already up to date", async () => {
+    const same = async () => ({
+      ok: true,
+      json: async () => ({ version: VERSION }),
+    });
+    const older = async () => ({
+      ok: true,
+      json: async () => ({ version: "1.0.0" }),
+    });
+    const noFetch = async () => {
+      throw new Error("offline");
+    };
+    const notOk = async () => ({
+      ok: false,
+      json: async () => ({}),
+    });
+    const failRunner = async () => {
+      throw new Error("runner should not be called when already latest");
+    };
+
+    expect(
+      await runUpdate({ fetcher: same, runner: failRunner }),
+    ).toBe("No update available, maybe switch branches?");
+    expect(
+      await runUpdate({ channel: "master", fetcher: same, runner: failRunner }),
+    ).toBe("No update available, maybe switch branches?");
+    expect(
+      await runUpdate({ branch: "main", fetcher: older, runner: failRunner }),
+    ).toBe("No update available, maybe switch branches?");
+    expect(
+      await runUpdate({ channel: "beta", fetcher: same, runner: failRunner }),
+    ).toBe("No update is available.");
+
+    expect(await resolveRemoteVersion(undefined, notOk)).toBeUndefined();
+    expect(await resolveRemoteVersion("beta", noFetch)).toBeUndefined();
+    expect(
+      await resolveRemoteVersion("beta", async () => ({
+        ok: true,
+        json: async () => ({}),
+      })),
+    ).toBeUndefined();
   });
 
   test("runUpdate and resolveRemoteCommit handle success and failures", async () => {
-    const dry = await runUpdate({ dryRun: true });
+    const newer = async () => ({ ok: true, json: async () => ({ version: "9.9.9" }) });
+    const dry = await runUpdate({ dryRun: true, fetcher: newer });
     expect(dry).toContain("dry-run");
 
     const ok = await runUpdate({
+      fetcher: newer,
       runner: async (cmd) => {
         if (cmd[0] === "git") {
           return {
@@ -663,6 +722,7 @@ describe("cli install coverage: doctor, update, and hook decisions", () => {
 
     await expect(
       runUpdate({
+        fetcher: newer,
         runner: async () => ({ exitCode: 1, stdout: "", stderr: "boom" }),
       }),
     ).rejects.toThrow(/arive update failed: boom/);
@@ -878,8 +938,10 @@ describe("cli install coverage extras", () => {
   });
 
   test("runUpdate reports stdout-only and empty failure details", async () => {
+    const newer = async () => ({ ok: true, json: async () => ({ version: "9.9.9" }) });
     await expect(
       runUpdate({
+        fetcher: newer,
         runner: async (cmd) =>
           cmd[0] === "git"
             ? { exitCode: 0, stdout: "abc1234 HEAD\n", stderr: "" }
@@ -889,6 +951,7 @@ describe("cli install coverage extras", () => {
 
     await expect(
       runUpdate({
+        fetcher: newer,
         runner: async (cmd) =>
           cmd[0] === "git"
             ? { exitCode: 0, stdout: "abc1234 HEAD\n", stderr: "" }

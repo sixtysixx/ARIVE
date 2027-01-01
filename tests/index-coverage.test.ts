@@ -15,6 +15,7 @@ import {
   type CliAction,
 } from "../src/index.js";
 import { defaultConfig } from "../src/core/config.js";
+import { VERSION } from "../src/core/version.js";
 import {
   compareChangelog,
   formatChangelogDiff,
@@ -658,6 +659,13 @@ describe("index coverage: signals, startGateway, and main", () => {
         process.argv = ["bun", "index.ts", "--config", configFile];
         await main();
         expect(readStoredUpdateVersion(dir)).toBe("4.5.6");
+        expect(stderr).toContain("Update available: 4.5.6");
+
+        // When stored matches VERSION, main() checks the changelog directly.
+        writeStoredUpdateVersion(VERSION, dir);
+        stderr = "";
+        await main();
+        expect(stderr).toContain("Update available: 4.5.6");
       } finally {
         process.stderr.write = origStderrWrite;
         StdioServerTransport.prototype.start = origStart;

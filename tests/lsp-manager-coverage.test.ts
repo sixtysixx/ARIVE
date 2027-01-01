@@ -149,6 +149,25 @@ describe("lsp manager coverage extras", () => {
     });
   });
 
+  test("sessionFor rejects when resolved server is disabled", async () => {
+    const root = tempDir();
+    await withEnv(
+      {
+        ARIVE_LSP_OVERRIDE: undefined,
+        ARIVE_LSP_OVERRIDE_PYTHON: undefined,
+        PATH: "",
+      },
+      async () => {
+        const manager = new LspManager();
+        const message = await manager.sessionFor("python", root).then(
+          () => "resolved",
+          (error: Error) => error.message,
+        );
+        expect(message).toContain("is disabled");
+      },
+    );
+  });
+
   test("sessionFor rejects for unknown language without an override", async () => {
     await withEnv({ ARIVE_LSP_OVERRIDE: undefined }, async () => {
       const manager = new LspManager();

@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.6.1 - 2026-12-31
+
+### Added
+
+- **`split-task` skill.** Added the vendored `split-task` skill for breaking broad tasks into ordered waves of parallel work with a `.arive/plans/<slug>/` plan and to-do ledger.
+- **LSP server discovery and fallbacks.** Added `commandExists` and `resolveServerSpec` in `src/local/lsp/manager.ts` with `uvx`/`bunx` fallbacks for Python, TypeScript, C/C++, and PHP, marking unavailable servers as `disabled` so `LspManager` fails fast with an actionable install/override message.
+- **Update availability check.** Added `isNewerVersion` (`src/core/version.ts`) and `resolveRemoteVersion` (`src/cli/update.ts`). `arive update` skips reinstalling when already up to date, returning `"No update available, maybe switch branches?"` on `master`/`main` (or default) and `"No update is available."` on other branches such as `beta`.
+
+### Changed
+
+- **Expanded `arive doctor`.** `runDoctor` now accepts injectable `cwd`, `homes`, and `lspDeps`, and reports `arive.config.json` status, `arive lsp doctor` output, client target counts, and hook target counts.
+- **Startup banner.** MCP startup prints `arive <version>` and checks whether a newer version is available from the stored update version or changelog before suggesting `arive update`.
+- **Faster CI and test coverage.** Enabled `bun test --parallel` in `test:coverage` (cutting local runtime from ~56s to ~26s) and added `--ignore-scripts` to `bun install --frozen-lockfile` in `.github/workflows/ci.yml`.
+- **Dependencies.** Updated transitive packages within lockfile ranges (`ajv`, `eventsource-parser`, `fast-deep-equal`, `get-intrinsic`, `iconv-lite`, `json-schema-traverse`).
+
+### Tests
+
+- Added coverage for `runUpdate` up-to-date branch messages and `resolveRemoteVersion` error paths, expanded `runDoctor` assertions, the `stored === VERSION` startup changelog check, and disabled LSP server startup rejection.
+
 ## 3.6.0 - 2026-12-27
 
 ### Added

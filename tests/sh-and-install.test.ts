@@ -554,6 +554,7 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
     const dry = await runUpdate({
       dryRun: true,
       channel: "beta",
+      fetcher: async () => ({ ok: true, json: async () => ({ version: "9.9.9" }) }),
       runner: fakeRunner,
     });
     expect(dry).toContain("dry-run");
@@ -564,6 +565,7 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
     const dryMaster = await runUpdate({
       dryRun: true,
       channel: "master",
+      fetcher: async () => ({ ok: true, json: async () => ({ version: "9.9.9" }) }),
       runner: fakeRunner,
     });
     expect(dryMaster).toContain(
@@ -572,6 +574,7 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
 
     const calls: string[][] = [];
     const ok = await runUpdate({
+      fetcher: async () => ({ ok: true, json: async () => ({ version: "9.9.9" }) }),
       runner: async (cmd) => {
         calls.push(cmd);
         if (cmd[0] === "git") return { exitCode: 1, stdout: "", stderr: "" };
@@ -588,6 +591,7 @@ describe("installer, PreToolUse hooks, and server-side steering", () => {
 
     await expect(
       runUpdate({
+        fetcher: async () => ({ ok: true, json: async () => ({ version: "9.9.9" }) }),
         runner: async (cmd) => {
           if (cmd[0] === "git") return { exitCode: 1, stdout: "", stderr: "" };
           return {
